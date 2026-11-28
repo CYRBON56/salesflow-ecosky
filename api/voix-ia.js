@@ -250,7 +250,7 @@ function twimlEcoute(req, texte) {
   const action = `${baseUrl(req)}/api/voix-ia?etape=tour`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather input="speech" language="fr-FR" speechTimeout="auto" timeout="7" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
+  <Gather input="speech" language="fr-FR" profanityFilter="false" speechTimeout="auto" timeout="7" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
     <Say voice="${VOIX}" language="fr-FR">${xml(texte)}</Say>
   </Gather>
   <Redirect method="POST">${xml(action)}</Redirect>
