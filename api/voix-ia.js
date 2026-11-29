@@ -19,6 +19,7 @@
 import crypto from "crypto";
 import { logSms } from "./_sms-log.js";
 import demoHandler from "./voix-demo.js";
+import freelanceHandler, { LIGNE_FREELANCE } from "./voix-freelance.js";
 
 // Lignes renvoyées vers ce numéro Twilio qui doivent tomber sur l'agent de DÉMO Mon Assistant Pro
 // (Twilio indique la ligne d'origine dans ForwardedFrom). 15/11/2026 : 2e ligne de Cyrille.
@@ -33,7 +34,8 @@ const TWILIO_FROM_NUMBER = process.env.TWILIO_FROM_NUMBER;
 const TWILIO_TO_NUMBER = process.env.TWILIO_TO_NUMBER; // portable de Cyrille
 
 const MODELE = "claude-haiku-5-5";
-const VOIX = "Polly.Remi-Neural";
+// 29/11/2026 : voix générative Google (beaucoup plus naturelle que Polly Neural) — voix d'homme
+const VOIX = "Google.fr-FR-Chirp3-HD-Charon";
 const MAX_TOURS = 14;
 // Mots attendus : aident la reconnaissance vocale Twilio
 const INDICES =
@@ -250,7 +252,7 @@ function twimlEcoute(req, texte) {
   const action = `${baseUrl(req)}/api/voix-ia?etape=tour`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather input="speech" language="fr-FR" profanityFilter="false" speechTimeout="auto" timeout="7" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
+  <Gather input="speech" language="fr-FR" speechModel="phone_call" profanityFilter="false" speechTimeout="1" timeout="7" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
     <Say voice="${VOIX}" language="fr-FR">${xml(texte)}</Say>
   </Gather>
   <Redirect method="POST">${xml(action)}</Redirect>
@@ -398,6 +400,8 @@ export default async function handler(req, res) {
   const etape = (req.query && req.query.etape) || "debut";
   const p = req.body || {};
   const callSid = p.CallSid;
+  // 29/11/2026 : ligne de recrutement des commerciaux freelances (numéro appelé direct, pas un renvoi)
+  if (p.To === LIGNE_FREELANCE || p.Called === LIGNE_FREELANCE) return freelanceHandler(req, res);
   if (LIGNES_DEMO.includes(p.ForwardedFrom)) return demoHandler(req, res);
   res.setHeader("Content-Type", "text/xml; charset=utf-8");
 
@@ -509,6 +513,6 @@ export default async function handler(req, res) {
     console.error("voix-ia:", e.message);
     return res
       .status(200)
-      .send(twimlFin("Désolée, un petit souci technique. Cyrille a bien été prévenu de votre appel et vous rappelle. Au revoir."));
+      .send(twimlFin("Désolé, un petit souci technique. Cyrille a bien été prévenu de votre appel et vous rappelle. Au revoir."));
   }
 }
