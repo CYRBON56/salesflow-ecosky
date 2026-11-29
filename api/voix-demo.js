@@ -17,7 +17,7 @@ const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
 const TWILIO_FROM_NUMBER = process.env.TWILIO_FROM_NUMBER;
 const TWILIO_TO_NUMBER = process.env.TWILIO_TO_NUMBER;
 const MODELE = "claude-haiku-5-5";
-const VOIX = "Google.fr-FR-Chirp3-HD-Charon";
+const VOIX = "Polly.Remi-Neural";
 const MAX_TOURS = 20;
 const INDICES = "Mon Assistant Pro, Skyeco, forfait, Starter, Pro, Premium, prix, tarif, essai, devis, factures, Pennylane, Dropbox, Google Drive, Gmail, Outlook, Facebook, Instagram, TikTok, artisan, plombier, électricien, paysagiste, maçon, menuisier, peintre, couvreur, carreleur, rappel, inscription";
 const ACCUEIL = "Bonjour, ici l'assistant de démonstration de Mon Assistant Pro, par Skyeco. Vous êtes en train de l'essayer en vrai : c'est comme ça que je réponds aux clients d'un artisan quand il est sur le chantier. Posez-moi vos questions, je vous écoute.";
@@ -149,7 +149,7 @@ function twimlEcoute(req, texte) {
   const action = `${baseUrl(req)}/api/voix-demo?etape=tour`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather input="speech" language="fr-FR" speechModel="phone_call" profanityFilter="false" speechTimeout="1" timeout="8" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
+  <Gather input="speech" language="fr-FR" profanityFilter="false" speechTimeout="auto" timeout="8" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
     <Say voice="${VOIX}" language="fr-FR">${xml(texte)}</Say>
   </Gather>
   <Redirect method="POST">${xml(action)}</Redirect>

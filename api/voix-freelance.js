@@ -18,8 +18,8 @@ const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
 const TWILIO_FROM_NUMBER = process.env.TWILIO_FROM_NUMBER;
 const TWILIO_TO_NUMBER = process.env.TWILIO_TO_NUMBER;
 const MODELE = "claude-haiku-5-5";
-// Voix générative Google (beaucoup plus naturelle que Polly Neural) — voix de femme
-const VOIX = "Google.fr-FR-Chirp3-HD-Aoede";
+// Voix de femme (Polly Neural, fiable sur Twilio)
+const VOIX = "Polly.Lea-Neural";
 const MAX_TOURS = 22;
 const INDICES = "Skyeco, Mon Assistant Pro, commercial, freelance, agent commercial, auto-entrepreneur, micro-entreprise, commission, commissions, fixe, prospects, artisans, bâtiment, LinkedIn, Facebook, rendez-vous, temps plein, temps partiel, région, Bretagne, Île-de-France, Occitanie, Auvergne-Rhône-Alpes, Nouvelle-Aquitaine, Hauts-de-France, Grand Est, Normandie, Pays de la Loire, Provence";
 const ACCUEIL = "Bonjour, Skyeco, recrutement des commerciaux. Vous appelez au sujet de notre annonce de commercial freelance ?";
@@ -154,7 +154,7 @@ function twimlEcoute(req, texte) {
   const action = `${baseUrl(req)}/api/voix-ia?etape=tour`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather input="speech" language="fr-FR" speechModel="phone_call" profanityFilter="false" speechTimeout="1" timeout="8" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
+  <Gather input="speech" language="fr-FR" profanityFilter="false" speechTimeout="auto" timeout="8" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
     <Say voice="${VOIX}" language="fr-FR">${xml(texte)}</Say>
   </Gather>
   <Redirect method="POST">${xml(action)}</Redirect>

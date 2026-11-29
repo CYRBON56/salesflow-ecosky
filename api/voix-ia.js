@@ -34,8 +34,8 @@ const TWILIO_FROM_NUMBER = process.env.TWILIO_FROM_NUMBER;
 const TWILIO_TO_NUMBER = process.env.TWILIO_TO_NUMBER; // portable de Cyrille
 
 const MODELE = "claude-haiku-5-5";
-// 29/11/2026 : voix générative Google (beaucoup plus naturelle que Polly Neural) — voix d'homme
-const VOIX = "Google.fr-FR-Chirp3-HD-Charon";
+// 29/11/2026 : la voix Google Chirp3 n'est pas prise en compte par le compte Twilio → retour à Polly
+const VOIX = "Polly.Remi-Neural";
 const MAX_TOURS = 14;
 // Mots attendus : aident la reconnaissance vocale Twilio
 const INDICES =
@@ -252,7 +252,7 @@ function twimlEcoute(req, texte) {
   const action = `${baseUrl(req)}/api/voix-ia?etape=tour`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather input="speech" language="fr-FR" speechModel="phone_call" profanityFilter="false" speechTimeout="1" timeout="7" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
+  <Gather input="speech" language="fr-FR" profanityFilter="false" speechTimeout="auto" timeout="7" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
     <Say voice="${VOIX}" language="fr-FR">${xml(texte)}</Say>
   </Gather>
   <Redirect method="POST">${xml(action)}</Redirect>
