@@ -24,6 +24,10 @@ const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 const META_PAGE_TOKEN = process.env.META_PAGE_TOKEN;
 const META_PAGE_ID = process.env.META_PAGE_ID || "243043852219845";
+// 02/12/2026 : plusieurs Pages possibles (Ecosky + Skyeco). META_PAGE_IDS="id1,id2"
+// Par défaut : Page Ecosky + Page Skyeco (formulaire « Skyeco Assistant Pro »).
+const PAGE_IDS = (process.env.META_PAGE_IDS || `${META_PAGE_ID},550170114850081`).split(",").map((x) => x.trim()).filter(Boolean);
+const estSkyeco = (texte) => /skyeco|assistant pro/i.test(String(texte || ""));
 const SYNC_SECRET = process.env.SYNC_SECRET;
 const GRAPH = "https://graph.facebook.com/v21.0";
 
@@ -116,6 +120,7 @@ export function mapFields(fieldData) {
 // Devine le type de projet depuis le nom du formulaire / de la campagne
 function devinerProjet(texte) {
   const t = String(texte || "").toLowerCase();
+  if (estSkyeco(t)) return "assistant-pro";
   if (t.includes("portail")) return "portail";
   if (t.includes("résine") || t.includes("resine") || t.includes("epdm") || t.includes("catalogue")) return "resine";
   if (t.includes("assainissement") || t.includes("anc") || t.includes("fosse")) return "assainissement";
@@ -142,21 +147,23 @@ export default async function handler(req, res) {
     return res.status(200).json(rapport);
   }
 
+  rapport.pages = [];
+  for (const PAGE of PAGE_IDS) {
   try {
     // Le jeton de l'utilisateur système sert à obtenir le jeton propre à la
     // Page (indispensable pour lire formulaires et prospects).
     TOKEN = META_PAGE_TOKEN;
     try {
-      const p = await graph(`${META_PAGE_ID}?fields=access_token`);
+      const p = await graph(`${PAGE}?fields=access_token`);
       if (p.access_token) TOKEN = p.access_token;
     } catch (e) {
       try {
         const acc = await graph(`me/accounts?fields=id,access_token&limit=100`);
-        const pg = (acc.data || []).find((x) => x.id === META_PAGE_ID);
+        const pg = (acc.data || []).find((x) => x.id === PAGE);
         if (pg && pg.access_token) TOKEN = pg.access_token;
       } catch (e2) {}
     }
-    const forms = await graph(`${META_PAGE_ID}/leadgen_forms?fields=id,name,status&limit=100`);
+    const forms = await graph(`${PAGE}/leadgen_forms?fields=id,name,status&limit=100`);
     for (const form of forms.data || []) {
       rapport.formulaires++;
       const filtre = encodeURIComponent(JSON.stringify([{ field: "time_created", operator: "GREATER_THAN", value: depuis }]));
@@ -185,7 +192,7 @@ export default async function handler(req, res) {
               code_postal: f.code_postal || null,
               adresse_projet: f.ville || null,
               type_projet: devinerProjet(`${form.name} ${lead.campaign_name || ""}`),
-              source: "Formulaire Meta",
+              source: estSkyeco(form.name) ? "Formulaire Meta Skyeco" : "Formulaire Meta",
               canal: "Meta",
               utm_campaign: lead.campaign_name || null,
               meta_lead_id: lead.id,
@@ -209,14 +216,15 @@ export default async function handler(req, res) {
               }))[0];
               rapport.nouveaux++;
             }
-            if (AUTO_LIEN && jours <= 1 && fiche && !(existant && existant.formulaire_complete)) {
+            // Le lien d'estimation travaux ne concerne pas les prospects Skyeco (artisans)
+            if (AUTO_LIEN && jours <= 1 && fiche && !estSkyeco(form.name) && !(existant && existant.formulaire_complete)) {
               rapport.liens_envoyes.push(await envoyerLien(fiche));
             }
 
             // Pas de SMS pour un rattrapage d'historique (jours > 1)
             if (jours <= 1) {
               const nomAff = [f.prenom, f.nom].filter(Boolean).join(" ") || "Prospect";
-              const msg = `🔔 Nouveau prospect META (${form.name})\n${nomAff}\n${f.telephone || "pas de tél."}${f.code_postal ? " - " + f.code_postal : ""}${f.ville ? " " + f.ville : ""}\nVoir : salesflow-ecosky.vercel.app/sms-recus.html`;
+              const msg = `🔔 Nouveau prospect META${estSkyeco(form.name) ? " SKYECO – à rappeler vite" : ""} (${form.name})\n${nomAff}\n${f.telephone || "pas de tél."}${f.code_postal ? " - " + f.code_postal : ""}${f.ville ? " " + f.ville : ""}\nVoir : salesflow-ecosky.vercel.app/sms-recus.html`;
               const okSms = await sendSms(msg);
               await logSms({ sms_type: "nouveau_prospect_meta", destinataire: TWILIO_TO_NUMBER, source: "Meta", utm_campaign: lead.campaign_name || null, message_body: msg, twilio_success: okSms });
             }
@@ -228,10 +236,15 @@ export default async function handler(req, res) {
         url = next ? next.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+\//, "").replace(/&?access_token=[^&]+/, "") : null;
       }
     }
+    rapport.pages.push({ page: PAGE, ok: true });
   } catch (e) {
-    console.error("sync-meta-leads:", e.message);
-    return res.status(500).json({ ...rapport, ok: false, error: e.message });
+    // Une Page inaccessible (jeton sans droit dessus) ne bloque pas les autres
+    console.error("sync-meta-leads:", PAGE, e.message);
+    rapport.pages.push({ page: PAGE, ok: false, error: e.message });
+    rapport.erreurs.push(`Page ${PAGE}: ${e.message}`);
   }
+  }
+  if (rapport.pages.every((x) => !x.ok)) return res.status(500).json({ ...rapport, ok: false });
   try {
     await rafraichirStatutsLiens();
   } catch (e) {
