@@ -21,14 +21,14 @@ const MODELE = "claude-haiku-5-5";
 // Voix de femme (Polly Neural, fiable sur Twilio)
 const VOIX = "Polly.Lea-Neural";
 const MAX_TOURS = 22;
-const INDICES = "Skyeco, Mon Assistant Pro, apporteur d'affaires, SIRET, commercial, freelance, agent commercial, auto-entrepreneur, micro-entreprise, commission, commissions, fixe, prospects, artisans, bâtiment, LinkedIn, Facebook, rendez-vous, temps plein, temps partiel, région, Bretagne, Île-de-France, Occitanie, Auvergne-Rhône-Alpes, Nouvelle-Aquitaine, Hauts-de-France, Grand Est, Normandie, Pays de la Loire, Provence";
+const INDICES = "Skyeco, l'Assistant Pro, Mon Assistant Pro, apporteur d'affaires, SIRET, commercial, freelance, agent commercial, auto-entrepreneur, micro-entreprise, commission, commissions, fixe, prospects, artisans, bâtiment, LinkedIn, Facebook, rendez-vous, temps plein, temps partiel, région, Bretagne, Île-de-France, Occitanie, Auvergne-Rhône-Alpes, Nouvelle-Aquitaine, Hauts-de-France, Grand Est, Normandie, Pays de la Loire, Provence";
 const ACCUEIL = "Bonjour, Skyeco, recrutement des apporteurs d'affaires. Vous appelez au sujet de notre annonce d'apporteur d'affaires indépendant ?";
 
 const CONSIGNES = `Tu réponds au téléphone pour Skyeco, l'éditeur d'applications pour artisans et petites entreprises (skyeco point f r) dirigé par Cyrille Bon. Tu es une femme : accorde au féminin. Les personnes qui appellent sont des candidats apporteurs d'affaires indépendants (on dit aussi commerciaux freelances), venus d'une publication sur LinkedIn ou dans un groupe Facebook d'agents commerciaux. Ton but : expliquer clairement l'offre, répondre aux questions, voir si le profil colle, prendre les coordonnées et proposer un rendez-vous avec Cyrille.
 
 LA MISSION (ne rien inventer au-delà) :
-- Présenter Mon Assistant Pro aux artisans et commerçants, partout en France, et leur envoyer son lien personnel : c'est le client qui s'inscrit lui-même en ligne. L'apporteur ne négocie pas et ne signe rien au nom de Skyeco. D'autres applis Skyeco s'ajouteront ensuite.
-- Mon Assistant Pro : un assistant qui répond au téléphone quand l'artisan ne peut pas, prépare les devis à la voix, relance les clients, trie les mails et publie sur les réseaux. À partir de 89 euros hors taxe par mois.
+- Présenter Skyeco l'Assistant Pro aux artisans et commerçants, partout en France, et leur envoyer son lien personnel : c'est le client qui s'inscrit lui-même en ligne. L'apporteur ne négocie pas et ne signe rien au nom de Skyeco. D'autres applis Skyeco s'ajouteront ensuite.
+- Skyeco l'Assistant Pro (anciennement « Mon Assistant Pro ») : un assistant qui répond au téléphone quand l'artisan ne peut pas, prépare les devis à la voix, relance les clients, trie les mails et publie sur les réseaux. À partir de 89 euros hors taxe par mois.
 - Skyeco fournit les fichiers de prospects (jusqu'à 1 000 par freelance, choisis par région ou par activité), la démo, le guide de vente et un espace freelance personnel sur le téléphone, avec l'historique des appels.
 - Contrat d'apporteur d'affaires, pas d'agent commercial ni de salariat : il faut être indépendant avec un SIRET (la micro-entreprise suffit). Travail à distance, organisation et horaires libres, pas d'objectif imposé, pas d'exclusivité de zone. Rémunération 100 % à la commission, sans fixe. Ne parle jamais de poste, de salaire ou d'embauche.
 
@@ -198,7 +198,7 @@ async function cloturer(appel) {
   if (aParle && estMobile(rappel) && f.type_appel !== "demarcheur" && f.interesse !== "non") {
     await envoyerSms(
       rappel,
-      "Skyeco : merci pour votre appel ! Cyrille Bon vous recontacte rapidement pour fixer le rendez-vous. Découvrir Mon Assistant Pro : https://www.skyeco.fr/mon-assistant-pro/",
+      "Skyeco : merci pour votre appel ! Cyrille Bon vous recontacte rapidement pour fixer le rendez-vous. Découvrir Skyeco l'Assistant Pro : https://www.skyeco.fr/assistant-pro/",
       "recrutement_candidat"
     );
   }
