@@ -318,6 +318,9 @@ export default function SalesFlowSystem() {
           <button onClick={() => setShowClicks(true)} style={btnGhost}>
             <MessageCircle size={16} /> Clics pub ({adClicks.length})
           </button>
+          <a href="/campagnes.html" style={{ ...btnGhost, textDecoration: "none" }}>
+            📈 Campagnes
+          </a>
           <button onClick={() => setShowDevis(true)} style={btnGhost}>
             <FileText size={16} /> Devis
           </button>

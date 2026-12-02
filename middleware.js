@@ -32,6 +32,7 @@ export const config = {
     "/api/devis-en-cours",
     "/api/radar/dashboard",
     "/api/carrousel",
+    "/api/campagnes-data",
   ],
 };
 // --- Connexion par page + cookie (ajouté le 19/11/2026) -------------------
