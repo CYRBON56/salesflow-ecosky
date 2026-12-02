@@ -8,10 +8,10 @@ const MODELE = "claude-sonnet-5-5";
 
 export const APPLIS = {
   "mon-assistant-pro": {
-    nom: "Mon Assistant Pro",
-    url: "https://www.skyeco.fr/mon-assistant-pro/",
+    nom: "Skyeco l'Assistant Pro",
+    url: "https://www.skyeco.fr/assistant-pro/",
     cta: "7 jours gratuits, sans carte bancaire",
-    lien: "skyeco.fr/mon-assistant-pro",
+    lien: "skyeco.fr/assistant-pro",
   },
 };
 

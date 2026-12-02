@@ -93,7 +93,7 @@ export async function autresDemandes() {
   for (const r of rappels) {
     if (moi(r.telephone)) continue;
     add({
-      cle: `map_rappels:${r.id}`, famille: "skyeco", source: "Mon Assistant Pro", couleur: "#2563eb",
+      cle: `map_rappels:${r.id}`, famille: "skyeco", source: "Skyeco l'Assistant Pro", couleur: "#2563eb",
       nom: r.nom || "Sans nom", sous_titre: r.entreprise, telephone: r.telephone, quand: r.created_at,
       objet: "Demande de rappel" + (r.creneau ? ` · ${r.creneau}` : ""), lignes: [["Message", r.message], ["Source", r.source]].filter(([, v]) => v), liens: [],
     });
@@ -105,14 +105,14 @@ export async function autresDemandes() {
       cle: `appels_demo:${a.call_sid}`, famille: "skyeco", source: "Ligne démo (02 19 12 14 48)", couleur: "#2563eb",
       nom: [f.prenom, f.nom].filter(Boolean).join(" ") || "Appel démo", sous_titre: [f.entreprise, f.metier].filter(Boolean).join(" · "),
       telephone: f.telephone_sms || a.appelant, quand: a.created_at,
-      objet: f.interesse === "oui" ? "Intéressé par Mon Assistant Pro" : "Appel à la ligne démo",
+      objet: f.interesse === "oui" ? "Intéressé par l'Assistant Pro" : "Appel à la ligne démo",
       lignes: [["Forfait conseillé", f.forfait_conseille], ["Appels / semaine", f.appels_semaine], ["Questions", f.questions], ["Suite", f.suite], ["Rappeler", f.quand_rappeler]].filter(([, v]) => v), liens: [],
     });
   }
   for (const c of mapComptes) {
     add({
-      cle: `map_comptes:${c.siret}`, famille: "skyeco", source: "Mon Assistant Pro", couleur: "#2563eb",
-      nom: c.nom || c.siret, email: c.email, quand: c.cree_le, objet: "Inscription à Mon Assistant Pro" + (c.etat ? ` (${c.etat})` : ""),
+      cle: `map_comptes:${c.siret}`, famille: "skyeco", source: "Skyeco l'Assistant Pro", couleur: "#2563eb",
+      nom: c.nom || c.siret, email: c.email, quand: c.cree_le, objet: "Inscription à l'Assistant Pro" + (c.etat ? ` (${c.etat})` : ""),
       lignes: [["SIRET", c.siret]], liens: [],
     });
   }
