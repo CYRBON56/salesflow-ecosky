@@ -21,6 +21,11 @@ const CAMPAGNES = {
     body: "Bonjour, c'est Léa de Skyeco, l'assistante IA qui vous a appelé ce matin. Essayez gratuitement 7 jours votre secrétaire au téléphone : rien à brancher, elle prend vos appels manqués et vous envoie un résumé par SMS. Dites-lui votre métier, elle évolue avec vous. Elle peut aussi gérer vos devis, relances, pubs Meta et Google et vos réseaux (Facebook, Instagram, TikTok). Rappelez le 02 19 12 16 95 pour l'essayer. STOP pour ne plus recevoir de SMS.",
     to: ["+33678716046", "+33609564598", "+33635505004", "+33614993261", "+33695524235", "+33615992265", "+33644126122", "+33698186526", "+33760253140", "+33660481419", "+33619142411", "+33651958919", "+33782868668", "+33658022780", "+33786476667", "+33619494505", "+33786393161", "+33662699986", "+33666047712", "+33620731487", "+33665175000", "+33674565337", "+33669594951", "+33687759908", "+33609671498", "+33687311102", "+33617055892", "+33618700384", "+33616663076", "+33768822488", "+33658170073", "+33667023360", "+33652003382", "+33761809030", "+33668276688", "+33777948312", "+33637547666", "+33608273504", "+33689460012", "+33672679825", "+33686499566", "+33642439685", "+33772502961", "+33786842969", "+33762940404", "+33634385002", "+33625828289", "+33658940944", "+33681890336", "+33651070638", "+33681920108", "+33645963600", "+33661655369", "+33695103799", "+33785168998", "+33688220226", "+33603721092", "+33614902567", "+33607511583", "+33674573974", "+33648721293", "+33605427523", "+33664173600", "+33781405597", "+33766522801", "+33618850703", "+33770020298", "+33673169148", "+33627308377", "+33666892608", "+33626333622", "+33658089870", "+33618361404", "+33618143895"],
   },
+  // 02/12/2026 : annulation du RDV du 04/12 (Web Genius, pas artisan) — demandé par Cyrille
+  "annul-webgenius": {
+    body: "Bonjour, Cyrille Bon de Skyeco. Merci pour votre appel. Notre assistante est conçue pour les artisans du bâtiment et votre activité n'entre pas dans notre programme : j'annule donc notre RDV de vendredi 15h. Bonne continuation !",
+    to: ["+33651606043"],
+  },
 };
 const TAILLE_LOT = 15;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
