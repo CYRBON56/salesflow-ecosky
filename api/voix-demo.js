@@ -205,8 +205,8 @@ async function cloturer(appel) {
 
   if (aParle && estMobile(portable) && f.interesse !== "non") {
     const txt = f.suite === "rappel"
-      ? "Skyeco : merci pour votre appel ! L'équipe vous rappelle comme convenu. Découvrir Mon Assistant Pro : https://www.skyeco.fr/mon-assistant-pro/?src=demo-tel"
-      : "Skyeco : merci d'avoir essayé Mon Assistant Pro ! Créez votre compte (essai gratuit) : https://www.skyeco.fr/mon-assistant-pro/?src=demo-tel";
+      ? "Skyeco : merci pour votre appel ! L'équipe vous rappelle comme convenu. Découvrir Skyeco l'Assistant Pro : https://www.skyeco.fr/mon-assistant-pro/?src=demo-tel"
+      : "Skyeco : merci d'avoir essayé Skyeco l'Assistant Pro ! Créez votre compte (essai gratuit) : https://www.skyeco.fr/mon-assistant-pro/?src=demo-tel";
     await envoyerSms(portable, txt, "demo_map_prospect");
   }
   appel.notifie = true;
@@ -246,7 +246,7 @@ export default async function handler(req, res) {
       appel.silences = (appel.silences || 0) + 1;
       if (appel.silences >= 2) {
         await enregistrerAppel(appel); await cloturer(appel);
-        return res.status(200).send(twimlFin("Je ne vous entends plus. Retrouvez Mon Assistant Pro sur skyeco point f r. À bientôt !"));
+        return res.status(200).send(twimlFin("Je ne vous entends plus. Retrouvez votre future assistante sur skyeco point f r. À bientôt !"));
       }
       await enregistrerAppel(appel);
       return res.status(200).send(twimlEcoute(req, "Pardon, je ne vous ai pas entendu. Vous pouvez répéter ?"));
@@ -270,6 +270,6 @@ export default async function handler(req, res) {
     return res.status(200).send(twimlEcoute(req, ia.reponse));
   } catch (e) {
     console.error("voix-demo:", e.message);
-    return res.status(200).send(twimlFin("Désolé, un petit souci technique. Retrouvez Mon Assistant Pro sur skyeco point f r. À bientôt !"));
+    return res.status(200).send(twimlFin("Désolé, un petit souci technique. Retrouvez-moi sur skyeco point f r. À bientôt !"));
   }
 }
