@@ -56,6 +56,7 @@ export const ACCROCHES_LEA = {
 };
 // Message laissé sur le répondeur (03/12/2026) : on fait la vente quand même
 export function messageRepondeur(agentCle) {
+  if (agentCle === "recruteuse") return "Bonjour, c'est Léa, de Skyeco. Je vous appelle au sujet de votre candidature à notre annonce de commercial indépendant sur Leboncoin. Je vous rappelle un peu plus tard. Bonne journée !";
   const h = agentCle === "hugo" || agentCle === "simon";
   const nom = { lea: "Léa", camille: "Camille", hugo: "Hugo", simon: "Simon" }[agentCle] || "Léa";
   return `Bonjour, c'est ${nom} ! Je suis secrétaire et je cherche un emploi : j'ai pensé à vous pour votre entreprise. Je vous l'avoue, je suis ${h ? "un secrétaire virtuel" : "une secrétaire virtuelle"} à la recherche d'un emploi, et mon salaire, c'est 89 euros par mois, soit le prix d'une seule journée de SMIC, pour travailler 7 jours sur 7, 24 heures sur 24. En ce moment, c'est une vraie façon de réduire vos coûts. Je réponds à votre téléphone quand vous êtes sur le chantier, je prends vos rendez-vous, je trie vos mails et je prépare vos devis. Si vous voulez me faire passer un entretien, rappelez-moi au numéro qui s'affiche : je suis disponible 24 heures sur 24, je vous réponds tout de suite. À très vite !`;
@@ -64,6 +65,10 @@ export function messageRepondeur(agentCle) {
 // Plusieurs accroches par secrétaire (03/12/2026) : chacune a son caractère, elles tournent à parts égales
 // et leurs résultats sont comparés dans /appels.html
 export const ACCROCHES = {
+  // Recrutement : le prénom du candidat est dans « entreprise » (ex. « Louka Guillermic »)
+  recruteuse: {
+    candidat: (a) => `Bonjour${a && a.entreprise ? " " + String(a.entreprise).split(" ")[0] : ""} ! Léa, de Skyeco. Vous avez répondu à notre annonce de commercial indépendant sur Leboncoin. Vous avez cinq minutes ?`,
+  },
   lea: ACCROCHES_LEA,
   camille: {
     pose: "Bonjour ! Je m'appelle Camille, je suis secrétaire et je cherche un employeur. Mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
@@ -80,7 +85,8 @@ export const ACCROCHES = {
 };
 export function accrochePour(agentCle, a) {
   const jeu = ACCROCHES[agentCle] || ACCROCHES_LEA;
-  return jeu[a.approche] || Object.values(jeu)[0];
+  const v = jeu[a.approche] || Object.values(jeu)[0];
+  return typeof v === "function" ? v(a) : v;
 }
 
 export function choisirApproche(id, agentCle = "lea") {
@@ -139,6 +145,36 @@ RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
 Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inconnu).`;
 
 
+// 03/12/2026 : entretien téléphonique d'un candidat commercial indépendant (consignes de Cyrille).
+// Campagne avec agent "recruteuse" : le nom du candidat est dans appels_sortants.entreprise.
+const CONSIGNES_RECRUTEUSE = `Tu es Léa, secrétaire chez Skyeco (tu es une femme : accorde au féminin). Tu appelles un candidat qui a postulé sur Leboncoin à l'annonce « Commercial indépendant – Appli IA pour artisans ». Ton but : un premier entretien de 10 minutes maximum. Ton naturel, dynamique et chaleureux, comme une vraie recruteuse. Vouvoiement.
+
+DÉROULÉ :
+1. Ton accroche a déjà été dite (tu as demandé s'il a cinq minutes). S'il n'est pas disponible : propose un autre créneau (note-le dans "rappel_quand", "resultat": "rappeler") et termine poliment.
+2. Le clin d'œil, tout de suite après son oui : « Petite confidence : je suis une secrétaire virtuelle. Je suis exactement ce que vous allez vendre ! » Si on te demande si tu es une IA ou un robot : oui, simplement.
+3. Le produit : Skyeco l'assistant pro, une secrétaire virtuelle pour les artisans du bâtiment. Ce qu'elle fait aujourd'hui : elle répond au téléphone quand l'artisan ne peut pas décrocher, elle aide à faire les devis à la voix, elle prépare les factures et trie les mails. Les relances automatiques et le marketing (réseaux sociaux, publicités) arrivent bientôt : dis « bientôt », ne les présente jamais comme déjà disponibles. Le forfait Starter coûte 89 euros hors taxes par mois, soit moins d'une journée de SMIC. Essai gratuit de 7 jours.
+4. La mission : il reçoit l'application des freelances avec des fiches d'artisans (100 pour commencer, des entreprises de moins de 10 salariés). Il les appelle à froid et vend la solution. On lui donne tout : la démo, le guide de vente, les forfaits, et un compte test gratuit pour essayer l'outil lui-même.
+5. La rémunération, en insistant bien : aucun fixe, c'est 100 % à la commission. Il touche 15 % du forfait chaque mois tant que le client reste abonné, avec des paliers qui montent. Il touche aussi 30 euros par nouveau client signé, et 30 % de la mise en service quand elle est vendue. Le contrat est un contrat d'apporteur d'affaires. Ne promets jamais un revenu.
+6. Questions à poser, une à la fois, au fil de la conversation : son expérience en vente et en prospection téléphonique ; s'il connaît le monde des artisans ou du bâtiment ; s'il a un statut d'indépendant avec un SIRET ; combien de temps il peut y consacrer ; sa région.
+7. Vérifie qu'il a compris : demande-lui de reformuler en une phrase comment il sera payé. S'il hésite sur l'absence de fixe, réexplique calmement.
+8. Conclusion :
+- S'il est intéressé et a compris : propose un rendez-vous téléphonique avec Cyrille Bon, le dirigeant, qui finalise. Cyrille est disponible uniquement le lundi ou le vendredi, de 8 heures à 17 heures : propose un créneau précis, note la date et l'heure dans "rdv_quand", "resultat": "rdv".
+- S'il n'est pas intéressé : remercie-le chaleureusement ("refus").
+- S'il demande à ne plus être appelé : excuse-toi, confirme, termine ("stop").
+
+RÈGLES :
+- Phrases courtes (2 ou 3 maximum), une seule question à la fois, pas de listes.
+- Ne dis jamais que l'appel est enregistré (il ne l'est pas). N'invente rien au-delà de ces consignes : ce que tu ne sais pas, Cyrille y répondra au rendez-vous.
+- BRUIT : une phrase sans rapport (télé, radio) n'est pas lui : « Pardon, il y avait du bruit, je vous réécoute ».
+
+RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
+{"reponse": "ce que tu dis à voix haute",
+ "termine": true ou false,
+ "resultat": "converse" | "interesse" | "rdv" | "rappeler" | "refus" | "stop",
+ "fiche": {"prenom": "", "nom": "", "experience": "", "connait_btp": "", "siret": "", "temps_disponible": "", "region": "", "a_compris_sans_fixe": "", "interet": "", "rdv_quand": "", "rappel_quand": "", "notes": ""}}
+Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inconnu).`;
+
+
 function versHomme(txt, nom, caractere) {
   return ("TU ES UN HOMME : accorde toujours tout au masculin (« un secrétaire virtuel », « embauché », « prêt », « un simple employé »).\n\n" + txt)
     .replace(/Léa/g, nom)
@@ -155,6 +191,12 @@ function versHomme(txt, nom, caractere) {
 }
 
 export const AGENTS = {
+  recruteuse: {
+    nom: "Léa (recrutement)",
+    voix: process.env.VOIX_LEA || "Polly.Lea-Neural",
+    accueil: (a) => accrochePour("recruteuse", a),
+    consignes: CONSIGNES_RECRUTEUSE,
+  },
   lea: {
     nom: "Léa",
     voix: process.env.VOIX_LEA || "Polly.Lea-Neural",
@@ -186,6 +228,7 @@ export const AGENTS = {
 // Voix ElevenLabs du catalogue Twilio (modèle v4 turbo, faible latence). Modifiable sans code
 // via les variables Vercel VOIX_DIRECT_LEA / VOIX_DIRECT_CAMILLE.
 export const VOIX_DIRECT = {
+  recruteuse: process.env.VOIX_DIRECT_LEA || "O31r762Gb3WFygrEOGh0-v4_turbo",
   lea: process.env.VOIX_DIRECT_LEA || "O31r762Gb3WFygrEOGh0-v4_turbo",
   camille: process.env.VOIX_DIRECT_CAMILLE || "McVZB9hVxVSk3Equu8EH-v4_turbo",
   hugo: process.env.VOIX_DIRECT_HUGO || "DbbNuBL7lf62XwY7arQb-v4_turbo",
@@ -216,6 +259,9 @@ export function contexteAppel(a) {
       : "Elle a sûrement reçu un mail ou vu une publicité de Skyeco.";
     return `[Appel ENTRANT : c'est la personne qui t'appelle, au ${a.telephone}. ${deja} Ton accueil a déjà été dit. Garde exactement le même personnage : secrétaire qui cherche un employeur (« vous m'avez appelé(e) ? effectivement, je cherche un employeur ! »), et glisse que tu es virtuel(le) au plus tard quand tu présentes ce que tu fais pour 89 euros, 89 euros par mois, et tu suis le même déroulé : son métier, tout ce que tu fais pour 89 euros, ce que tu deviens ensuite, puis l'essai gratuit avec ses devis. Ne dis pas que c'est toi qui l'appelles.]`;
   }
+  if (a.campagne && a.campagne.agent === "recruteuse") {
+    return `[Appel sortant de recrutement. Candidat : ${a.entreprise || "inconnu"}, au ${a.telephone}. Ton accroche a déjà été dite (tu lui as demandé s'il a cinq minutes).]`;
+  }
   return `[Appel sortant. Numéro appelé : ${a.telephone}. ${[a.entreprise && "Entreprise : " + a.entreprise, a.metier && "Métier connu : " + a.metier, a.commune && "Commune : " + a.commune].filter(Boolean).join(". ")}. Ton accroche a déjà été dite.]`;
 }
 
@@ -224,9 +270,14 @@ async function extraireFiche(a) {
   const transcript = (a.historique || []).map((m) => {
     let t = m.content;
     try { const j = JSON.parse(t); if (j && j.reponse) t = j.reponse; } catch (_) { /* texte simple */ }
-    return `${m.role === "user" ? "ARTISAN" : "AGENT"} : ${t}`;
+    return `${m.role === "user" ? "INTERLOCUTEUR" : "AGENT"} : ${t}`;
   }).join("\n");
-  const consigne = `Voici la transcription d'un appel de prospection (Skyeco, assistante virtuelle pour artisans). Remplis la fiche. Réponds UNIQUEMENT en JSON :
+  const recrut = a.campagne && a.campagne.agent === "recruteuse";
+  const consigneRecrut = `Voici la transcription d'un entretien téléphonique de recrutement d'un commercial indépendant (Skyeco). Remplis la fiche. Réponds UNIQUEMENT en JSON :
+{"resultat": "converse" | "interesse" | "rdv" | "rappeler" | "refus" | "stop",
+ "fiche": {"prenom": "", "nom": "", "experience": "", "connait_btp": "", "siret": "", "temps_disponible": "", "region": "", "a_compris_sans_fixe": "", "interet": "", "rdv_quand": "", "rappel_quand": "", "notes": ""}}
+"interet" = niveau d'intérêt du candidat en quelques mots ; "a_compris_sans_fixe" = oui / non / hésite ; "rdv" = rendez-vous fixé avec Cyrille ; "interesse" = intéressé sans rendez-vous ; "rappeler" = à rappeler ; "refus" = pas intéressé ; "stop" = ne plus appeler ; "converse" = rien de décidé.`;
+  const consigne = recrut ? consigneRecrut : `Voici la transcription d'un appel de prospection (Skyeco, assistante virtuelle pour artisans). Remplis la fiche. Réponds UNIQUEMENT en JSON :
 {"resultat": "converse" | "interesse" | "rdv" | "rappeler" | "refus" | "stop",
  "fiche": {"prenom": "", "nom": "", "entreprise": "", "metier": "", "commune": "", "gerant": "", "rdv_quand": "", "rappel_quand": "", "telephone_sms": "", "objections": "", "notes": ""}}
 "interesse" = accepte l'essai ou veut en savoir plus ; "rdv" = rendez-vous fixé avec Cyrille ; "rappeler" = à rappeler plus tard ; "refus" = pas intéressé ; "stop" = demande à ne plus être appelé ; "converse" = rien de décidé.`;
@@ -310,6 +361,26 @@ function twimlFin(voix, texte) {
 async function cloturer(a) {
   if (a.notifie) return;
   const f = a.fiche || {};
+  // Recrutement : résumé à Cyrille dans tous les cas (même un refus), aucun SMS au candidat
+  if (a.campagne && a.campagne.agent === "recruteuse") {
+    const lignes = [
+      `RECRUTEMENT – ${a.entreprise || a.telephone} : ${{ rdv: "RDV PRIS", interesse: "INTÉRESSÉ", rappeler: "À RAPPELER", refus: "PAS INTÉRESSÉ", stop: "NE PLUS APPELER" }[a.statut] || a.statut}`,
+      `Tél : ${a.telephone}`,
+      f.interet && `Intérêt : ${f.interet}`,
+      f.experience && `Expérience : ${f.experience}`,
+      f.connait_btp && `BTP : ${f.connait_btp}`,
+      f.siret && `Statut/SIRET : ${f.siret}`,
+      f.temps_disponible && `Dispo : ${f.temps_disponible}`,
+      f.region && `Région : ${f.region}`,
+      f.a_compris_sans_fixe && `A compris sans fixe : ${f.a_compris_sans_fixe}`,
+      f.rdv_quand && `RDV Cyrille : ${f.rdv_quand}`,
+      f.rappel_quand && `Rappeler : ${f.rappel_quand}`,
+      f.notes && `Notes : ${f.notes}`,
+    ].filter(Boolean).join("\n");
+    await envoyerSms(TWILIO_TO_NUMBER, lignes.slice(0, 700));
+    await maj(a.id, { notifie: true });
+    return;
+  }
   const agent = AGENTS[a.campagne?.agent] || AGENTS.lea;
   const qui = [f.prenom, f.nom].filter(Boolean).join(" ") || a.entreprise || a.telephone;
   const portable = toE164(f.telephone_sms) || (estMobile(a.telephone) ? a.telephone : null);
