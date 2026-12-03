@@ -835,6 +835,7 @@ const APPLIS = [
     ["📊", "SalesFlow (ordinateur)", "Tableau complet des prospects RMS", "/"],
     ["💬", "SMS reçus & devis", "Répondre, faire et envoyer un devis", "/sms-recus.html"],
     ["📈", "Mes campagnes", "Meta + Google Ads en direct, coût par prospect", "/campagnes.html"],
+    ["📞", "Lanceur d'appels", "Léa et Camille appellent vos listes, résultats en direct", "/appels.html"],
     ["🧾", "Devis manuel", "Créer un devis pour un client hors liste", "/devis-manuel.html"],
     ["🚽", "Valider estimations ANC", "Estimations assainissement en attente", "/valider-anc.html"],
     ["🚪", "Page portails", "Ce que voient les clients portails", "https://www.skyeco.fr/portails.html"],

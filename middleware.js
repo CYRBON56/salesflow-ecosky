@@ -33,6 +33,7 @@ export const config = {
     "/api/radar/dashboard",
     "/api/carrousel",
     "/api/campagnes-data",
+    "/api/campagne-appels",
   ],
 };
 // --- Connexion par page + cookie (ajouté le 19/11/2026) -------------------

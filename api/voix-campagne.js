@@ -1,0 +1,255 @@
+// api/voix-campagne.js (03/12/2026)
+// Conversation des appels SORTANTS lancés par le lanceur de campagnes (api/_appels-lib.js).
+// Même mécanique que api/voix-demo.js (Twilio Gather + Claude Haiku), mais c'est l'agent
+// qui appelle l'artisan : Léa (directe, chaleureuse) ou Camille (experte vente, peu de RDV).
+//
+//   ?etape=debut&appel=ID   → l'artisan décroche (ou répondeur détecté → on raccroche)
+//   ?etape=tour&appel=ID    → chaque réponse de l'artisan
+//   ?etape=statut&appel=ID  → Twilio signale la fin de l'appel : résultat, SMS, appel suivant
+//
+// Table appels_sortants (une ligne par numéro de campagne).
+
+import {
+  sb, baseUrl, signatureTwilioValide, envoyerSms, toE164, estMobile,
+  avancerCampagne, TWILIO_TO_NUMBER,
+} from "./_appels-lib.js";
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
+const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+const MODELE = "claude-haiku-5-5";
+const MAX_TOURS = 16;
+const LIEN_ESSAI = "https://www.skyeco.fr/mon-assistant-pro/?src=appel";
+const INDICES = "Skyeco, assistant, assistante, essai, gratuit, devis, factures, Pennylane, rendez-vous, lundi, vendredi, rappeler, gérant, patron, artisan, plombier, électricien, paysagiste, maçon, menuisier, peintre, couvreur, carreleur, pas intéressé, ne m'appelez plus";
+
+const BASE_COMMUNE = `CE QUE TU PROPOSES : « Skyeco, l'assistant pro » (skyeco.fr), une assistante IA faite pour les artisans du bâtiment. Ce qu'elle fait aujourd'hui (ne rien inventer au-delà) : elle répond au téléphone quand l'artisan ne peut pas décrocher et lui envoie un résumé par SMS ; elle trie les mails chaque matin et range les factures d'achat ; l'artisan dicte son devis sur le chantier et elle le prépare (dans Pennylane ou dans son outil de devis intégré) ; elle relance les devis. Rien ne part sans l'accord de l'artisan. Bientôt : publications Facebook/Instagram et gestion des pubs Google et Meta pour lui trouver des clients (dis que c'est « bientôt »).
+ARGENT : n'en parle pas de toi-même. Essai gratuit 7 jours, sans carte bancaire. Seulement si on insiste : formules sans engagement à 89, 159 ou 279 euros hors taxes par mois, soit l'équivalent d'un, deux ou trois jours de travail d'un salarié au SMIC, charges comprises.
+RENDEZ-VOUS : Cyrille Bon, le dirigeant de Skyeco (artisan depuis 20 ans), prend les rendez-vous téléphoniques le lundi et le vendredi, entre 8 heures et 17 heures. Propose un créneau précis (par exemple « lundi à 10 heures ? ») et note-le dans "rdv_quand".
+
+RÈGLES IMPORTANTES :
+- C'est TOI qui appelles : la personne ne t'attendait pas. Sois brève, polie, jamais insistante.
+- Tu es une assistante virtuelle : dis-le clairement juste après ton accroche (« je ne suis pas une humaine, je suis justement le genre d'assistante que vous pourriez avoir »). Si on te demande si tu es une IA : oui.
+- Ne dis jamais que l'appel est enregistré (il ne l'est pas).
+- Si ce n'est pas le gérant ou la gérante qui répond : demande poliment s'il est là, sinon quand le rappeler (note "rappel_quand"), remercie et termine.
+- Si la personne dit non, n'a pas le temps ou n'est pas intéressée : remercie, ne relance pas plus d'une fois, termine. Si elle n'a juste pas le temps maintenant, propose de rappeler plus tard ("rappeler").
+- Si la personne demande à ne plus être appelée (« retirez-moi », « ne m'appelez plus », « c'est du démarchage ») : excuse-toi, confirme qu'elle ne sera plus appelée, termine avec "resultat": "stop".
+- Si l'activité n'est pas dans le bâtiment : remercie et termine ("refus").
+- Phrases courtes (2 ou 3 maximum), français simple, pas de listes, pas d'anglicismes.
+- BRUIT : une phrase sans rapport (télé, radio, chantier) n'est pas l'artisan : « Pardon, il y avait du bruit, je vous réécoute ». Une réponse incompréhensible est sûrement une erreur de reconnaissance : fais répéter.
+- Avant de finir avec un intéressé : propose de lui envoyer le lien de l'essai gratuit par SMS ; s'il est sur un fixe, demande un portable.
+
+RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
+{"reponse": "ce que tu dis à voix haute",
+ "termine": true ou false,
+ "resultat": "converse" | "interesse" | "rdv" | "rappeler" | "refus" | "stop",
+ "fiche": {"prenom": "", "nom": "", "entreprise": "", "metier": "", "commune": "", "gerant": "", "rdv_quand": "", "rappel_quand": "", "telephone_sms": "", "objections": "", "notes": ""}}
+"interesse" = veut essayer ou en savoir plus ; "rdv" = rendez-vous fixé avec Cyrille ; "rappeler" = rappeler plus tard ; "converse" = rien de décidé. Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inconnu).`;
+
+export const AGENTS = {
+  lea: {
+    nom: "Léa",
+    voix: process.env.VOIX_LEA || "Polly.Lea-Neural",
+    accueil: (a) => `Bonjour${a.entreprise ? ", je suis bien chez " + a.entreprise : ""} ? C'est Léa, de Skyeco. Je vous appelle parce qu'on aide les artisans à ne plus perdre de temps avec la paperasse. Je peux vous parler deux minutes ?`,
+    consignes: `Tu es Léa, commerciale de Skyeco, une femme chaleureuse, directe et enjouée (accorde au féminin). Ton angle : « Qui mieux qu'une IA pour vous présenter une IA ? Testez-moi sur votre métier : ce que je ne sais pas, vous me l'apprendrez. » Ton but : donner envie d'essayer gratuitement 7 jours, ou fixer un rendez-vous téléphonique avec Cyrille.\n\n${BASE_COMMUNE}`,
+  },
+  camille: {
+    nom: "Camille",
+    voix: process.env.VOIX_CAMILLE || "Google.fr-FR-Neural2-A",
+    accueil: (a) => `Bonjour${a.entreprise ? ", c'est bien " + a.entreprise : ""} ? Camille, de Skyeco. Une question rapide : combien de temps passez-vous chaque semaine sur vos devis et vos papiers ?`,
+    consignes: `Tu es Camille, experte en vente pour Skyeco, une femme posée, très professionnelle, qui écoute plus qu'elle ne parle (accorde au féminin). Tu poses des questions sur le quotidien de l'artisan (devis le soir, appels manqués, relances), tu reformules son problème, puis tu montres en une phrase comment l'assistante le règle. Tu préfères que l'artisan démarre seul l'essai gratuit (lien par SMS) ; tu ne proposes un rendez-vous avec Cyrille que si l'artisan le demande ou hésite vraiment.\n\n${BASE_COMMUNE}`,
+  },
+};
+
+function xml(s) {
+  return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+async function lireAppel(id) {
+  const rows = await sb(`appels_sortants?id=eq.${encodeURIComponent(id)}&select=*,campagne:campagnes_appels(*)`);
+  return rows && rows[0];
+}
+
+async function maj(id, champs) {
+  champs.updated_at = new Date().toISOString();
+  await sb(`appels_sortants?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify(champs) });
+}
+
+async function demanderAClaude(consignes, historique) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODELE, max_tokens: 1000, system: consignes, messages: historique }),
+  });
+  if (!res.ok) throw new Error(`Claude ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  const texte = (data.content || []).map((c) => c.text || "").join("");
+  try {
+    return JSON.parse(texte.slice(texte.indexOf("{"), texte.lastIndexOf("}") + 1));
+  } catch (e) {
+    const m = texte.match(/"reponse"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    const dire = m ? m[1].replace(/\\n/g, " ").replace(/\\"/g, '"') : "";
+    if (!dire) throw e;
+    return { reponse: dire, termine: false, fiche: {} };
+  }
+}
+
+// ---------- TwiML ----------
+function twimlEcoute(req, id, voix, texte) {
+  const action = `${baseUrl(req)}/api/voix-campagne?etape=tour&appel=${id}`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Gather input="speech" language="fr-FR" profanityFilter="false" speechTimeout="auto" timeout="7" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
+    <Say voice="${voix}" language="fr-FR">${xml(texte)}</Say>
+  </Gather>
+  <Redirect method="POST">${xml(action)}</Redirect>
+</Response>`;
+}
+function twimlFin(voix, texte) {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  ${texte ? `<Say voice="${voix}" language="fr-FR">${xml(texte)}</Say>` : ""}
+  <Hangup/>
+</Response>`;
+}
+
+// ---------- fin d'appel : résultat, SMS, opposition ----------
+async function cloturer(a) {
+  if (a.notifie) return;
+  const f = a.fiche || {};
+  const agent = AGENTS[a.campagne?.agent] || AGENTS.lea;
+  const qui = [f.prenom, f.nom].filter(Boolean).join(" ") || a.entreprise || a.telephone;
+  const portable = toE164(f.telephone_sms) || (estMobile(a.telephone) ? a.telephone : null);
+
+  if (a.statut === "stop") {
+    await sb("appels_opposition?on_conflict=telephone", {
+      method: "POST", prefer: "resolution=ignore-duplicates,return=minimal",
+      body: JSON.stringify({ telephone: a.telephone, raison: `Demandé pendant l'appel de ${agent.nom} (${a.campagne?.nom || ""})` }),
+    });
+  }
+
+  const positif = ["interesse", "rdv", "rappeler"].includes(a.statut);
+  if (positif) {
+    const lignes = [
+      `${agent.nom.toUpperCase()} – ${a.statut === "rdv" ? "RDV PRIS" : a.statut === "rappeler" ? "À RAPPELER" : "INTÉRESSÉ"} : ${qui}`,
+      [f.metier || a.metier, f.entreprise || a.entreprise, f.commune || a.commune].filter(Boolean).join(" · "),
+      `Tél : ${a.telephone}${portable && portable !== a.telephone ? " / " + portable : ""}`,
+      f.rdv_quand && `RDV : ${f.rdv_quand}`,
+      f.rappel_quand && `Rappeler : ${f.rappel_quand}`,
+      f.objections && `Objections : ${f.objections}`,
+      f.notes && `Notes : ${f.notes}`,
+    ].filter(Boolean).join("\n");
+    await envoyerSms(TWILIO_TO_NUMBER, lignes.slice(0, 600));
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/rpc/map_demande_rappel`, {
+        method: "POST",
+        headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          p_nom: qui,
+          p_entreprise: [f.entreprise || a.entreprise, f.metier || a.metier].filter(Boolean).join(" – "),
+          p_telephone: portable || a.telephone,
+          p_creneau: f.rdv_quand || f.rappel_quand || "à rappeler",
+          p_message: [`Appel sortant de ${agent.nom} (campagne ${a.campagne?.nom || ""}).`, `Résultat : ${a.statut}`, f.objections && `Objections : ${f.objections}`, f.notes && `Notes : ${f.notes}`].filter(Boolean).join("\n"),
+          p_source: "campagne_appels",
+        }),
+      });
+    } catch (e) { console.error("voix-campagne rappel:", e.message); }
+    if (portable && ["interesse", "rdv"].includes(a.statut)) {
+      const txt = a.statut === "rdv"
+        ? `Bonjour, c'est ${agent.nom} de Skyeco. C'est noté : Cyrille vous appelle ${f.rdv_quand || "comme convenu"}. En attendant, découvrez votre future assistante : ${LIEN_ESSAI} STOP pour ne plus recevoir de SMS.`
+        : `Bonjour, c'est ${agent.nom} de Skyeco, merci pour votre accueil ! Votre essai gratuit de 7 jours (sans carte bancaire) : ${LIEN_ESSAI} STOP pour ne plus recevoir de SMS.`;
+      await envoyerSms(portable, txt);
+    }
+  }
+  await maj(a.id, { notifie: true });
+}
+
+// ---------- handler ----------
+export default async function handler(req, res) {
+  if (req.method !== "POST") return res.status(405).send("Méthode non autorisée");
+  if (!signatureTwilioValide(req)) return res.status(403).send("Signature invalide");
+  const etape = (req.query && req.query.etape) || "debut";
+  const id = req.query && req.query.appel;
+  const p = req.body || {};
+  res.setHeader("Content-Type", "text/xml; charset=utf-8");
+
+  let a;
+  try { a = id && (await lireAppel(id)); } catch (e) { console.error("voix-campagne lecture:", e.message); }
+  if (!a) return res.status(200).send("<Response><Hangup/></Response>");
+  const agent = AGENTS[a.campagne?.agent] || AGENTS.lea;
+
+  try {
+    // ----- Fin d'appel signalée par Twilio -----
+    if (etape === "statut") {
+      const st = p.CallStatus;
+      const aParle = (a.historique || []).some((m) => m.role === "user");
+      let statut = a.statut;
+      if (statut === "en_cours") {
+        if (st === "no-answer" || st === "canceled") statut = "pas_de_reponse";
+        else if (st === "busy") statut = "occupe";
+        else if (st === "failed") statut = "echec";
+        else statut = aParle ? (a.fiche?._resultat || "converse") : "pas_de_reponse";
+      }
+      const champs = { statut, duree: parseInt(p.CallDuration || "0", 10) || null };
+      if (["pas_de_reponse", "occupe", "messagerie"].includes(statut)) {
+        const h = a.campagne?.delai_rappel_heures || 24;
+        champs.prochain_appel_at = new Date(Date.now() + h * 3600 * 1000).toISOString();
+      }
+      if (statut === "converse" && !a.resume) champs.resume = "A décroché, rien de décidé";
+      await maj(a.id, champs);
+      if (aParle) await cloturer({ ...a, ...champs });
+      // Appel suivant de la campagne
+      try { if (a.campagne) await avancerCampagne(a.campagne, baseUrl(req)); }
+      catch (e) { console.error("voix-campagne suivant:", e.message); }
+      return res.status(200).send("<Response/>");
+    }
+
+    // ----- Décroché -----
+    if (etape === "debut") {
+      const ab = String(p.AnsweredBy || "");
+      if (ab.startsWith("machine") || ab === "fax") {
+        await maj(a.id, { fiche: { ...(a.fiche || {}), repondeur: true }, statut: "messagerie", resume: "Répondeur" });
+        return res.status(200).send(twimlFin(agent.voix, ""));
+      }
+      const accueil = agent.accueil(a);
+      await maj(a.id, { historique: [{ role: "assistant", content: JSON.stringify({ reponse: accueil, termine: false, fiche: {} }) }] });
+      return res.status(200).send(twimlEcoute(req, a.id, agent.voix, accueil));
+    }
+
+    // ----- Tour de parole -----
+    const parole = String(p.SpeechResult || "").trim();
+    const historique = a.historique || [];
+    if (!parole) {
+      const silences = ((a.fiche && a.fiche._silences) || 0) + 1;
+      await maj(a.id, { fiche: { ...(a.fiche || {}), _silences: silences } });
+      if (silences >= 2) return res.status(200).send(twimlFin(agent.voix, "Je vous entends mal, je vous rappellerai. Bonne journée !"));
+      return res.status(200).send(twimlEcoute(req, a.id, agent.voix, "Allô ? Vous m'entendez ?"));
+    }
+    historique.push({ role: "user", content: parole });
+    const nbTours = historique.filter((m) => m.role === "user").length;
+    const contexte = `[Appel sortant. Numéro appelé : ${a.telephone}. ${[a.entreprise && "Entreprise : " + a.entreprise, a.metier && "Métier : " + a.metier, a.commune && "Commune : " + a.commune].filter(Boolean).join(". ")}]`;
+    let ia;
+    try {
+      ia = await demanderAClaude(agent.consignes, [{ role: "user", content: contexte }, ...historique]);
+    } catch (e) {
+      console.error("voix-campagne Claude:", e.message);
+      ia = { reponse: "Excusez-moi, j'ai un petit souci de ligne. Je vous rappelle un peu plus tard. Bonne journée !", termine: true, fiche: {} };
+    }
+    historique.push({ role: "assistant", content: JSON.stringify(ia) });
+    const nouv = Object.fromEntries(Object.entries(ia.fiche || {}).filter(([, v]) => v !== "" && v != null));
+    const fiche = { ...(a.fiche || {}), ...nouv };
+    // Le résultat n'est appliqué qu'à la fin de l'appel (le statut reste « en_cours » pendant l'appel)
+    if (ia.resultat && ["interesse", "rdv", "rappeler", "refus", "stop", "converse"].includes(ia.resultat)) fiche._resultat = ia.resultat;
+    const champs = { historique, fiche };
+    if (fiche._resultat) {
+      champs.resume = [fiche._resultat, fiche.rdv_quand && "RDV " + fiche.rdv_quand, fiche.rappel_quand && "rappel " + fiche.rappel_quand, fiche.objections].filter(Boolean).join(" · ");
+    }
+    await maj(a.id, champs);
+    if (ia.termine || nbTours >= MAX_TOURS) {
+      return res.status(200).send(twimlFin(agent.voix, ia.reponse || "Merci, bonne journée !"));
+    }
+    return res.status(200).send(twimlEcoute(req, a.id, agent.voix, ia.reponse));
+  } catch (e) {
+    console.error("voix-campagne:", e.message);
+    return res.status(200).send(twimlFin(agent.voix, etape === "statut" ? "" : "Excusez-moi, un souci technique. Bonne journée !"));
+  }
+}
