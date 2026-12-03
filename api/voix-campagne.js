@@ -432,6 +432,16 @@ export default async function handler(req, res) {
         try {
           const frais = await lireAppel(a.id);
           const aParle = (frais.historique || []).some((m) => m.role === "user");
+          // Suivi des rappels : durée du rappel entrant
+          if (frais.fiche && frais.fiche._rappel_debut) {
+            frais.fiche._rappel_duree_s = Math.round((Date.now() - new Date(frais.fiche._rappel_debut).getTime()) / 1000);
+          }
+          if (!aParle && frais.fiche && frais.fiche._rappel) {
+            const f = frais.fiche;
+            const type = f._rappel_type === "reflexe" ? "réflexe (appel manqué)" : "après écoute du message";
+            await maj(a.id, { fiche: f, statut: "rappeler", prochain_appel_at: null,
+              resume: `A rappelé ${f._delai_rappel_s ?? "?"} s après notre appel, ${type}, a raccroché sans parler (${f._rappel_duree_s ?? "?"} s) : à rappeler` });
+          }
           if (aParle) {
             const ex = await extraireFiche(frais);
             const nouv = Object.fromEntries(Object.entries(ex.fiche || {}).filter(([, v]) => v !== "" && v != null));
