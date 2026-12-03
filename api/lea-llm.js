@@ -15,7 +15,7 @@ export default async function handler(req, res) {
   if (!appel || !jeton || !Array.isArray(messages)) return res.status(400).send("paramètres manquants");
   let a;
   try {
-    const rows = await sb(`appels_sortants?id=eq.${encodeURIComponent(appel)}&select=id,relay_jeton,telephone,entreprise,metier,commune,campagne:campagnes_appels(agent)`);
+    const rows = await sb(`appels_sortants?id=eq.${encodeURIComponent(appel)}&select=id,relay_jeton,telephone,entreprise,metier,commune,fiche,campagne:campagnes_appels(agent)`);
     a = rows && rows[0];
   } catch (e) {
     return res.status(500).send("lecture");

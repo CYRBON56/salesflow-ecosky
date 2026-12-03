@@ -145,6 +145,12 @@ export function consignesParlees(agentCle) {
 }
 
 export function contexteAppel(a) {
+  if (a.fiche && a.fiche._entrant) {
+    const deja = a.fiche._rappel
+      ? "Tu l'avais appelée récemment (si un échange précédent figure plus haut, tiens-en compte) : elle te rappelle."
+      : "Elle a sûrement reçu un mail ou vu une publicité de Skyeco.";
+    return `[Appel ENTRANT : c'est la personne qui t'appelle, au ${a.telephone}. ${deja} Ton accueil a déjà été dit. Garde exactement le même personnage : tu es une secrétaire virtuelle qui cherche un employeur (« vous m'avez appelée ? effectivement, je cherche un employeur ! »), 89 euros par mois, et tu suis le même déroulé : son métier, tout ce que tu fais pour 89 euros, ce que tu deviens ensuite, puis l'essai gratuit avec ses devis. Ne dis pas que c'est toi qui l'appelles.]`;
+  }
   return `[Appel sortant. Numéro appelé : ${a.telephone}. ${[a.entreprise && "Entreprise : " + a.entreprise, a.metier && "Métier connu : " + a.metier, a.commune && "Commune : " + a.commune].filter(Boolean).join(". ")}. Ton accroche a déjà été dite.]`;
 }
 
@@ -170,7 +176,7 @@ async function extraireFiche(a) {
   return JSON.parse(texte.slice(texte.indexOf("{"), texte.lastIndexOf("}") + 1));
 }
 
-function twimlDirect(req, a, agentCle, accueil, jeton) {
+export function twimlDirect(req, a, agentCle, accueil, jeton) {
   const ws = `${RELAY_WSS}?appel=${a.id}&jeton=${jeton}`;
   const fin = `${baseUrl(req)}/api/voix-campagne?etape=fin-direct&appel=${a.id}`;
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -344,6 +350,21 @@ export default async function handler(req, res) {
     }
     // ----- Fin de la conversation en direct -----
     if (etape === "fin-direct") {
+      if (a.fiche && a.fiche._entrant && !a.notifie) {
+        try {
+          const frais = await lireAppel(a.id);
+          const aParle = (frais.historique || []).some((m) => m.role === "user");
+          if (aParle) {
+            const ex = await extraireFiche(frais);
+            const nouv = Object.fromEntries(Object.entries(ex.fiche || {}).filter(([, v]) => v !== "" && v != null));
+            const fiche = { ...(frais.fiche || {}), ...nouv, _resultat: ex.resultat || "converse" };
+            const statut = fiche._resultat;
+            const resume = ["appel entrant", statut, fiche.rdv_quand && "RDV " + fiche.rdv_quand, fiche.rappel_quand && "rappel " + fiche.rappel_quand, fiche.objections].filter(Boolean).join(" · ");
+            await maj(a.id, { fiche, statut, resume, prochain_appel_at: null });
+            await cloturer({ ...frais, fiche, statut, resume });
+          }
+        } catch (e) { console.error("voix-campagne entrant:", e.message); }
+      }
       return res.status(200).send("<Response><Hangup/></Response>");
     }
 
