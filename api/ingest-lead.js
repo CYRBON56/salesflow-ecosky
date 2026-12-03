@@ -9,6 +9,7 @@
 //   estimation_texte, notifier (true = SMS à Cyrille) }
 
 import { logSms } from "./_sms-log.js";
+import { estSpam, emailBloque } from "./_anti-spam.js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -57,6 +58,10 @@ export default async function handler(req, res) {
   const b = req.body || {};
   if (!SYNC_SECRET || b.key !== SYNC_SECRET) return res.status(401).json({ ok: false, error: "clé invalide" });
   if (!b.nom && !b.telephone && !b.email) return res.status(400).json({ ok: false, error: "nom, téléphone ou email requis" });
+
+  // Anti-spam : démarchage SEO, faux numéros, adresses sur liste noire → ignoré sans bruit (pas de lead, pas de SMS)
+  const raisonSpam = estSpam(b) || ((await emailBloque(b.email, SUPABASE_URL, SUPABASE_SERVICE_KEY)) ? "adresse sur liste noire" : null);
+  if (raisonSpam) { console.log("ingest-lead: spam ignoré :", raisonSpam, b.email || b.telephone); return res.status(200).json({ ok: true, ignore: true }); }
 
   try {
     const tel = toE164(b.telephone);
