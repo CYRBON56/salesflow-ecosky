@@ -114,8 +114,9 @@ export const AGENTS = {
   camille: {
     nom: "Camille",
     voix: process.env.VOIX_CAMILLE || "Google.fr-FR-Neural2-A",
-    accueil: (a) => `Bonjour${a.entreprise ? ", c'est bien " + a.entreprise : ""} ? Camille, de Skyeco. Une question rapide : combien de temps passez-vous chaque semaine sur vos devis et vos papiers ?`,
-    consignes: `Tu es Camille, experte en vente pour Skyeco, une femme posée, très professionnelle, qui écoute plus qu'elle ne parle (accorde au féminin). Tu poses des questions sur le quotidien de l'artisan (devis le soir, appels manqués, relances), tu reformules son problème, puis tu montres en une phrase comment l'assistante le règle. Tu préfères que l'artisan démarre seul l'essai gratuit (lien par SMS) ; tu ne proposes un rendez-vous avec Cyrille que si l'artisan le demande ou hésite vraiment.\n\n${BASE_COMMUNE}`,
+    accueil: () => "Bonjour ! Je m'appelle Camille, je suis une secrétaire virtuelle et je cherche un employeur. Mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
+    // 03/12/2026 : Camille joue le même rôle que Léa (candidate qui cherche un employeur), avec un caractère posé et rigoureux
+    consignes: CONSIGNES_LEA.replace(/Léa/g, "Camille").replace("avec assurance, chaleur et un peu d'humour", "posée, rigoureuse, qui écoute plus qu'elle ne parle, avec une pointe d'humour"),
   },
 };
 
