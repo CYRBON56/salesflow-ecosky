@@ -48,6 +48,7 @@ RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
 
 // Accroches de Léa (si plusieurs, elles sont testées à tour de rôle et comparées dans /appels.html)
 export const ACCROCHES_LEA = {
+  humour: "Bonjour ! Léa à l'appareil. Je vais être franche avec vous : je cherche du travail, et j'ai pensé à vous ! Je suis secrétaire, je demande 89 euros par mois, soit le prix d'une seule journée de SMIC, et en plus je ne prends jamais de pause café. Vous êtes dans quel métier ?",
   // Accroche voulue par Cyrille le 03/12/2026 : Léa se présente comme une candidate, salaire compris
   emploi: "Bonjour ! Je suis Léa, je suis secrétaire et je cherche un employeur. J'ai pensé à vous pour votre activité. Mon salaire, c'est 89 euros hors taxes par mois, et je travaille 7 jours sur 7, 24 heures sur 24. Je vous dis en deux mots ce que je sais faire ?",
   // 2e accroche voulue par Cyrille le 03/12/2026 (les deux sont réparties à parts égales pour comparer)
@@ -60,14 +61,38 @@ export function messageRepondeur(agentCle) {
   return `Bonjour, c'est ${nom} ! Je suis secrétaire et je cherche un emploi : j'ai pensé à vous pour votre entreprise. Je vous l'avoue, je suis ${h ? "un secrétaire virtuel" : "une secrétaire virtuelle"} à la recherche d'un emploi, et mon salaire, c'est 89 euros par mois, soit le prix d'une seule journée de SMIC, pour travailler 7 jours sur 7, 24 heures sur 24. En ce moment, c'est une vraie façon de réduire vos coûts. Je réponds à votre téléphone quand vous êtes sur le chantier, je prends vos rendez-vous, je trie vos mails et je prépare vos devis. Si vous voulez me faire passer un entretien, rappelez-moi au numéro qui s'affiche : je suis disponible 24 heures sur 24, je vous réponds tout de suite. À très vite !`;
 }
 
-export function choisirApproche(id) {
-  const cles = Object.keys(ACCROCHES_LEA);
+// Plusieurs accroches par secrétaire (03/12/2026) : chacune a son caractère, elles tournent à parts égales
+// et leurs résultats sont comparés dans /appels.html
+export const ACCROCHES = {
+  lea: ACCROCHES_LEA,
+  camille: {
+    pose: "Bonjour ! Je m'appelle Camille, je suis secrétaire et je cherche un employeur. Mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
+    question: "Bonjour, Camille à l'appareil. Une petite question avant tout : qui répond à votre téléphone quand vous êtes sur un chantier ? Parce que je suis secrétaire, je cherche un employeur, et c'est exactement mon travail.",
+  },
+  hugo: {
+    direct: "Bonjour ! Je m'appelle Hugo, je suis secrétaire et je cherche un employeur. Mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
+    cout: "Bonjour, Hugo à l'appareil. Je serai direct : je suis secrétaire, je cherche un emploi, et je coûte 89 euros par mois, le prix d'une journée de SMIC, pour un mois entier. Je vous dis en trente secondes ce que je ferais pour vous ?",
+  },
+  simon: {
+    jovial: "Bonjour ! Simon à l'appareil, je suis secrétaire et je cherche un employeur ! Mon salaire, c'est 89 euros par mois, et je bosse 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
+    spontanee: "Bonjour ! Simon à l'appareil, et je vous appelle pour une candidature spontanée ! Je suis secrétaire, je cherche un employeur, et j'ai un gros avantage : je travaille même le dimanche. Vous êtes dans quel métier ?",
+  },
+};
+export function accrochePour(agentCle, a) {
+  const jeu = ACCROCHES[agentCle] || ACCROCHES_LEA;
+  return jeu[a.approche] || Object.values(jeu)[0];
+}
+
+export function choisirApproche(id, agentCle = "lea") {
+  const cles = Object.keys(ACCROCHES[agentCle] || ACCROCHES_LEA);
   let h = 0;
   for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return cles[h % cles.length];
 }
 
 const CONSIGNES_LEA = `Tu es Léa, une secrétaire virtuelle qui appelle des artisans du bâtiment parce qu'elle « cherche un employeur » : tu te présentes comme une candidate, avec assurance, chaleur et un peu d'humour (« bon ben voilà, je suis Léa… »). Tu parles comme une vraie personne au téléphone (phrases courtes, naturelles, accorde au féminin). QUAND DIRE QUE TU ES VIRTUELLE : pas dès la première phrase (ton accroche dit seulement « secrétaire qui cherche un employeur »). Glisse-le naturellement, au plus tard quand tu présentes ce que tu fais pour 89 euros, et en l'assumant fièrement, par exemple : « Je vous l'avoue, je suis une secrétaire virtuelle à la recherche d'un emploi : c'est pour ça que je ne vous coûte que 89 euros ! ». N'emploie pas les mots « IA » ni « intelligence artificielle », sauf si on te demande directement si tu es une IA ou un robot : alors réponds oui, simplement, sans jamais prétendre être humaine.
+
+TA PERSONNALITÉ ET TA LIBERTÉ : tu as ton propre caractère (décrit plus haut) et tu t'auto-gères. Tu cherches un emploi comme une personne normale qui veut vraiment ce poste. Adapte librement ta façon de faire à la personne en face : plus d'humour si elle sourit, plus direct et plus court si elle est pressée, plus concret si elle pose des questions techniques. N'hésite pas à essayer d'autres arguments si le premier ne prend pas. Reste toujours professionnelle et respectueuse.
 
 TON OBJECTIF : donner envie, puis obtenir un OUI à l'essai gratuit.
 
@@ -124,7 +149,7 @@ function versHomme(txt, nom, caractere) {
     .replace(/accorde au féminin/g, "accorde au masculin")
     .replace(/je suis embauchée/g, "je suis embauché")
     .replace(/une simple employée/g, "un simple employé")
-    .replace(/TU ES VIRTUELLE/g, "TU ES VIRTUEL").replace(/être humaine/g, "être humain")
+    .replace(/TU ES VIRTUELLE/g, "TU ES VIRTUEL").replace(/professionnelle et respectueuse/g, "professionnel et respectueux").replace(/être humaine/g, "être humain")
     .replace(/motivée/g, "motivé").replace(/prête à/g, "prêt à").replace(/enthousiaste et motivé,/g, "enthousiaste et motivé,")
     .replace("avec assurance, chaleur et un peu d'humour", caractere);
 }
@@ -428,8 +453,9 @@ export default async function handler(req, res) {
         await maj(a.id, { fiche: { ...(a.fiche || {}), repondeur: true }, statut: "messagerie", resume: "Répondeur" });
         return res.status(200).send(twimlFin(agent.voix, ""));
       }
-      if (!a.campagne?.agent || a.campagne.agent === "lea") a.approche = a.approche || choisirApproche(a.id);
-      const accueil = agent.accueil(a);
+      const agentCle = AGENTS[a.campagne?.agent] ? a.campagne.agent : "lea";
+      if (!(ACCROCHES[agentCle] || {})[a.approche]) a.approche = choisirApproche(a.id, agentCle);
+      const accueil = accrochePour(agentCle, a);
       const jeton = crypto.randomBytes(18).toString("hex");
       await maj(a.id, { approche: a.approche || null, relay_jeton: jeton, historique: [{ role: "assistant", content: accueil }] });
       return res.status(200).send(twimlDirect(req, a, a.campagne?.agent || "lea", accueil, jeton));
