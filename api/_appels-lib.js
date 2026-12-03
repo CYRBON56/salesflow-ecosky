@@ -146,8 +146,8 @@ function debutJourneeIso() {
 
 // ---------- statistiques ----------
 export async function stats(campagneId) {
-  const rows = await sb(`appels_sortants?campagne_id=eq.${campagneId}&select=statut,tentatives,dernier_appel_at`);
-  const s = { total: rows.length, par_statut: {}, appeles: 0, decroches: 0, positifs: 0, aujourdhui: 0 };
+  const rows = await sb(`appels_sortants?campagne_id=eq.${campagneId}&select=statut,tentatives,dernier_appel_at,approche`);
+  const s = { total: rows.length, par_statut: {}, appeles: 0, decroches: 0, positifs: 0, aujourdhui: 0, approches: {} };
   const debut = debutJourneeIso();
   for (const r of rows) {
     s.par_statut[r.statut] = (s.par_statut[r.statut] || 0) + 1;
@@ -155,6 +155,11 @@ export async function stats(campagneId) {
     if (["converse", "interesse", "rdv", "rappeler", "refus", "stop"].includes(r.statut)) s.decroches++;
     if (["interesse", "rdv", "rappeler"].includes(r.statut)) s.positifs++;
     if (r.dernier_appel_at && r.dernier_appel_at >= debut) s.aujourdhui++;
+    if (r.approche) {
+      const ap = (s.approches[r.approche] ||= { decroches: 0, positifs: 0 });
+      if (["converse", "interesse", "rdv", "rappeler", "refus", "stop"].includes(r.statut)) ap.decroches++;
+      if (["interesse", "rdv", "rappeler"].includes(r.statut)) ap.positifs++;
+    }
   }
   return s;
 }
