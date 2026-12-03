@@ -17,6 +17,22 @@ const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
 const TWILIO_FROM_NUMBER = process.env.TWILIO_FROM_NUMBER;
 export const TWILIO_TO_NUMBER = process.env.TWILIO_TO_NUMBER;
 
+// Numéros Twilio réservés aux campagnes (achetés le 03/12/2026) : chacun a son agente,
+// pour ne pas se tromper. Quand un artisan rappelle l'un de ces numéros, c'est la même
+// agente qui répond (api/voix-demo.js).
+export const NUMEROS_AGENTS = {
+  "+33219121380": { agent: "lea", nom: "Léa 1" },
+  "+33219124568": { agent: "lea", nom: "Léa 2" },
+  "+33219123030": { agent: "lea", nom: "Léa 3" },
+  "+33219121377": { agent: "lea", nom: "Léa 4" },
+  "+33219122380": { agent: "lea", nom: "Léa 5" },
+  "+33219124453": { agent: "camille", nom: "Camille 1" },
+  "+33219122838": { agent: "camille", nom: "Camille 2" },
+  "+33219123324": { agent: "camille", nom: "Camille 3" },
+  "+33219123100": { agent: "camille", nom: "Camille 4" },
+  "+33219122982": { agent: "camille", nom: "Camille 5" },
+};
+
 // Statuts qui peuvent encore être (re)tentés
 export const A_RETENTER = ["a_appeler", "pas_de_reponse", "occupe", "messagerie"];
 

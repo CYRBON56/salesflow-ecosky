@@ -52,7 +52,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0}
    <summary>➕ Nouvelle campagne</summary>
    <div class="f2">
     <div><label>Nom</label><input id="n_nom" placeholder="ex. Paysagistes Bretagne – décembre"></div>
-    <div><label>Agent</label><select id="n_agent"><option value="lea">Léa (directe, propose essai ou RDV)</option><option value="camille">Camille (experte vente, peu de RDV)</option></select></div>
+    <div><label>Agent</label><select id="n_agent" onchange="document.getElementById('n_num').innerHTML=optsNum(this.value)"><option value="lea">Léa (directe, propose essai ou RDV)</option><option value="camille">Camille (experte vente, peu de RDV)</option></select></div>
    </div>
    <div class="f3">
     <div><label>Numéro qui appelle</label><select id="n_num"></select></div>
@@ -64,7 +64,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0}
     <div><label>Tentatives par numéro</label><input id="n_tent" type="number" value="2"></div>
     <div><label>Pause auto si 0 intéressé après</label><input id="n_arret" type="number" value="25"></div>
    </div>
-   <p class="note">Les appels partent du lundi au vendredi dans les plages horaires. Un numéro qui ne répond pas est rappelé le lendemain (jusqu'au nombre de tentatives). La campagne est créée en pause : ajoutez des numéros puis appuyez sur « Démarrer ».</p>
+   <p class="note">Chaque numéro appartient à une agente (Léa 1 à 5, Camille 1 à 5) : si l'artisan rappelle, c'est la même agente qui répond. Les appels partent du lundi au vendredi dans les plages horaires. Un numéro qui ne répond pas est rappelé le lendemain (jusqu'au nombre de tentatives). La campagne est créée en pause : ajoutez des numéros puis appuyez sur « Démarrer ».</p>
    <button class="vert" onclick="creer()">Créer la campagne</button>
   </details>
  </div>
@@ -79,6 +79,8 @@ const STATUTS={a_appeler:'À appeler',en_cours:'En cours',pas_de_reponse:'Pas de
 const FAMILLES=["Paysagisme & espaces verts","Chauffage / ventilation (RGE)","Isolation / enveloppe (RGE)","Menuiserie (RGE)","Énergies renouvelables (RGE)","Rénovation (RGE)","Gros œuvre / VRD","Second œuvre / finitions"];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dt=s=>s?new Date(s).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+const fmtNum=n=>n.replace(/^\+33(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/,'0$1 $2 $3 $4 $5');
+function optsNum(agent,sel){return donnees.numeros.filter(n=>n.agent===agent).map(n=>`<option value="${esc(n.numero)}" ${sel===n.numero?'selected':''}>${esc(n.nom)} – ${fmtNum(n.numero)}</option>`).join('')}
 function msg(t,ok){document.getElementById('msg').innerHTML=t?`<div class="${ok?'ok':'err'}">${esc(t)}</div>`:'';if(t)setTimeout(()=>msg(''),6000)}
 async function api(body){const r=await fetch('/api/campagne-appels',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erreur||('Erreur '+r.status));return j}
 
@@ -87,7 +89,7 @@ async function charger(){
   const r=await fetch('/api/campagne-appels?vue=campagnes');const j=await r.json();if(!r.ok)throw new Error(j.erreur||r.status);
   donnees=j;
   const sel=document.getElementById('n_num');
-  if(!sel.options.length){sel.innerHTML='<option value="">Numéro par défaut</option>'+j.numeros.map(n=>`<option value="${esc(n.numero)}">${esc(n.numero)} – ${esc(n.nom)}</option>`).join('')}
+  if(!sel.options.length)sel.innerHTML=optsNum(document.getElementById('n_agent').value);
   afficher();
   if(ouverte)chargerAppels();
  }catch(e){document.getElementById('liste').innerHTML=`<div class="err">${esc(e.message)}</div>`}
@@ -99,7 +101,7 @@ function afficher(){
  L.innerHTML=donnees.campagnes.map(c=>{const s=c.stats||{};const ps=s.par_statut||{};
   return `<div class="c"><h3>${esc(c.nom)} <span class="tag ${c.statut}">${c.statut==='active'?'EN COURS':c.statut==='pause'?'EN PAUSE':'TERMINÉE'}</span>
    <span class="tag" style="background:#f1f5f9">${c.agent==='camille'?'Camille':'Léa'}</span></h3>
-   <div class="note">${esc(c.numero_depart||'numéro par défaut')} · ${c.simultanes} en même temps · ${esc(c.plages)} · ${c.max_par_jour}/jour · ${c.max_tentatives} tentative(s)</div>
+   <div class="note">${esc((donnees.numeros.find(n=>n.numero===c.numero_depart)||{}).nom||'')} ${c.numero_depart?fmtNum(c.numero_depart):'⚠ aucun numéro choisi'} · ${c.simultanes} en même temps · ${esc(c.plages)} · ${c.max_par_jour}/jour · ${c.max_tentatives} tentative(s)</div>
    <div class="g"><div><small>Numéros</small><b>${s.total||0}</b></div><div><small>À appeler</small><b>${(ps.a_appeler||0)}</b></div><div><small>Appelés</small><b>${s.appeles||0}</b></div><div><small>Décrochés</small><b>${s.decroches||0}</b></div><div class="pos"><small>Intéressés / RDV</small><b>${s.positifs||0}</b></div></div>
    <div class="row">
     ${c.statut==='active'?`<button class="orange" onclick="statut('${c.id}','pause')">⏸ Pause</button>`:`<button class="vert" onclick="statut('${c.id}','active')">▶ Démarrer</button>`}
@@ -156,8 +158,8 @@ function fermer(){document.getElementById('modal').classList.remove('on')}
 
 function reglages(id){const c=donnees.campagnes.find(x=>x.id===id);
  document.getElementById('mbox').innerHTML=`<h3 style="margin-top:0">Réglages – ${esc(c.nom)}</h3>
-  <div class="f2"><div><label>Nom</label><input id="r_nom" value="${esc(c.nom)}"></div><div><label>Agent</label><select id="r_agent"><option value="lea" ${c.agent==='lea'?'selected':''}>Léa</option><option value="camille" ${c.agent==='camille'?'selected':''}>Camille</option></select></div></div>
-  <div class="f3"><div><label>Numéro qui appelle</label><select id="r_num"><option value="">Numéro par défaut</option>${donnees.numeros.map(n=>`<option value="${esc(n.numero)}" ${c.numero_depart===n.numero?'selected':''}>${esc(n.numero)}</option>`).join('')}</select></div>
+  <div class="f2"><div><label>Nom</label><input id="r_nom" value="${esc(c.nom)}"></div><div><label>Agent</label><select id="r_agent" onchange="document.getElementById('r_num').innerHTML=optsNum(this.value)"><option value="lea" ${c.agent==='lea'?'selected':''}>Léa</option><option value="camille" ${c.agent==='camille'?'selected':''}>Camille</option></select></div></div>
+  <div class="f3"><div><label>Numéro qui appelle</label><select id="r_num">${optsNum(c.agent,c.numero_depart)}</select></div>
   <div><label>En même temps</label><input id="r_sim" type="number" value="${c.simultanes}"></div><div><label>Maximum par jour</label><input id="r_max" type="number" value="${c.max_par_jour}"></div></div>
   <div class="f3"><div><label>Plages horaires</label><input id="r_plages" value="${esc(c.plages)}"></div><div><label>Jours (1=lundi…7)</label><input id="r_jours" value="${esc(c.jours)}"></div><div><label>Tentatives</label><input id="r_tent" type="number" value="${c.max_tentatives}"></div></div>
   <div class="f2"><div><label>Rappeler un non-répondu après (heures)</label><input id="r_delai" type="number" value="${c.delai_rappel_heures}"></div><div><label>Pause auto si 0 intéressé après (0 = jamais)</label><input id="r_arret" type="number" value="${c.arret_auto_apres}"></div></div>
@@ -165,10 +167,10 @@ function reglages(id){const c=donnees.campagnes.find(x=>x.id===id);
  document.getElementById('modal').classList.add('on');
 }
 async function sauver(id){const v=k=>document.getElementById(k).value;
- try{await api({action:'modifier',id,nom:v('r_nom'),agent:v('r_agent'),numero_depart:v('r_num')||null,simultanes:v('r_sim'),max_par_jour:v('r_max'),plages:v('r_plages'),jours:v('r_jours'),max_tentatives:v('r_tent'),delai_rappel_heures:v('r_delai'),arret_auto_apres:v('r_arret')});fermer();msg('Réglages enregistrés',1);charger()}catch(e){msg(e.message)}}
+ try{await api({action:'modifier',id,nom:v('r_nom'),agent:v('r_agent'),numero_depart:v('r_num'),simultanes:v('r_sim'),max_par_jour:v('r_max'),plages:v('r_plages'),jours:v('r_jours'),max_tentatives:v('r_tent'),delai_rappel_heures:v('r_delai'),arret_auto_apres:v('r_arret')});fermer();msg('Réglages enregistrés',1);charger()}catch(e){msg(e.message)}}
 
 async function creer(){const v=k=>document.getElementById(k).value;
- try{const j=await api({action:'creer',nom:v('n_nom'),agent:v('n_agent'),numero_depart:v('n_num')||null,simultanes:v('n_sim'),max_par_jour:v('n_max'),plages:v('n_plages'),max_tentatives:v('n_tent'),arret_auto_apres:v('n_arret')});
+ try{const j=await api({action:'creer',nom:v('n_nom'),agent:v('n_agent'),numero_depart:v('n_num'),simultanes:v('n_sim'),max_par_jour:v('n_max'),plages:v('n_plages'),max_tentatives:v('n_tent'),arret_auto_apres:v('n_arret')});
   document.getElementById('nouvelle').open=false;ouverte=j.campagne.id;msg('Campagne créée. Ajoutez maintenant des numéros.',1);await charger()}catch(e){msg(e.message)}}
 async function statut(id,s){
  if(s==='active'&&!confirm('Démarrer les appels de cette campagne ? Les premiers appels partent tout de suite (si on est dans les horaires).'))return;
