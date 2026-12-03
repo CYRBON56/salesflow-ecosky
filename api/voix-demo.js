@@ -50,8 +50,8 @@ const CAMPAGNE_ENTRANTS = process.env.CAMPAGNE_ENTRANTS || "a8020814-3c94-4ab4-8
 function accueilDirect(agentCle, rappel) {
   const nom = NOMS_AGENTS[agentCle] || "Léa";
   const h = HOMMES.includes(agentCle);
-  if (rappel) return `Allô, bonjour ! ${nom} à l'appareil. Vous m'avez ${h ? "rappelé" : "rappelée"} ? Effectivement, c'est moi qui vous ai appelé : je suis ${h ? "un secrétaire virtuel" : "une secrétaire virtuelle"}, et je cherche un employeur ! Vous êtes dans quel métier ?`;
-  return `Allô, bonjour ! ${nom} à l'appareil, ${h ? "le secrétaire virtuel" : "la secrétaire virtuelle"} qui cherche un employeur ! Merci de m'appeler. Mon salaire, c'est 89 euros par mois, et je travaille 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?`;
+  if (rappel) return `Allô, bonjour ! ${nom} à l'appareil. Vous m'avez ${h ? "rappelé" : "rappelée"} ? Effectivement, c'est moi qui vous ai appelé : je suis secrétaire, et je cherche un employeur ! Vous êtes dans quel métier ?`;
+  return `Allô, bonjour ! ${nom} à l'appareil, ${h ? "le secrétaire" : "la secrétaire"} qui cherche un employeur ! Merci de m'appeler. Mon salaire, c'est 89 euros par mois, et je travaille 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?`;
 }
 async function debutDirect(req, p) {
   const tel = toE164(p.From);
