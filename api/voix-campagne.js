@@ -9,9 +9,10 @@
 //
 // Table appels_sortants (une ligne par numéro de campagne).
 
+import crypto from "crypto";
 import {
   sb, baseUrl, signatureTwilioValide, envoyerSms, toE164, estMobile,
-  avancerCampagne, TWILIO_TO_NUMBER,
+  avancerCampagne, TWILIO_TO_NUMBER, twilio,
 } from "./_appels-lib.js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -110,6 +111,68 @@ export const AGENTS = {
     consignes: `Tu es Camille, experte en vente pour Skyeco, une femme posée, très professionnelle, qui écoute plus qu'elle ne parle (accorde au féminin). Tu poses des questions sur le quotidien de l'artisan (devis le soir, appels manqués, relances), tu reformules son problème, puis tu montres en une phrase comment l'assistante le règle. Tu préfères que l'artisan démarre seul l'essai gratuit (lien par SMS) ; tu ne proposes un rendez-vous avec Cyrille que si l'artisan le demande ou hésite vraiment.\n\n${BASE_COMMUNE}`,
   },
 };
+
+// ---------- Conversation en direct (ConversationRelay + voix ElevenLabs, 03/12/2026) ----------
+// Voix ElevenLabs du catalogue Twilio (modèle v4 turbo, faible latence). Modifiable sans code
+// via les variables Vercel VOIX_DIRECT_LEA / VOIX_DIRECT_CAMILLE.
+export const VOIX_DIRECT = {
+  lea: process.env.VOIX_DIRECT_LEA || "a5n9pJUnAhX4fn7lx3uo-v4_turbo",
+  camille: process.env.VOIX_DIRECT_CAMILLE || "a5n9pJUnAhX4fn7lx3uo-v4_turbo",
+};
+const RELAY_WSS = process.env.LEA_RELAY_WSS || "wss://wklddwumirkdjkbxvzyj.supabase.co/functions/v1/lea-relay";
+
+const FORMAT_PARLE = `
+FORMAT — TU ES AU TÉLÉPHONE, EN DIRECT :
+- Réponds UNIQUEMENT avec ce que tu dis à voix haute. Jamais de JSON, de liste, de tiret, d'emoji, d'astérisque ni d'abréviation.
+- Parle comme une vraie personne dynamique et souriante : une à trois phrases courtes, avec des mots d'oral naturels (« alors », « ah super », « d'accord », « je vois », « franchement »). Varie tes tournures, ne répète jamais la même phrase.
+- Réagis d'abord à ce que la personne vient de dire (« Ah, paysagiste ! Alors vous, les appels, vous les ratez sûrement quand vous êtes sur une tondeuse… »), puis avance.
+- Pose une seule question à la fois et laisse parler.
+- Si on te coupe la parole, ne reprends pas tout : réponds à ce qu'on t'a dit.
+- Les mentions de champs dans tes consignes (resultat, fiche, rdv_quand, telephone_sms…) sont remplies automatiquement après l'appel : ne les prononce jamais, contente-toi d'obtenir l'information dans la conversation.
+- Quand la conversation est terminée (tu as dit au revoir), ajoute [FIN] tout à la fin de ta réponse. Jamais [FIN] avant d'avoir dit au revoir.`;
+
+export function consignesParlees(agentCle) {
+  const ag = AGENTS[agentCle] || AGENTS.lea;
+  const base = ag.consignes.split("RÉPONDS UNIQUEMENT")[0];
+  return base + FORMAT_PARLE;
+}
+
+export function contexteAppel(a) {
+  return `[Appel sortant. Numéro appelé : ${a.telephone}. ${[a.entreprise && "Entreprise : " + a.entreprise, a.metier && "Métier connu : " + a.metier, a.commune && "Commune : " + a.commune].filter(Boolean).join(". ")}. Ton accroche a déjà été dite.]`;
+}
+
+// Après l'appel : on fait remplir la fiche à partir de la conversation
+async function extraireFiche(a) {
+  const transcript = (a.historique || []).map((m) => {
+    let t = m.content;
+    try { const j = JSON.parse(t); if (j && j.reponse) t = j.reponse; } catch (_) { /* texte simple */ }
+    return `${m.role === "user" ? "ARTISAN" : "AGENT"} : ${t}`;
+  }).join("\n");
+  const consigne = `Voici la transcription d'un appel de prospection (Skyeco, assistante virtuelle pour artisans). Remplis la fiche. Réponds UNIQUEMENT en JSON :
+{"resultat": "converse" | "interesse" | "rdv" | "rappeler" | "refus" | "stop",
+ "fiche": {"prenom": "", "nom": "", "entreprise": "", "metier": "", "commune": "", "gerant": "", "rdv_quand": "", "rappel_quand": "", "telephone_sms": "", "objections": "", "notes": ""}}
+"interesse" = accepte l'essai ou veut en savoir plus ; "rdv" = rendez-vous fixé avec Cyrille ; "rappeler" = à rappeler plus tard ; "refus" = pas intéressé ; "stop" = demande à ne plus être appelé ; "converse" = rien de décidé.`;
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODELE, max_tokens: 800, system: consigne, messages: [{ role: "user", content: transcript || "(vide)" }] }),
+  });
+  if (!res.ok) throw new Error(`Claude ${res.status}`);
+  const data = await res.json();
+  const texte = (data.content || []).map((c) => c.text || "").join("");
+  return JSON.parse(texte.slice(texte.indexOf("{"), texte.lastIndexOf("}") + 1));
+}
+
+function twimlDirect(req, a, agentCle, accueil, jeton) {
+  const ws = `${RELAY_WSS}?appel=${a.id}&jeton=${jeton}`;
+  const fin = `${baseUrl(req)}/api/voix-campagne?etape=fin-direct&appel=${a.id}`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Connect action="${xml(fin)}">
+    <ConversationRelay url="${xml(ws)}" welcomeGreeting="${xml(accueil)}" welcomeGreetingInterruptible="any" interruptible="any" language="fr-FR" ttsProvider="ElevenLabs" voice="${xml(VOIX_DIRECT[agentCle] || VOIX_DIRECT.lea)}" elevenlabsTextNormalization="on" transcriptionProvider="Deepgram" speechModel="nova-3-general" hints="${xml(INDICES)}" />
+  </Connect>
+</Response>`;
+}
 
 function xml(s) {
   return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -233,6 +296,15 @@ export default async function handler(req, res) {
     if (etape === "statut") {
       const st = p.CallStatus;
       const aParle = (a.historique || []).some((m) => m.role === "user");
+      if (aParle && !a.fiche?._resultat) {
+        try {
+          const ex = await extraireFiche(a);
+          const nouv = Object.fromEntries(Object.entries(ex.fiche || {}).filter(([, v]) => v !== "" && v != null));
+          a.fiche = { ...(a.fiche || {}), ...nouv, _resultat: ex.resultat || "converse" };
+          const f = a.fiche;
+          await maj(a.id, { fiche: a.fiche, resume: [f._resultat, f.rdv_quand && "RDV " + f.rdv_quand, f.rappel_quand && "rappel " + f.rappel_quand, f.objections].filter(Boolean).join(" · ") });
+        } catch (e) { console.error("voix-campagne extraction:", e.message); }
+      }
       let statut = a.statut;
       if (statut === "en_cours") {
         if (st === "no-answer" || st === "canceled") statut = "pas_de_reponse";
@@ -245,13 +317,27 @@ export default async function handler(req, res) {
         const h = a.campagne?.delai_rappel_heures || 24;
         champs.prochain_appel_at = new Date(Date.now() + h * 3600 * 1000).toISOString();
       }
-      if (statut === "converse" && !a.resume) champs.resume = "A décroché, rien de décidé";
+      if (statut === "converse" && !a.resume && !a.fiche?._resultat) champs.resume = "A décroché, rien de décidé";
       await maj(a.id, champs);
       if (aParle) await cloturer({ ...a, ...champs });
       // Appel suivant de la campagne
       try { if (a.campagne) await avancerCampagne(a.campagne, baseUrl(req)); }
       catch (e) { console.error("voix-campagne suivant:", e.message); }
       return res.status(200).send("<Response/>");
+    }
+
+    // ----- Répondeur détecté (détection en arrière-plan, sans blanc au décroché) -----
+    if (etape === "amd") {
+      const ab = String(p.AnsweredBy || "");
+      if (ab.startsWith("machine") || ab === "fax") {
+        await maj(a.id, { fiche: { ...(a.fiche || {}), repondeur: true }, statut: "messagerie", resume: "Répondeur" });
+        if (p.CallSid) await twilio(`/Calls/${p.CallSid}.json`, { Status: "completed" });
+      }
+      return res.status(200).send("<Response/>");
+    }
+    // ----- Fin de la conversation en direct -----
+    if (etape === "fin-direct") {
+      return res.status(200).send("<Response><Hangup/></Response>");
     }
 
     // ----- Décroché -----
@@ -263,8 +349,9 @@ export default async function handler(req, res) {
       }
       if (a.campagne?.agent !== "camille") a.approche = a.approche || choisirApproche(a.id);
       const accueil = agent.accueil(a);
-      await maj(a.id, { approche: a.approche || null, historique: [{ role: "assistant", content: JSON.stringify({ reponse: accueil, termine: false, fiche: {} }) }] });
-      return res.status(200).send(twimlEcoute(req, a.id, agent.voix, accueil));
+      const jeton = crypto.randomBytes(18).toString("hex");
+      await maj(a.id, { approche: a.approche || null, relay_jeton: jeton, historique: [{ role: "assistant", content: accueil }] });
+      return res.status(200).send(twimlDirect(req, a, a.campagne?.agent || "lea", accueil, jeton));
     }
 
     // ----- Tour de parole -----

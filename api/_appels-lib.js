@@ -199,6 +199,9 @@ async function lancerUnAppel(c, a, base) {
     StatusCallbackMethod: "POST",
     StatusCallbackEvent: "completed",
     MachineDetection: "Enable",
+    AsyncAmd: "true",
+    AsyncAmdStatusCallback: `${base}/api/voix-campagne?etape=amd&appel=${a.id}`,
+    AsyncAmdStatusCallbackMethod: "POST",
     Timeout: "25",
   });
   if (!r.ok) {
