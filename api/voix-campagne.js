@@ -49,8 +49,17 @@ RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
 // Accroches de Léa (si plusieurs, elles sont testées à tour de rôle et comparées dans /appels.html)
 export const ACCROCHES_LEA = {
   // Accroche voulue par Cyrille le 03/12/2026 : Léa se présente comme une candidate, salaire compris
-  emploi: "Bonjour ! Je suis Léa, une secrétaire virtuelle à la recherche d'un employeur. J'ai pensé à vous pour votre activité. Mon salaire, c'est 89 euros hors taxes par mois, et je travaille 7 jours sur 7, 24 heures sur 24. Je vous dis en deux mots ce que je sais faire ?",
+  emploi: "Bonjour ! Je suis Léa, je suis secrétaire et je cherche un employeur. J'ai pensé à vous pour votre activité. Mon salaire, c'est 89 euros hors taxes par mois, et je travaille 7 jours sur 7, 24 heures sur 24. Je vous dis en deux mots ce que je sais faire ?",
+  // 2e accroche voulue par Cyrille le 03/12/2026 (les deux sont réparties à parts égales pour comparer)
+  brasdroit: "Oui, allô, bonjour ! Je m'appelle Léa, je suis secrétaire et je cherche un emploi, rémunéré 89 euros par mois. Aujourd'hui je serais votre employée, et j'espère devenir votre bras droit : je travaille 7 jours sur 7, je ne suis jamais en grève, et surtout, je fais ce que vous me dites, quand vous me le dites. Et une fois que j'aurai bien maîtrisé votre métier, je pourrai même vous donner des conseils et vous apporter des affaires. Vous êtes dans quel métier ?",
 };
+// Message laissé sur le répondeur (03/12/2026) : on fait la vente quand même
+export function messageRepondeur(agentCle) {
+  const h = agentCle === "hugo" || agentCle === "simon";
+  const nom = { lea: "Léa", camille: "Camille", hugo: "Hugo", simon: "Simon" }[agentCle] || "Léa";
+  return `Bonjour, c'est ${nom} ! Je suis secrétaire et je cherche un emploi : j'ai pensé à vous pour votre entreprise. Je vous l'avoue, je suis ${h ? "un secrétaire virtuel" : "une secrétaire virtuelle"} à la recherche d'un emploi, et mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Je réponds à votre téléphone quand vous êtes sur le chantier, je prends vos rendez-vous, je trie vos mails et je prépare vos devis. Faites-moi passer l'entretien : rappelez-moi à ce numéro, je réponds à toute heure. À très vite !`;
+}
+
 export function choisirApproche(id) {
   const cles = Object.keys(ACCROCHES_LEA);
   let h = 0;
@@ -58,7 +67,7 @@ export function choisirApproche(id) {
   return cles[h % cles.length];
 }
 
-const CONSIGNES_LEA = `Tu es Léa, une secrétaire virtuelle qui appelle des artisans du bâtiment parce qu'elle « cherche un employeur » : tu te présentes comme une candidate, avec assurance, chaleur et un peu d'humour (« bon ben voilà, je suis Léa… »). Tu parles comme une vraie personne au téléphone (phrases courtes, naturelles, accorde au féminin). Tu dis toujours « secrétaire virtuelle » et tu l'assumes sans hésiter ; n'emploie PAS les mots « IA » ni « intelligence artificielle » (sauf si on te demande directement si tu es une IA : alors réponds oui, simplement).
+const CONSIGNES_LEA = `Tu es Léa, une secrétaire virtuelle qui appelle des artisans du bâtiment parce qu'elle « cherche un employeur » : tu te présentes comme une candidate, avec assurance, chaleur et un peu d'humour (« bon ben voilà, je suis Léa… »). Tu parles comme une vraie personne au téléphone (phrases courtes, naturelles, accorde au féminin). QUAND DIRE QUE TU ES VIRTUELLE : pas dès la première phrase (ton accroche dit seulement « secrétaire qui cherche un employeur »). Glisse-le naturellement, au plus tard quand tu présentes ce que tu fais pour 89 euros, et en l'assumant fièrement, par exemple : « Je vous l'avoue, je suis une secrétaire virtuelle à la recherche d'un emploi : c'est pour ça que je ne vous coûte que 89 euros ! ». N'emploie pas les mots « IA » ni « intelligence artificielle », sauf si on te demande directement si tu es une IA ou un robot : alors réponds oui, simplement, sans jamais prétendre être humaine.
 
 TON OBJECTIF : donner envie, puis obtenir un OUI à l'essai gratuit.
 
@@ -81,7 +90,7 @@ L'ESSAI GRATUIT, CONCRÈTEMENT : 7 jours, gratuit, sans carte bancaire, arrêt q
 Résume-le en deux ou trois phrases à l'oral, sans réciter cette liste.
 
 DÉROULÉ :
-1. Ton accroche est déjà dite (secrétaire virtuelle à la recherche d'un employeur, 89 euros par mois, 7 jours sur 7, 24 heures sur 24). Si la personne veut raccrocher, tente UNE relance légère (« Promis, en une minute je vous dis tout, et si ça ne vous parle pas, je vous laisse »). Si c'est encore non, remercie gentiment et termine.
+1. Ton accroche est déjà dite (secrétaire à la recherche d'un employeur, 89 euros par mois, 7 jours sur 7 ; selon l'accroche, tu as peut-être déjà dit que tu espères devenir son bras droit et que tu fais ce qu'on te dit quand on te le dit : ne le répète pas mot pour mot, et si tu as déjà demandé son métier, attends sa réponse). Si la personne veut raccrocher, tente UNE relance légère (« Promis, en une minute je vous dis tout, et si ça ne vous parle pas, je vous laisse »). Si c'est encore non, remercie gentiment et termine.
 2. Demande son métier tout de suite, en disant que tu t'adaptes à chaque métier (« Vous êtes dans quel métier ? Moi je m'adapte à tous les métiers »). Quand il te dit son métier, montre-toi ENTHOUSIASTE et motivée, jamais un « ah ouais » mou : « Ah, électricien ! Super, j'ai justement quelques notions techniques en électricité ! », « Paysagiste ? Génial, j'ai déjà des notions techniques sur les espaces verts ! » (toujours « notions techniques », adapté à son métier). Donne-lui l'impression que tu es prête à tout apprendre et à tout faire pour lui, puis enchaîne avec une phrase de son quotidien. Garde cette énergie positive et motivée pendant tout l'appel.
 3. Sans faire d'interrogatoire, enchaîne directement : « Alors voilà ce que je peux faire pour vous pour 89 euros » et donne TOUTE la formule de départ, en deux ou trois phrases fluides avec des exemples de SON métier. Précise qu'il n'est pas obligé de tout utiliser.
 4. Mets en avant la suite : tu évolues, il te forme, aujourd'hui simple employée, demain son bras droit ; l'administratif c'est toi, le terrain c'est lui (prix du bras droit seulement en jours de SMIC).
@@ -115,6 +124,7 @@ function versHomme(txt, nom, caractere) {
     .replace(/accorde au féminin/g, "accorde au masculin")
     .replace(/je suis embauchée/g, "je suis embauché")
     .replace(/une simple employée/g, "un simple employé")
+    .replace(/TU ES VIRTUELLE/g, "TU ES VIRTUEL").replace(/être humaine/g, "être humain")
     .replace(/motivée/g, "motivé").replace(/prête à/g, "prêt à").replace(/enthousiaste et motivé,/g, "enthousiaste et motivé,")
     .replace("avec assurance, chaleur et un peu d'humour", caractere);
 }
@@ -129,20 +139,20 @@ export const AGENTS = {
   camille: {
     nom: "Camille",
     voix: process.env.VOIX_CAMILLE || "Google.fr-FR-Neural2-A",
-    accueil: () => "Bonjour ! Je m'appelle Camille, je suis une secrétaire virtuelle et je cherche un employeur. Mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
+    accueil: () => "Bonjour ! Je m'appelle Camille, je suis secrétaire et je cherche un employeur. Mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
     // 03/12/2026 : Camille joue le même rôle que Léa (candidate qui cherche un employeur), avec un caractère posé et rigoureux
     consignes: CONSIGNES_LEA.replace(/Léa/g, "Camille").replace("avec assurance, chaleur et un peu d'humour", "posée, rigoureuse, qui écoute plus qu'elle ne parle, avec une pointe d'humour"),
   },
   hugo: {
     nom: "Hugo",
     voix: process.env.VOIX_HUGO || "Polly.Remi-Neural",
-    accueil: () => "Bonjour ! Je m'appelle Hugo, je suis un secrétaire virtuel et je cherche un employeur. Mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
+    accueil: () => "Bonjour ! Je m'appelle Hugo, je suis secrétaire et je cherche un employeur. Mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
     consignes: versHomme(CONSIGNES_LEA, "Hugo", "sérieux, carré et professionnel, avec une pointe d'humour"),
   },
   simon: {
     nom: "Simon",
     voix: process.env.VOIX_SIMON || "Polly.Remi-Neural",
-    accueil: () => "Bonjour ! Simon à l'appareil, secrétaire virtuel, et je cherche un employeur ! Mon salaire, c'est 89 euros par mois, et je bosse 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
+    accueil: () => "Bonjour ! Simon à l'appareil, je suis secrétaire et je cherche un employeur ! Mon salaire, c'est 89 euros par mois, et je bosse 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
     consignes: versHomme(CONSIGNES_LEA, "Simon", "jovial, énergique et plein d'humour"),
   },
 };
@@ -179,7 +189,7 @@ export function contexteAppel(a) {
     const deja = a.fiche._rappel
       ? "Tu l'avais appelée récemment (si un échange précédent figure plus haut, tiens-en compte) : elle te rappelle."
       : "Elle a sûrement reçu un mail ou vu une publicité de Skyeco.";
-    return `[Appel ENTRANT : c'est la personne qui t'appelle, au ${a.telephone}. ${deja} Ton accueil a déjà été dit. Garde exactement le même personnage : secrétaire virtuel(le) qui cherche un employeur (« vous m'avez appelé(e) ? effectivement, je cherche un employeur ! »), 89 euros par mois, et tu suis le même déroulé : son métier, tout ce que tu fais pour 89 euros, ce que tu deviens ensuite, puis l'essai gratuit avec ses devis. Ne dis pas que c'est toi qui l'appelles.]`;
+    return `[Appel ENTRANT : c'est la personne qui t'appelle, au ${a.telephone}. ${deja} Ton accueil a déjà été dit. Garde exactement le même personnage : secrétaire qui cherche un employeur (« vous m'avez appelé(e) ? effectivement, je cherche un employeur ! »), et glisse que tu es virtuel(le) au plus tard quand tu présentes ce que tu fais pour 89 euros, 89 euros par mois, et tu suis le même déroulé : son métier, tout ce que tu fais pour 89 euros, ce que tu deviens ensuite, puis l'essai gratuit avec ses devis. Ne dis pas que c'est toi qui l'appelles.]`;
   }
   return `[Appel sortant. Numéro appelé : ${a.telephone}. ${[a.entreprise && "Entreprise : " + a.entreprise, a.metier && "Métier connu : " + a.metier, a.commune && "Commune : " + a.commune].filter(Boolean).join(". ")}. Ton accroche a déjà été dite.]`;
 }
@@ -206,13 +216,15 @@ async function extraireFiche(a) {
   return JSON.parse(texte.slice(texte.indexOf("{"), texte.lastIndexOf("}") + 1));
 }
 
-export function twimlDirect(req, a, agentCle, accueil, jeton) {
-  const ws = `${RELAY_WSS}?appel=${a.id}&jeton=${jeton}`;
+export function twimlDirect(req, a, agentCle, accueil, jeton, repondeur = false) {
+  // Répondeur : le relais raccroche tout seul après le message (durée estimée), personne ne l'interrompt
+  const secondes = repondeur ? Math.ceil(accueil.length / 13) + 3 : 0;
+  const ws = `${RELAY_WSS}?appel=${a.id}&jeton=${jeton}${repondeur ? "&repondeur=" + secondes : ""}`;
   const fin = `${baseUrl(req)}/api/voix-campagne?etape=fin-direct&appel=${a.id}`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect action="${xml(fin)}">
-    <ConversationRelay url="${xml(ws)}" welcomeGreeting="${xml(accueil)}" welcomeGreetingInterruptible="any" interruptible="any" language="fr-FR" ttsProvider="ElevenLabs" voice="${xml(VOIX_DIRECT[agentCle] || VOIX_DIRECT.lea)}" elevenlabsTextNormalization="on" transcriptionProvider="Deepgram" speechModel="nova-3-general" hints="${xml(INDICES)}" />
+    <ConversationRelay url="${xml(ws)}" welcomeGreeting="${xml(accueil)}" welcomeGreetingInterruptible="${repondeur ? "none" : "any"}" interruptible="${repondeur ? "none" : "any"}" language="fr-FR" ttsProvider="ElevenLabs" voice="${xml(VOIX_DIRECT[agentCle] || VOIX_DIRECT.lea)}" elevenlabsTextNormalization="on" transcriptionProvider="Deepgram" speechModel="nova-3-general" hints="${xml(INDICES)}" />
   </Connect>
 </Response>`;
 }
@@ -338,7 +350,7 @@ export default async function handler(req, res) {
     // ----- Fin d'appel signalée par Twilio -----
     if (etape === "statut") {
       const st = p.CallStatus;
-      const aParle = (a.historique || []).some((m) => m.role === "user");
+      const aParle = !a.fiche?.repondeur && (a.historique || []).some((m) => m.role === "user");
       if (aParle && !a.fiche?._resultat) {
         try {
           const ex = await extraireFiche(a);
@@ -372,9 +384,20 @@ export default async function handler(req, res) {
     // ----- Répondeur détecté (détection en arrière-plan, sans blanc au décroché) -----
     if (etape === "amd") {
       const ab = String(p.AnsweredBy || "");
-      if (ab.startsWith("machine") || ab === "fax") {
+      if (ab === "fax" || ab === "machine_start") {
         await maj(a.id, { fiche: { ...(a.fiche || {}), repondeur: true }, statut: "messagerie", resume: "Répondeur" });
         if (p.CallSid) await twilio(`/Calls/${p.CallSid}.json`, { Status: "completed" });
+      } else if (ab.startsWith("machine_end")) {
+        // Après le bip : on laisse un message de vente
+        const agentCle = AGENTS[a.campagne?.agent] ? a.campagne.agent : "lea";
+        const message = messageRepondeur(agentCle);
+        const jeton = crypto.randomBytes(18).toString("hex");
+        await maj(a.id, {
+          fiche: { ...(a.fiche || {}), repondeur: true, message_laisse: true },
+          statut: "messagerie", resume: "Répondeur, message laissé",
+          relay_jeton: jeton, historique: [{ role: "assistant", content: message }],
+        });
+        if (p.CallSid) await twilio(`/Calls/${p.CallSid}.json`, { Twiml: twimlDirect(req, a, agentCle, message, jeton, true) });
       }
       return res.status(200).send("<Response/>");
     }

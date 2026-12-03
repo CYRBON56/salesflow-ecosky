@@ -198,7 +198,7 @@ async function lancerUnAppel(c, a, base) {
     StatusCallback: `${base}/api/voix-campagne?etape=statut&appel=${a.id}`,
     StatusCallbackMethod: "POST",
     StatusCallbackEvent: "completed",
-    MachineDetection: "Enable",
+    MachineDetection: "DetectMessageEnd",
     AsyncAmd: "true",
     AsyncAmdStatusCallback: `${base}/api/voix-campagne?etape=amd&appel=${a.id}`,
     AsyncAmdStatusCallbackMethod: "POST",
