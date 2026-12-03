@@ -29,8 +29,8 @@ export const NUMEROS_AGENTS = {
   "+33219124453": { agent: "camille", nom: "Camille 1" },
   "+33219122838": { agent: "camille", nom: "Camille 2" },
   "+33219123324": { agent: "camille", nom: "Camille 3" },
-  "+33219123100": { agent: "camille", nom: "Camille 4" },
-  "+33219122982": { agent: "camille", nom: "Camille 5" },
+  "+33219123100": { agent: "hugo", nom: "Hugo" },
+  "+33219122982": { agent: "simon", nom: "Simon" },
 };
 
 // Statuts qui peuvent encore être (re)tentés

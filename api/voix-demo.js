@@ -22,8 +22,9 @@ const MODELE = "claude-haiku-5-5";
 const VOIX = "Polly.Lea-Neural"; // voix féminine, comme dans la pub (« appelez-la »)
 const MAX_TOURS = 20;
 // Numéros des campagnes d'appels (03/12/2026) : l'artisan rappelle l'agente qui l'a appelé
-const VOIX_AGENTS = { lea: process.env.VOIX_LEA || "Polly.Lea-Neural", camille: process.env.VOIX_CAMILLE || "Google.fr-FR-Neural2-A" };
-const NOMS_AGENTS = { lea: "Léa", camille: "Camille" };
+const VOIX_AGENTS = { lea: process.env.VOIX_LEA || "Polly.Lea-Neural", camille: process.env.VOIX_CAMILLE || "Google.fr-FR-Neural2-A", hugo: "Polly.Remi-Neural", simon: "Polly.Remi-Neural" };
+const NOMS_AGENTS = { lea: "Léa", camille: "Camille", hugo: "Hugo", simon: "Simon" };
+const HOMMES = ["hugo", "simon"];
 function agentDuNumero(numero) {
   const n = NUMEROS_AGENTS[String(numero || "").replace(/\s/g, "")];
   return n ? n.agent : null;
@@ -48,8 +49,9 @@ function contextePour(numero) {
 const CAMPAGNE_ENTRANTS = process.env.CAMPAGNE_ENTRANTS || "a8020814-3c94-4ab4-8ead-1479036b9584";
 function accueilDirect(agentCle, rappel) {
   const nom = NOMS_AGENTS[agentCle] || "Léa";
-  if (rappel) return `Allô, bonjour ! ${nom} à l'appareil. Vous m'avez rappelée ? Effectivement, c'est moi qui vous ai appelé : je suis une secrétaire virtuelle, et je cherche un employeur ! Vous êtes dans quel métier ?`;
-  return `Allô, bonjour ! ${nom} à l'appareil, la secrétaire virtuelle qui cherche un employeur ! Merci de m'appeler. Mon salaire, c'est 89 euros par mois, et je travaille 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?`;
+  const h = HOMMES.includes(agentCle);
+  if (rappel) return `Allô, bonjour ! ${nom} à l'appareil. Vous m'avez ${h ? "rappelé" : "rappelée"} ? Effectivement, c'est moi qui vous ai appelé : je suis ${h ? "un secrétaire virtuel" : "une secrétaire virtuelle"}, et je cherche un employeur ! Vous êtes dans quel métier ?`;
+  return `Allô, bonjour ! ${nom} à l'appareil, ${h ? "le secrétaire virtuel" : "la secrétaire virtuelle"} qui cherche un employeur ! Merci de m'appeler. Mon salaire, c'est 89 euros par mois, et je travaille 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?`;
 }
 async function debutDirect(req, p) {
   const tel = toE164(p.From);

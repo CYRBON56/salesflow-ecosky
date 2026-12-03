@@ -25,7 +25,7 @@ function nettoyer(body) {
     if (o[k] !== undefined) o[k] = Math.max(0, parseInt(o[k], 10) || 0);
   }
   if (o.simultanes !== undefined) o.simultanes = Math.min(Math.max(o.simultanes, 1), 5);
-  if (o.agent && !["lea", "camille"].includes(o.agent)) o.agent = "lea";
+  if (o.agent && !["lea", "camille", "hugo", "simon"].includes(o.agent)) o.agent = "lea";
   if (o.numero_depart) o.numero_depart = toE164(o.numero_depart) || o.numero_depart;
   // Un numéro « Léa » ne peut servir qu'à une campagne de Léa (et pareil pour Camille)
   const n = o.numero_depart && NUMEROS_AGENTS[o.numero_depart];
