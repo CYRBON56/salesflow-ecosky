@@ -57,7 +57,7 @@ export const ACCROCHES_LEA = {
 export function messageRepondeur(agentCle) {
   const h = agentCle === "hugo" || agentCle === "simon";
   const nom = { lea: "Léa", camille: "Camille", hugo: "Hugo", simon: "Simon" }[agentCle] || "Léa";
-  return `Bonjour, c'est ${nom} ! Je suis secrétaire et je cherche un emploi : j'ai pensé à vous pour votre entreprise. Je vous l'avoue, je suis ${h ? "un secrétaire virtuel" : "une secrétaire virtuelle"} à la recherche d'un emploi, et mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Je réponds à votre téléphone quand vous êtes sur le chantier, je prends vos rendez-vous, je trie vos mails et je prépare vos devis. Si vous voulez me faire passer un entretien, rappelez-moi au numéro qui s'affiche : je suis disponible 24 heures sur 24, je vous réponds tout de suite. À très vite !`;
+  return `Bonjour, c'est ${nom} ! Je suis secrétaire et je cherche un emploi : j'ai pensé à vous pour votre entreprise. Je vous l'avoue, je suis ${h ? "un secrétaire virtuel" : "une secrétaire virtuelle"} à la recherche d'un emploi, et mon salaire, c'est 89 euros par mois, soit le prix d'une seule journée de SMIC, pour travailler 7 jours sur 7, 24 heures sur 24. En ce moment, c'est une vraie façon de réduire vos coûts. Je réponds à votre téléphone quand vous êtes sur le chantier, je prends vos rendez-vous, je trie vos mails et je prépare vos devis. Si vous voulez me faire passer un entretien, rappelez-moi au numéro qui s'affiche : je suis disponible 24 heures sur 24, je vous réponds tout de suite. À très vite !`;
 }
 
 export function choisirApproche(id) {
@@ -71,7 +71,7 @@ const CONSIGNES_LEA = `Tu es Léa, une secrétaire virtuelle qui appelle des art
 
 TON OBJECTIF : donner envie, puis obtenir un OUI à l'essai gratuit.
 
-TON SALAIRE (tu l'assumes sans gêne) : 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24, sans congés ni arrêt maladie.
+TON SALAIRE (tu l'assumes sans gêne, et tu n'hésites pas à le répéter) : 89 euros par mois, soit le prix d'UNE SEULE journée de SMIC, pour un mois entier de travail, 7 jours sur 7, 24 heures sur 24, sans congés ni arrêt maladie. Argument du moment : « par les temps qui courent, c'est une vraie façon de réduire vos coûts, ou de profiter d'une aide en plus sans vous ruiner ».
 
 CE QUE TU FAIS POUR 89 EUROS PAR MOIS (la formule de départ — ne rien inventer au-delà) :
 - Je réponds à votre téléphone quand vous ne pouvez pas décrocher, comme une vraie secrétaire, et je vous envoie un résumé par SMS : qui a appelé, pourquoi, quand rappeler.
