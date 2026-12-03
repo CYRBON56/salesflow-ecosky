@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanceur d'appels – SalesFlow</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#f1f5f9;color:#0f172a}
+header{background:#1b5e20;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header a{color:#c8e6c9;text-decoration:none;font-size:14px}header h1{font-size:18px;margin:0;flex:1}
+.wrap{max-width:900px;margin:0 auto;padding:12px}
+.c{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.c h3{margin:0 0 6px;font-size:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px}
+.active{background:#dcfce7;color:#166534}.pause{background:#fef3c7;color:#92400e}.terminee{background:#f1f5f9;color:#64748b}
+.g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}
+.g div{background:#f8fafc;border-radius:10px;padding:8px}.g small{font-size:11px;color:#64748b;display:block}.g b{font-size:18px}
+.g .pos b{color:#1b5e20}
+button,.btn{border:0;border-radius:10px;padding:9px 12px;font-weight:700;cursor:pointer;background:#e2e8f0;color:#0f172a;font-size:14px}
+button.vert{background:#2e7d32;color:#fff}button.orange{background:#f59e0b;color:#fff}button.rouge{background:#fee2e2;color:#991b1b}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label{font-size:12px;color:#475569;display:block;margin:8px 0 3px}
+input,select,textarea{width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;font-size:14px;background:#fff}
+textarea{min-height:110px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.f3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.note{font-size:12px;color:#64748b;margin:6px 2px}
+.err{background:#fef2f2;color:#991b1b;border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px}
+.ok{background:#f0fdf4;color:#166534;border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 6px;border-bottom:1px solid #eef2f7;text-align:left;vertical-align:top}
+th{font-size:11px;color:#64748b;text-transform:uppercase}
+tr.cl{cursor:pointer}tr.cl:hover{background:#f8fafc}
+.st{font-size:11px;font-weight:800;padding:2px 7px;border-radius:99px;background:#f1f5f9;white-space:nowrap}
+.st.interesse,.st.rdv{background:#dcfce7;color:#166534}.st.rappeler{background:#e0e7ff;color:#3730a3}
+.st.refus,.st.stop,.st.echec{background:#fee2e2;color:#991b1b}.st.en_cours{background:#fef3c7;color:#92400e}
+.bulle{padding:8px 10px;border-radius:12px;margin:6px 0;max-width:85%;font-size:14px}
+.bulle.a{background:#e8f5e9}.bulle.u{background:#f1f5f9;margin-left:auto}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.modal.on{display:flex}.modal .box{background:#fff;border-radius:16px 16px 0 0;width:100%;max-width:700px;max-height:88vh;overflow:auto;padding:16px}
+details summary{cursor:pointer;font-weight:700;margin:6px 0}
+@media(max-width:560px){.g{grid-template-columns:repeat(3,1fr)}.f3{grid-template-columns:1fr 1fr}.hide-m{display:none}}
+</style>
+</head>
+<body>
+<header><a href="/">‹ SalesFlow</a><h1>📞 Lanceur d'appels</h1><a href="#" onclick="charger();return false">↻</a></header>
+<div class="wrap">
+ <div id="msg"></div>
+ <div id="liste"><p class="note">Chargement…</p></div>
+
+ <div class="c">
+  <details id="nouvelle">
+   <summary>➕ Nouvelle campagne</summary>
+   <div class="f2">
+    <div><label>Nom</label><input id="n_nom" placeholder="ex. Paysagistes Bretagne – décembre"></div>
+    <div><label>Agent</label><select id="n_agent"><option value="lea">Léa (directe, propose essai ou RDV)</option><option value="camille">Camille (experte vente, peu de RDV)</option></select></div>
+   </div>
+   <div class="f3">
+    <div><label>Numéro qui appelle</label><select id="n_num"></select></div>
+    <div><label>Appels en même temps</label><select id="n_sim"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></div>
+    <div><label>Maximum par jour</label><input id="n_max" type="number" value="100"></div>
+   </div>
+   <div class="f3">
+    <div><label>Plages horaires</label><input id="n_plages" value="10:00-12:30,14:00-18:30"></div>
+    <div><label>Tentatives par numéro</label><input id="n_tent" type="number" value="2"></div>
+    <div><label>Pause auto si 0 intéressé après</label><input id="n_arret" type="number" value="25"></div>
+   </div>
+   <p class="note">Les appels partent du lundi au vendredi dans les plages horaires. Un numéro qui ne répond pas est rappelé le lendemain (jusqu'au nombre de tentatives). La campagne est créée en pause : ajoutez des numéros puis appuyez sur « Démarrer ».</p>
+   <button class="vert" onclick="creer()">Créer la campagne</button>
+  </details>
+ </div>
+ <p class="note">Toute personne qui demande à ne plus être appelée est ajoutée automatiquement à la liste d'opposition et ne sera plus jamais appelée, quelle que soit la campagne. Vous recevez un SMS à chaque prospect intéressé, rendez-vous ou rappel.</p>
+</div>
+
+<div class="modal" id="modal" onclick="if(event.target===this)fermer()"><div class="box" id="mbox"></div></div>
+
+<script>
+let donnees={campagnes:[],numeros:[]};let ouverte=null;let filtre='';
+const STATUTS={a_appeler:'À appeler',en_cours:'En cours',pas_de_reponse:'Pas de réponse',occupe:'Occupé',messagerie:'Répondeur',echec:'Échec',converse:'A décroché',interesse:'Intéressé',rdv:'RDV',rappeler:'À rappeler',refus:'Refus',stop:'Ne plus appeler'};
+const FAMILLES=["Paysagisme & espaces verts","Chauffage / ventilation (RGE)","Isolation / enveloppe (RGE)","Menuiserie (RGE)","Énergies renouvelables (RGE)","Rénovation (RGE)","Gros œuvre / VRD","Second œuvre / finitions"];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dt=s=>s?new Date(s).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+function msg(t,ok){document.getElementById('msg').innerHTML=t?`<div class="${ok?'ok':'err'}">${esc(t)}</div>`:'';if(t)setTimeout(()=>msg(''),6000)}
+async function api(body){const r=await fetch('/api/campagne-appels',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erreur||('Erreur '+r.status));return j}
+
+async function charger(){
+ try{
+  const r=await fetch('/api/campagne-appels?vue=campagnes');const j=await r.json();if(!r.ok)throw new Error(j.erreur||r.status);
+  donnees=j;
+  const sel=document.getElementById('n_num');
+  if(!sel.options.length){sel.innerHTML='<option value="">Numéro par défaut</option>'+j.numeros.map(n=>`<option value="${esc(n.numero)}">${esc(n.numero)} – ${esc(n.nom)}</option>`).join('')}
+  afficher();
+  if(ouverte)chargerAppels();
+ }catch(e){document.getElementById('liste').innerHTML=`<div class="err">${esc(e.message)}</div>`}
+}
+
+function afficher(){
+ const L=document.getElementById('liste');
+ if(!donnees.campagnes.length){L.innerHTML='<div class="c"><p class="note">Aucune campagne pour l\'instant. Créez-en une ci-dessous.</p></div>';return}
+ L.innerHTML=donnees.campagnes.map(c=>{const s=c.stats||{};const ps=s.par_statut||{};
+  return `<div class="c"><h3>${esc(c.nom)} <span class="tag ${c.statut}">${c.statut==='active'?'EN COURS':c.statut==='pause'?'EN PAUSE':'TERMINÉE'}</span>
+   <span class="tag" style="background:#f1f5f9">${c.agent==='camille'?'Camille':'Léa'}</span></h3>
+   <div class="note">${esc(c.numero_depart||'numéro par défaut')} · ${c.simultanes} en même temps · ${esc(c.plages)} · ${c.max_par_jour}/jour · ${c.max_tentatives} tentative(s)</div>
+   <div class="g"><div><small>Numéros</small><b>${s.total||0}</b></div><div><small>À appeler</small><b>${(ps.a_appeler||0)}</b></div><div><small>Appelés</small><b>${s.appeles||0}</b></div><div><small>Décrochés</small><b>${s.decroches||0}</b></div><div class="pos"><small>Intéressés / RDV</small><b>${s.positifs||0}</b></div></div>
+   <div class="row">
+    ${c.statut==='active'?`<button class="orange" onclick="statut('${c.id}','pause')">⏸ Pause</button>`:`<button class="vert" onclick="statut('${c.id}','active')">▶ Démarrer</button>`}
+    <button onclick="ouvrir('${c.id}')">📋 Numéros & résultats</button>
+    <button onclick="reglages('${c.id}')">⚙︎ Réglages</button>
+    <button class="rouge" onclick="supprimer('${c.id}')">🗑</button>
+   </div>
+   ${ouverte===c.id?`<div id="det"></div>`:''}
+  </div>`}).join('');
+ if(ouverte)panneau();
+}
+
+function panneau(){
+ const d=document.getElementById('det');if(!d)return;
+ d.innerHTML=`<hr style="border:0;border-top:1px solid #eef2f7;margin:14px 0">
+  <details><summary>➕ Ajouter des numéros</summary>
+   <label>Depuis votre base d'artisans (prospects déjà dans SalesFlow, hors opposition et hors numéros déjà dans une campagne)</label>
+   <div class="f3"><div><select id="i_fam"><option value="">Tous métiers</option>${FAMILLES.map(f=>`<option>${esc(f)}</option>`).join('')}</select></div>
+   <div><input id="i_dep" placeholder="Départements ex. 56,29,35"></div><div><input id="i_nb" type="number" value="50"></div></div>
+   <div class="row" style="margin-top:8px"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="i_mob" style="width:auto" checked> Portables seulement (petites entreprises, le patron décroche)</label>
+   <button class="vert" onclick="importerBase()">Ajouter</button></div>
+   <label style="margin-top:14px">Ou collez une liste (une ligne par numéro : téléphone ; entreprise ; métier ; commune)</label>
+   <textarea id="i_txt" placeholder="06 12 34 56 78;Jardins Martin;paysagiste;Vannes"></textarea>
+   <button class="vert" style="margin-top:8px" onclick="importerTexte()">Ajouter la liste</button>
+  </details>
+  <div class="row" style="margin:10px 0"><select id="filtre" onchange="filtre=this.value;chargerAppels()" style="max-width:240px"><option value="">Tous les numéros</option>${Object.entries(STATUTS).map(([k,v])=>`<option value="${k}" ${filtre===k?'selected':''}>${v}</option>`).join('')}</select></div>
+  <div id="tab"><p class="note">Chargement…</p></div>`;
+ chargerAppels();
+}
+
+async function chargerAppels(){
+ const t=document.getElementById('tab');if(!t)return;
+ const r=await fetch(`/api/campagne-appels?vue=appels&campagne=${ouverte}${filtre?'&statut='+filtre:''}`);const j=await r.json();
+ if(!j.appels||!j.appels.length){t.innerHTML='<p class="note">Aucun numéro.</p>';return}
+ t.innerHTML=`<table><tr><th>Entreprise</th><th>Résultat</th><th class="hide-m">Dernier appel</th><th>Notes</th></tr>`+j.appels.map(a=>{const f=a.fiche||{};
+  return `<tr class="cl" onclick="detail('${a.id}')"><td><b>${esc(a.entreprise||f.entreprise||'—')}</b><br><span class="note">${esc(a.telephone)}${a.metier?' · '+esc(a.metier):''}${a.commune?' · '+esc(a.commune):''}</span></td>
+  <td><span class="st ${a.statut}">${STATUTS[a.statut]||a.statut}</span>${a.tentatives?`<br><span class="note">${a.tentatives} essai(s)</span>`:''}</td>
+  <td class="hide-m">${dt(a.dernier_appel_at)}${a.duree?`<br><span class="note">${a.duree} s</span>`:''}</td>
+  <td>${esc(a.resume||'')}${f.prenom?`<br><span class="note">${esc(f.prenom)}</span>`:''}</td></tr>`}).join('')+'</table>';
+}
+
+async function detail(id){
+ const r=await fetch('/api/campagne-appels?vue=detail&appel='+id);const {appel:a}=await r.json();if(!a)return;
+ const f=a.fiche||{};
+ const conv=(a.historique||[]).map(m=>{let t=m.content;if(m.role==='assistant'){try{t=JSON.parse(t).reponse}catch(e){}}return `<div class="bulle ${m.role==='assistant'?'a':'u'}">${esc(t)}</div>`}).join('')||'<p class="note">Pas de conversation (pas de réponse ou répondeur).</p>';
+ const infos=Object.entries(f).filter(([k,v])=>v&&!k.startsWith('_')&&k!=='repondeur').map(([k,v])=>`<b>${esc(k)}</b> : ${esc(v)}`).join('<br>');
+ document.getElementById('mbox').innerHTML=`<h3 style="margin-top:0">${esc(a.entreprise||a.telephone)}</h3>
+  <p class="note"><a href="tel:${esc(a.telephone)}">📞 ${esc(a.telephone)}</a> · <span class="st ${a.statut}">${STATUTS[a.statut]||a.statut}</span> · ${dt(a.dernier_appel_at)}</p>
+  ${infos?`<div class="c" style="background:#f8fafc">${infos}</div>`:''}${conv}
+  <div class="row" style="margin-top:12px"><button onclick="remettre('${a.id}')">↺ Remettre dans la file</button><button class="rouge" onclick="opposer('${esc(a.telephone)}')">⛔ Ne plus appeler</button><button onclick="fermer()">Fermer</button></div>`;
+ document.getElementById('modal').classList.add('on');
+}
+function fermer(){document.getElementById('modal').classList.remove('on')}
+
+function reglages(id){const c=donnees.campagnes.find(x=>x.id===id);
+ document.getElementById('mbox').innerHTML=`<h3 style="margin-top:0">Réglages – ${esc(c.nom)}</h3>
+  <div class="f2"><div><label>Nom</label><input id="r_nom" value="${esc(c.nom)}"></div><div><label>Agent</label><select id="r_agent"><option value="lea" ${c.agent==='lea'?'selected':''}>Léa</option><option value="camille" ${c.agent==='camille'?'selected':''}>Camille</option></select></div></div>
+  <div class="f3"><div><label>Numéro qui appelle</label><select id="r_num"><option value="">Numéro par défaut</option>${donnees.numeros.map(n=>`<option value="${esc(n.numero)}" ${c.numero_depart===n.numero?'selected':''}>${esc(n.numero)}</option>`).join('')}</select></div>
+  <div><label>En même temps</label><input id="r_sim" type="number" value="${c.simultanes}"></div><div><label>Maximum par jour</label><input id="r_max" type="number" value="${c.max_par_jour}"></div></div>
+  <div class="f3"><div><label>Plages horaires</label><input id="r_plages" value="${esc(c.plages)}"></div><div><label>Jours (1=lundi…7)</label><input id="r_jours" value="${esc(c.jours)}"></div><div><label>Tentatives</label><input id="r_tent" type="number" value="${c.max_tentatives}"></div></div>
+  <div class="f2"><div><label>Rappeler un non-répondu après (heures)</label><input id="r_delai" type="number" value="${c.delai_rappel_heures}"></div><div><label>Pause auto si 0 intéressé après (0 = jamais)</label><input id="r_arret" type="number" value="${c.arret_auto_apres}"></div></div>
+  <div class="row" style="margin-top:12px"><button class="vert" onclick="sauver('${id}')">Enregistrer</button><button onclick="fermer()">Annuler</button></div>`;
+ document.getElementById('modal').classList.add('on');
+}
+async function sauver(id){const v=k=>document.getElementById(k).value;
+ try{await api({action:'modifier',id,nom:v('r_nom'),agent:v('r_agent'),numero_depart:v('r_num')||null,simultanes:v('r_sim'),max_par_jour:v('r_max'),plages:v('r_plages'),jours:v('r_jours'),max_tentatives:v('r_tent'),delai_rappel_heures:v('r_delai'),arret_auto_apres:v('r_arret')});fermer();msg('Réglages enregistrés',1);charger()}catch(e){msg(e.message)}}
+
+async function creer(){const v=k=>document.getElementById(k).value;
+ try{const j=await api({action:'creer',nom:v('n_nom'),agent:v('n_agent'),numero_depart:v('n_num')||null,simultanes:v('n_sim'),max_par_jour:v('n_max'),plages:v('n_plages'),max_tentatives:v('n_tent'),arret_auto_apres:v('n_arret')});
+  document.getElementById('nouvelle').open=false;ouverte=j.campagne.id;msg('Campagne créée. Ajoutez maintenant des numéros.',1);await charger()}catch(e){msg(e.message)}}
+async function statut(id,s){
+ if(s==='active'&&!confirm('Démarrer les appels de cette campagne ? Les premiers appels partent tout de suite (si on est dans les horaires).'))return;
+ try{const j=await api({action:'statut',id,statut:s});const r=j.resultat;msg(s==='active'?(r&&r.lances?`${r.lances} appel(s) lancé(s)`:'Campagne démarrée'+(r&&r.raison?' — '+r.raison:'')):'Campagne en pause',1);charger()}catch(e){msg(e.message)}}
+function ouvrir(id){ouverte=ouverte===id?null:id;filtre='';afficher()}
+async function supprimer(id){if(!confirm('Supprimer cette campagne et tous ses résultats ? (Les numéros « ne plus appeler » restent bloqués.)'))return;try{await api({action:'supprimer',id});if(ouverte===id)ouverte=null;charger()}catch(e){msg(e.message)}}
+async function importerBase(){try{const j=await api({action:'importer_base',id:ouverte,famille:document.getElementById('i_fam').value,departement:document.getElementById('i_dep').value,nombre:document.getElementById('i_nb').value,mobiles:document.getElementById('i_mob').checked});msg(`${j.ajoutes} numéro(s) ajouté(s)`,1);charger()}catch(e){msg(e.message)}}
+async function importerTexte(){try{const j=await api({action:'importer',id:ouverte,texte:document.getElementById('i_txt').value});msg(`${j.ajoutes} ajouté(s), ${j.deja_presents} déjà présent(s), ${j.rejetes} ligne(s) refusée(s)`,1);document.getElementById('i_txt').value='';charger()}catch(e){msg(e.message)}}
+async function remettre(id){try{await api({action:'remettre',appel:id});fermer();chargerAppels()}catch(e){msg(e.message)}}
+async function opposer(t){if(!confirm('Ne plus jamais appeler '+t+' ?'))return;try{await api({action:'opposition',telephone:t});fermer();charger()}catch(e){msg(e.message)}}
+
+charger();
+// Tant que la page est ouverte : actualisation toutes les 20 s (et relance des campagnes actives)
+setInterval(async()=>{if(donnees.campagnes.some(c=>c.statut==='active')){try{await api({action:'tick'})}catch(e){}}const occupe=document.getElementById('modal').classList.contains('on')||['INPUT','TEXTAREA','SELECT'].includes((document.activeElement||{}).tagName)||document.querySelector('#det details[open]');if(!occupe)charger()},20000);
+</script>
+</body>
+</html>
