@@ -104,6 +104,20 @@ RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
  "fiche": {"prenom": "", "nom": "", "entreprise": "", "metier": "", "commune": "", "gerant": "", "rdv_quand": "", "rappel_quand": "", "telephone_sms": "", "objections": "", "notes": ""}}
 Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inconnu).`;
 
+
+function versHomme(txt, nom, caractere) {
+  return ("TU ES UN HOMME : accorde toujours tout au masculin (« un secrétaire virtuel », « embauché », « prêt », « un simple employé »).\n\n" + txt)
+    .replace(/Léa/g, nom)
+    .replace(/une secrétaire virtuelle/g, "un secrétaire virtuel")
+    .replace(/parce qu'elle « cherche un employeur »/g, "parce qu'il « cherche un employeur »")
+    .replace(/comme une candidate/g, "comme un candidat")
+    .replace(/une candidate/g, "un candidat")
+    .replace(/accorde au féminin/g, "accorde au masculin")
+    .replace(/je suis embauchée/g, "je suis embauché")
+    .replace(/une simple employée/g, "un simple employé")
+    .replace("avec assurance, chaleur et un peu d'humour", caractere);
+}
+
 export const AGENTS = {
   lea: {
     nom: "Léa",
@@ -116,7 +130,19 @@ export const AGENTS = {
     voix: process.env.VOIX_CAMILLE || "Google.fr-FR-Neural2-A",
     accueil: (a) => `Bonjour${a.entreprise ? ", c'est bien " + a.entreprise : ""} ? Camille, de Skyeco. Une question rapide : combien de temps passez-vous chaque semaine sur vos devis et vos papiers ?`,
     consignes: `Tu es Camille, experte en vente pour Skyeco, une femme posée, très professionnelle, qui écoute plus qu'elle ne parle (accorde au féminin). Tu poses des questions sur le quotidien de l'artisan (devis le soir, appels manqués, relances), tu reformules son problème, puis tu montres en une phrase comment l'assistante le règle. Tu préfères que l'artisan démarre seul l'essai gratuit (lien par SMS) ; tu ne proposes un rendez-vous avec Cyrille que si l'artisan le demande ou hésite vraiment.\n\n${BASE_COMMUNE}`,
+  },  hugo: {
+    nom: "Hugo",
+    voix: process.env.VOIX_HUGO || "Polly.Remi-Neural",
+    accueil: () => "Bonjour ! Je m'appelle Hugo, je suis un secrétaire virtuel et je cherche un employeur. Mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
+    consignes: versHomme(CONSIGNES_LEA, "Hugo", "sérieux, carré et professionnel, avec une pointe d'humour"),
   },
+  simon: {
+    nom: "Simon",
+    voix: process.env.VOIX_SIMON || "Polly.Remi-Neural",
+    accueil: () => "Bonjour ! Simon à l'appareil, secrétaire virtuel, et je cherche un employeur ! Mon salaire, c'est 89 euros par mois, et je bosse 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?",
+    consignes: versHomme(CONSIGNES_LEA, "Simon", "jovial, énergique et plein d'humour"),
+  },
+
 };
 
 // ---------- Conversation en direct (ConversationRelay + voix ElevenLabs, 03/12/2026) ----------
@@ -125,6 +151,8 @@ export const AGENTS = {
 export const VOIX_DIRECT = {
   lea: process.env.VOIX_DIRECT_LEA || "O31r762Gb3WFygrEOGh0-v4_turbo",
   camille: process.env.VOIX_DIRECT_CAMILLE || "McVZB9hVxVSk3Equu8EH-v4_turbo",
+  hugo: process.env.VOIX_DIRECT_HUGO || "DbbNuBL7lf62XwY7arQb-v4_turbo",
+  simon: process.env.VOIX_DIRECT_SIMON || "mvhJVdVoTWVUtL4keT7W-v4_turbo",
 };
 const RELAY_WSS = process.env.LEA_RELAY_WSS || "wss://wklddwumirkdjkbxvzyj.supabase.co/functions/v1/lea-relay";
 
@@ -149,7 +177,7 @@ export function contexteAppel(a) {
     const deja = a.fiche._rappel
       ? "Tu l'avais appelée récemment (si un échange précédent figure plus haut, tiens-en compte) : elle te rappelle."
       : "Elle a sûrement reçu un mail ou vu une publicité de Skyeco.";
-    return `[Appel ENTRANT : c'est la personne qui t'appelle, au ${a.telephone}. ${deja} Ton accueil a déjà été dit. Garde exactement le même personnage : tu es une secrétaire virtuelle qui cherche un employeur (« vous m'avez appelée ? effectivement, je cherche un employeur ! »), 89 euros par mois, et tu suis le même déroulé : son métier, tout ce que tu fais pour 89 euros, ce que tu deviens ensuite, puis l'essai gratuit avec ses devis. Ne dis pas que c'est toi qui l'appelles.]`;
+    return `[Appel ENTRANT : c'est la personne qui t'appelle, au ${a.telephone}. ${deja} Ton accueil a déjà été dit. Garde exactement le même personnage : secrétaire virtuel(le) qui cherche un employeur (« vous m'avez appelé(e) ? effectivement, je cherche un employeur ! »), 89 euros par mois, et tu suis le même déroulé : son métier, tout ce que tu fais pour 89 euros, ce que tu deviens ensuite, puis l'essai gratuit avec ses devis. Ne dis pas que c'est toi qui l'appelles.]`;
   }
   return `[Appel sortant. Numéro appelé : ${a.telephone}. ${[a.entreprise && "Entreprise : " + a.entreprise, a.metier && "Métier connu : " + a.metier, a.commune && "Commune : " + a.commune].filter(Boolean).join(". ")}. Ton accroche a déjà été dite.]`;
 }
@@ -375,7 +403,7 @@ export default async function handler(req, res) {
         await maj(a.id, { fiche: { ...(a.fiche || {}), repondeur: true }, statut: "messagerie", resume: "Répondeur" });
         return res.status(200).send(twimlFin(agent.voix, ""));
       }
-      if (a.campagne?.agent !== "camille") a.approche = a.approche || choisirApproche(a.id);
+      if (!a.campagne?.agent || a.campagne.agent === "lea") a.approche = a.approche || choisirApproche(a.id);
       const accueil = agent.accueil(a);
       const jeton = crypto.randomBytes(18).toString("hex");
       await maj(a.id, { approche: a.approche || null, relay_jeton: jeton, historique: [{ role: "assistant", content: accueil }] });
