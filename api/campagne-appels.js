@@ -14,7 +14,7 @@
 // POST { action: "supprimer", id }                             (supprime une campagne et ses numéros)
 // POST { action: "tick" }                                      (fait avancer les campagnes actives)
 
-import { sb, twilio, toE164, stats, avancerCampagne, avancerToutes, baseUrl } from "./_appels-lib.js";
+import { sb, toE164, stats, avancerCampagne, avancerToutes, baseUrl, NUMEROS_AGENTS } from "./_appels-lib.js";
 
 const CHAMPS = ["nom", "agent", "numero_depart", "simultanes", "plages", "jours", "max_par_jour", "max_tentatives", "delai_rappel_heures", "arret_auto_apres"];
 
@@ -27,6 +27,9 @@ function nettoyer(body) {
   if (o.simultanes !== undefined) o.simultanes = Math.min(Math.max(o.simultanes, 1), 5);
   if (o.agent && !["lea", "camille"].includes(o.agent)) o.agent = "lea";
   if (o.numero_depart) o.numero_depart = toE164(o.numero_depart) || o.numero_depart;
+  // Un numéro « Léa » ne peut servir qu'à une campagne de Léa (et pareil pour Camille)
+  const n = o.numero_depart && NUMEROS_AGENTS[o.numero_depart];
+  if (n) o.agent = n.agent;
   return o;
 }
 
@@ -45,9 +48,7 @@ export default async function handler(req, res) {
       }
       const campagnes = await sb("campagnes_appels?select=*&order=created_at.desc");
       for (const c of campagnes) c.stats = await stats(c.id);
-      let numeros = [];
-      const t = await twilio("/IncomingPhoneNumbers.json?PageSize=50", null, "GET");
-      if (t.ok) numeros = (t.data.incoming_phone_numbers || []).map((n) => ({ numero: n.phone_number, nom: n.friendly_name }));
+      const numeros = Object.entries(NUMEROS_AGENTS).map(([numero, v]) => ({ numero, nom: v.nom, agent: v.agent }));
       return res.status(200).json({ campagnes, numeros });
     }
 
@@ -59,6 +60,7 @@ export default async function handler(req, res) {
       case "creer": {
         const o = nettoyer(b);
         if (!o.nom) return res.status(400).json({ erreur: "Nom de campagne requis" });
+        if (!o.numero_depart || !NUMEROS_AGENTS[o.numero_depart]) return res.status(400).json({ erreur: "Choisissez le numéro qui appelle (Léa 1 à 5 ou Camille 1 à 5)" });
         o.statut = "pause";
         const r = await sb("campagnes_appels", { method: "POST", body: JSON.stringify(o) });
         return res.status(200).json({ campagne: r[0] });

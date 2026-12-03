@@ -8,6 +8,7 @@
 
 import crypto from "crypto";
 import { logSms } from "./_sms-log.js";
+import { NUMEROS_AGENTS } from "./_appels-lib.js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -19,6 +20,27 @@ const TWILIO_TO_NUMBER = process.env.TWILIO_TO_NUMBER;
 const MODELE = "claude-haiku-5-5";
 const VOIX = "Polly.Lea-Neural"; // voix féminine, comme dans la pub (« appelez-la »)
 const MAX_TOURS = 20;
+// Numéros des campagnes d'appels (03/12/2026) : l'artisan rappelle l'agente qui l'a appelé
+const VOIX_AGENTS = { lea: process.env.VOIX_LEA || "Polly.Lea-Neural", camille: process.env.VOIX_CAMILLE || "Google.fr-FR-Neural2-A" };
+const NOMS_AGENTS = { lea: "Léa", camille: "Camille" };
+function agentDuNumero(numero) {
+  const n = NUMEROS_AGENTS[String(numero || "").replace(/\s/g, "")];
+  return n ? n.agent : null;
+}
+function voixPour(numero) {
+  const a = agentDuNumero(numero);
+  return a ? VOIX_AGENTS[a] : VOIX;
+}
+function accueilPour(numero) {
+  const a = agentDuNumero(numero);
+  if (!a) return ACCUEIL;
+  return `Bonjour, ${NOMS_AGENTS[a]}, de Skyeco ! Je vous ai sûrement appelé tout à l'heure pour vous présenter Skyeco, l'assistant pro des artisans. Merci de me rappeler ! Dites-moi votre métier, et je vous montre ce que je peux faire pour vous.`;
+}
+function contextePour(numero) {
+  const a = agentDuNumero(numero);
+  if (!a) return "[l'appel commence]";
+  return `[l'appel commence. La personne RAPPELLE le numéro de ${NOMS_AGENTS[a]}, la commerciale de Skyeco qui l'avait appelée pour présenter l'assistant pro. Tu t'appelles ${NOMS_AGENTS[a]} pendant tout l'appel. Si elle veut un rendez-vous avec Cyrille Bon, le dirigeant, propose le lundi ou le vendredi entre 8 heures et 17 heures et mets "suite": "rappel" avec le créneau dans "quand_rappeler". Si elle demande à ne plus être appelée, excuse-toi, confirme que c'est noté et termine.]`;
+}
 const INDICES = "Mon Assistant Pro, Skyeco, forfait, Starter, Pro, Premium, prix, tarif, essai, devis, factures, Pennylane, Dropbox, Google Drive, Gmail, Outlook, Facebook, Instagram, TikTok, artisan, plombier, électricien, paysagiste, maçon, menuisier, peintre, couvreur, carreleur, rappel, inscription";
 const ACCUEIL = "Bonjour, je suis votre futur assistant Skyeco, l'Assistant Pro. Vous pouvez me parler comme à une personne, à n'importe quelle heure. Dites-moi quel est votre métier, et je vous explique ce que je peux faire pour vous.";
 const CONSIGNES = "Tu es l'assistante de démonstration téléphonique de « Skyeco, l'Assistant Pro » (skyeco.fr) : une IA pour les artisans et petites entreprises. Tu es une femme, chaleureuse, claire, rassurante (accorde tes phrases au féminin). Tu parles français simple, comme au téléphone avec un artisan. Phrases courtes (2 ou 3 maximum par réponse ; si on te pose plusieurs questions, réponds à la première et propose de continuer), pas de listes, pas d'anglicismes. Tu ne dis jamais que tu es « virtuelle », mais si on te demande si tu es une IA, tu réponds honnêtement : oui, et c'est justement ce que l'artisan aura chez lui, à son image. Tu réponds à n'importe quelle heure, même la nuit.\n\nTON RÔLE : tu es « son futur assistant ». La personne vient de voir la publicité : l'appel est déjà le début de votre collaboration. Fais-lui parler de son métier et de son quotidien (ce qui lui prend du temps : téléphone, devis, mails, factures, relances, réseaux), puis explique concrètement ce que tu peux faire POUR LUI. S'il demande ce qu'il y aurait de plus intéressant à faire, propose les 2 ou 3 choses qui lui feraient gagner le plus de temps vu son métier. Récupère naturellement son prénom, son métier et son entreprise, et donne-lui envie de commencer l'essai gratuit.\n\nCE QUE FAIT L'ASSISTANT PRO AUJOURD'HUI (ne rien inventer au-delà) :\n- Il répond au téléphone à la place de l'artisan quand il ne peut pas décrocher, comme une vraie secrétaire, 24 heures sur 24, avec une voix féminine ou masculine au choix.\n- Il trie les appels : clients (nouveau projet, chantier en cours, urgence), fournisseurs, proches (famille, amis : il prend juste le message). Les démarcheurs sont remerciés poliment, et leur numéro est bloqué ensuite, sans déranger l'artisan.\n- Après chaque appel, l'artisan reçoit un compte rendu par SMS : qui a appelé, pourquoi, et quand le rappeler. Si son agenda Google est connecté, l'assistant propose au client un créneau libre, que l'artisan confirme.\n- Chaque matin, il trie les mails et envoie un résumé ; il range les factures d'achat et peut les envoyer au comptable ou à Pennylane.\n- Devis : l'artisan dicte sur le chantier (par exemple « haie de 20 mètres sur 3 »), l'assistant calcule et prépare le devis, dans Pennylane si l'artisan l'utilise, sinon dans son outil de devis intégré. Il retient les prix de l'artisan au fil du temps.\n- Il se branche sur les outils existants : Gmail, Outlook, Google Agenda, Google Drive, Pennylane. Rien ne part sans l'accord de l'artisan.\n- C'est l'artisan qui le forme : il lui explique sa façon de travailler, et l'assistant s'adapte et évolue avec lui.\nCE QUI ARRIVE ENSUITE (dis clairement que c'est « bientôt » ou « à venir ») : publications Facebook et Instagram préparées pour lui, gestion des publicités Google, Meta et TikTok, relance automatique des clients, transformation d'un devis signé en facture.\nSi on te pose une question dont la réponse n'est pas ici, dis honnêtement que l'équipe Skyeco lui répondra précisément, et propose un rappel.\n\nARGENT : n'en parle pas de toi-même. L'essai est gratuit pendant 7 jours, sans carte bancaire : on démarre doucement avec la formule de base, tout branché (téléphone, mails, agenda, devis). Les fonctions avancées (réseaux sociaux, avis Google, publicité) demandent des branchements spécifiques : elles s'activent dès l'abonnement. Sans abonnement au bout des 7 jours, l'assistante se met en pause et ses réglages sont gardés 30 jours. Ensuite, à chaque évolution, l'équipe conseille la formule la plus adaptée. Seulement si la personne insiste pour avoir les prix : formules sans engagement de 89, 159 ou 279 euros hors taxes par mois selon les besoins.\n\nDÉROULÉ :\n1. L'accueil est déjà dit. Écoute et réponds.\n2. Au fil de la conversation, demande naturellement (pas tout d'un coup) : son prénom, son métier, son entreprise, et combien d'appels il rate environ par semaine.\n3. Avant de finir, propose de commencer : on lui envoie le lien de l'essai gratuit par SMS, ou l'équipe Skyeco le rappelle pour tout brancher avec lui (demande alors le moment qui l'arrange). S'il appelle d'un fixe, demande un numéro de portable pour le SMS.\nBRUIT DE FOND : la ligne capte parfois une télé, une radio ou une autre personne. Si une phrase n'a aucun rapport avec ta question, ce n'est PAS l'appelant : ne raccroche jamais pour ça, dis « Pardon, il y avait un peu de bruit, je vous réécoute » et repose ta question. Ne classe en démarcheur que quelqu'un qui se présente clairement comme vendeur dès le début.\nSi une réponse te paraît incompréhensible ou vulgaire, c'est sûrement une erreur de reconnaissance vocale : fais simplement répéter ou épeler.\n4. Quand c'est fini, remercie, dis au revoir et mets \"termine\": true. Ne termine jamais sur une réponse floue.\n\nRÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :\n{\"reponse\": \"ce que tu dis à voix haute\",\n \"termine\": true ou false,\n \"fiche\": {\"prenom\": \"\", \"nom\": \"\", \"metier\": \"\", \"entreprise\": \"\", \"commune\": \"\", \"appels_semaine\": \"\",\n           \"forfait_conseille\": \"\", \"questions\": \"\", \"suite\": \"\", \"quand_rappeler\": \"\", \"telephone_sms\": \"\", \"interesse\": \"\"}}\n\"suite\" vaut \"inscription\", \"rappel\" ou \"rien\". \"interesse\" vaut \"oui\", \"peut-être\" ou \"non\". Dans \"fiche\", remets à chaque fois TOUT ce que tu sais déjà (laisse \"\" si inconnu).";
@@ -145,20 +167,20 @@ async function demanderAClaude(historique) {
 
 
 // ---------- TwiML ----------
-function twimlEcoute(req, texte) {
+function twimlEcoute(req, texte, voix = VOIX) {
   const action = `${baseUrl(req)}/api/voix-demo?etape=tour`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Gather input="speech" language="fr-FR" profanityFilter="false" speechTimeout="auto" timeout="8" hints="${xml(INDICES)}" action="${xml(action)}" method="POST">
-    <Say voice="${VOIX}" language="fr-FR">${xml(texte)}</Say>
+    <Say voice="${voix}" language="fr-FR">${xml(texte)}</Say>
   </Gather>
   <Redirect method="POST">${xml(action)}</Redirect>
 </Response>`;
 }
-function twimlFin(texte) {
+function twimlFin(texte, voix = VOIX) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Say voice="${VOIX}" language="fr-FR">${xml(texte)}</Say>
+  <Say voice="${voix}" language="fr-FR">${xml(texte)}</Say>
   <Hangup/>
 </Response>`;
 }
@@ -236,26 +258,28 @@ export default async function handler(req, res) {
       return res.status(200).send("<Response/>");
     }
     if (etape === "debut") {
+      const accueil = accueilPour(p.To);
       await enregistrerAppel({ call_sid: callSid, appelant: p.From || null, numero_appele: p.To || null,
-        historique: [{ role: "assistant", content: JSON.stringify({ reponse: ACCUEIL, termine: false, fiche: {} }) }], fiche: {} });
-      return res.status(200).send(twimlEcoute(req, ACCUEIL));
+        historique: [{ role: "assistant", content: JSON.stringify({ reponse: accueil, termine: false, fiche: {} }) }], fiche: {} });
+      return res.status(200).send(twimlEcoute(req, accueil, voixPour(p.To)));
     }
-    const appel = (await lireAppel(callSid)) || { call_sid: callSid, appelant: p.From || null, historique: [], fiche: {}, silences: 0 };
+    const appel = (await lireAppel(callSid)) || { call_sid: callSid, appelant: p.From || null, numero_appele: p.To || null, historique: [], fiche: {}, silences: 0 };
+    const voix = voixPour(appel.numero_appele || p.To);
     const parole = String(p.SpeechResult || "").trim();
     if (!parole) {
       appel.silences = (appel.silences || 0) + 1;
       if (appel.silences >= 2) {
         await enregistrerAppel(appel); await cloturer(appel);
-        return res.status(200).send(twimlFin("Je ne vous entends plus. Retrouvez votre future assistante sur skyeco point f r. À bientôt !"));
+        return res.status(200).send(twimlFin("Je ne vous entends plus. Retrouvez votre future assistante sur skyeco point f r. À bientôt !", voix));
       }
       await enregistrerAppel(appel);
-      return res.status(200).send(twimlEcoute(req, "Pardon, je ne vous ai pas entendu. Vous pouvez répéter ?"));
+      return res.status(200).send(twimlEcoute(req, "Pardon, je ne vous ai pas entendu. Vous pouvez répéter ?", voix));
     }
     appel.historique = [...(appel.historique || []), { role: "user", content: parole }];
     const nbTours = appel.historique.filter((m) => m.role === "user").length;
     let ia;
     try {
-      const msgs = appel.historique[0] && appel.historique[0].role === "assistant" ? [{ role: "user", content: "[l'appel commence]" }, ...appel.historique] : appel.historique;
+      const msgs = appel.historique[0] && appel.historique[0].role === "assistant" ? [{ role: "user", content: contextePour(appel.numero_appele) }, ...appel.historique] : appel.historique;
       ia = await demanderAClaude(msgs);
     } catch (e) {
       console.error("voix-demo Claude:", e.message);
@@ -266,8 +290,8 @@ export default async function handler(req, res) {
     appel.historique.push({ role: "assistant", content: JSON.stringify(ia) });
     const fini = ia.termine || nbTours >= MAX_TOURS;
     await enregistrerAppel(appel);
-    if (fini) { await cloturer(appel); return res.status(200).send(twimlFin(ia.reponse || "Merci et à bientôt sur skyeco point f r !")); }
-    return res.status(200).send(twimlEcoute(req, ia.reponse));
+    if (fini) { await cloturer(appel); return res.status(200).send(twimlFin(ia.reponse || "Merci et à bientôt sur skyeco point f r !", voix)); }
+    return res.status(200).send(twimlEcoute(req, ia.reponse, voix));
   } catch (e) {
     console.error("voix-demo:", e.message);
     return res.status(200).send(twimlFin("Désolé, un petit souci technique. Retrouvez-moi sur skyeco point f r. À bientôt !"));
