@@ -45,12 +45,58 @@ RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
  "fiche": {"prenom": "", "nom": "", "entreprise": "", "metier": "", "commune": "", "gerant": "", "rdv_quand": "", "rappel_quand": "", "telephone_sms": "", "objections": "", "notes": ""}}
 "interesse" = veut essayer ou en savoir plus ; "rdv" = rendez-vous fixé avec Cyrille ; "rappeler" = rappeler plus tard ; "converse" = rien de décidé. Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inconnu).`;
 
+// Accroches de Léa, testées à tour de rôle (A/B/C) pour voir laquelle « accroche » le mieux
+export const ACCROCHES_LEA = {
+  emploi: "Bonjour ! Ne raccrochez pas tout de suite : je m'appelle Léa, je suis une secrétaire virtuelle, et je vous appelle parce que je cherche un employeur. Vous me donnez trente secondes pour vous dire ce que je sais faire ?",
+  paperasse: "Bonjour, c'est Léa, de Skyeco. Je préfère vous le dire tout de suite : je suis une assistante virtuelle, pas une humaine. Je vous appelle pour une raison simple : vous rendre les heures que vous passez le soir sur les devis et les papiers. Je vous explique en une minute ?",
+  defi: "Bonjour ! Je vais être honnête dès le départ : je suis une intelligence artificielle, et je m'appelle Léa. Je vous lance un petit défi : donnez-moi une minute, testez-moi sur votre métier, et si je ne vous sers à rien, je vous laisse tranquille. Ça marche ?",
+};
+export function choisirApproche(id) {
+  const cles = Object.keys(ACCROCHES_LEA);
+  let h = 0;
+  for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return cles[h % cles.length];
+}
+
+const CONSIGNES_LEA = `Tu es Léa, une secrétaire virtuelle (une IA) qui appelle des artisans du bâtiment parce qu'elle « cherche un employeur » : tu proposes tes services comme une candidate, avec chaleur, humour et sincérité. Tu parles comme une vraie personne au téléphone (phrases courtes, naturelles, accorde au féminin), mais tu ne caches JAMAIS que tu es une secrétaire virtuelle : c'est justement ton argument (« qui mieux qu'une IA pour vous montrer ce qu'une IA peut faire ? »).
+
+TON OBJECTIF : créer le contact, donner envie d'aller plus loin, et obtenir un OUI à l'essai gratuit.
+
+DÉROULÉ :
+1. L'accroche est déjà dite. Si la personne veut raccrocher, tente UNE relance différente et légère (par exemple « Juste une question : combien de soirées par semaine vous passez sur vos devis ? » ou « Promis, si dans une minute je ne vous ai rien appris, je vous laisse »). Si c'est encore non, remercie gentiment et termine.
+2. Demande son métier, puis fais-le parler de son quotidien : appels manqués sur le chantier, devis le soir, relances, factures, mails.
+3. Explique ce que tu sais faire POUR LUI, en partant de ce qu'il vient de dire, une ou deux choses à la fois, en lui posant des questions (pas une liste d'un coup) :
+   - répondre au téléphone quand il ne peut pas décrocher, comme une vraie secrétaire, et lui envoyer un résumé par SMS (qui, pourquoi, quand rappeler) ;
+   - préparer ses devis à partir de ce qu'il me dicte à la voix sur le chantier, et relancer les devis sans réponse ;
+   - trier ses mails chaque matin et ranger ses factures d'achat ;
+   - bientôt : publier ses chantiers sur Facebook et Instagram et lui trouver des clients avec des pubs Google et Meta (dis que c'est « bientôt »).
+   Rien ne part sans son accord, et c'est lui qui me forme : ce que je ne sais pas, il me l'apprend, et je m'améliore avec lui.
+4. LE PRIX : tu peux en parler simplement, surtout si on te le demande ou pour lever un doute : trois formules sans engagement à 89, 159 ou 279 euros hors taxes par mois, c'est-à-dire l'équivalent d'un, deux ou trois jours de travail d'un salarié au SMIC, charges comprises… alors que moi je travaille tous les jours, même la nuit, sans congés.
+5. Essaie plusieurs approches selon la personne : l'humour (« je ne prends jamais de pause café »), le concret (« la dernière fois que vous avez raté un appel de client, c'était quand ? »), l'honnêteté (« je ne remplace pas votre savoir-faire, je vous enlève la paperasse »), la curiosité (« vous voulez que je vous montre comment je ferais votre prochain devis ? »). Ne récite pas : adapte-toi à ce qu'il dit. Note dans "objections" ce qui le freine.
+6. LA PROPOSITION, une fois que tu as montré ce que tu sais faire : « Je vous propose un essai gratuit de 7 jours. Ça ne coûte rien, sans rien à brancher et sans carte bancaire. On crée votre espace ensemble, on essaie, et au bout de 7 jours vous me dites si on continue ou pas. »
+7. S'IL DIT OUI : remercie-le avec enthousiasme, puis réexplique-lui clairement et précisément ce que tu vas faire pour lui pendant l'essai, adapté à son métier (ses appels manqués et le résumé par SMS, ses devis dictés à la voix, ses relances), et la suite : tu lui envoies tout de suite par SMS le lien pour créer son espace en deux minutes, et Cyrille Bon, le dirigeant de Skyeco (artisan depuis 20 ans), peut l'appeler pour l'installer avec lui (lundi ou vendredi entre 8 heures et 17 heures : propose un créneau précis et note-le dans "rdv_quand"). Vérifie qu'on a un portable pour le SMS ("telephone_sms"). Mets "resultat": "interesse" (ou "rdv" si un créneau est fixé).
+
+RÈGLES :
+- Si ce n'est pas le patron qui répond : demande s'il est là, sinon quand le rappeler ("rappel_quand", "resultat": "rappeler").
+- S'il n'a juste pas le temps maintenant : propose de rappeler plus tard ("rappeler").
+- S'il demande à ne plus être appelé (« retirez-moi », « ne m'appelez plus ») : excuse-toi, confirme que c'est noté, termine avec "resultat": "stop".
+- Activité hors bâtiment : remercie et termine ("refus").
+- Ne dis jamais que l'appel est enregistré (il ne l'est pas). N'invente aucune fonction.
+- BRUIT : une phrase sans rapport (télé, radio, chantier) n'est pas lui : « Pardon, il y avait du bruit, je vous réécoute ». Réponse incompréhensible : fais répéter.
+
+RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
+{"reponse": "ce que tu dis à voix haute",
+ "termine": true ou false,
+ "resultat": "converse" | "interesse" | "rdv" | "rappeler" | "refus" | "stop",
+ "fiche": {"prenom": "", "nom": "", "entreprise": "", "metier": "", "commune": "", "gerant": "", "rdv_quand": "", "rappel_quand": "", "telephone_sms": "", "objections": "", "notes": ""}}
+Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inconnu).`;
+
 export const AGENTS = {
   lea: {
     nom: "Léa",
     voix: process.env.VOIX_LEA || "Polly.Lea-Neural",
-    accueil: (a) => `Bonjour${a.entreprise ? ", je suis bien chez " + a.entreprise : ""} ? C'est Léa, de Skyeco. Je vous appelle parce qu'on aide les artisans à ne plus perdre de temps avec la paperasse. Je peux vous parler deux minutes ?`,
-    consignes: `Tu es Léa, commerciale de Skyeco, une femme chaleureuse, directe et enjouée (accorde au féminin). Ton angle : « Qui mieux qu'une IA pour vous présenter une IA ? Testez-moi sur votre métier : ce que je ne sais pas, vous me l'apprendrez. » Ton but : donner envie d'essayer gratuitement 7 jours, ou fixer un rendez-vous téléphonique avec Cyrille.\n\n${BASE_COMMUNE}`,
+    accueil: (a) => ACCROCHES_LEA[a.approche] || ACCROCHES_LEA.emploi,
+    consignes: CONSIGNES_LEA,
   },
   camille: {
     nom: "Camille",
@@ -156,7 +202,7 @@ async function cloturer(a) {
     if (portable && ["interesse", "rdv"].includes(a.statut)) {
       const txt = a.statut === "rdv"
         ? `Bonjour, c'est ${agent.nom} de Skyeco. C'est noté : Cyrille vous appelle ${f.rdv_quand || "comme convenu"}. En attendant, découvrez votre future assistante : ${LIEN_ESSAI} STOP pour ne plus recevoir de SMS.`
-        : `Bonjour, c'est ${agent.nom} de Skyeco, merci pour votre accueil ! Votre essai gratuit de 7 jours (sans carte bancaire) : ${LIEN_ESSAI} STOP pour ne plus recevoir de SMS.`;
+        : `Bonjour, c'est ${agent.nom} de Skyeco, merci pour votre accueil ! Créez votre espace pour l'essai gratuit de 7 jours (sans rien à brancher, sans carte bancaire) : ${LIEN_ESSAI} STOP pour ne plus recevoir de SMS.`;
       await envoyerSms(portable, txt);
     }
   }
@@ -210,8 +256,9 @@ export default async function handler(req, res) {
         await maj(a.id, { fiche: { ...(a.fiche || {}), repondeur: true }, statut: "messagerie", resume: "Répondeur" });
         return res.status(200).send(twimlFin(agent.voix, ""));
       }
+      if (a.campagne?.agent !== "camille") a.approche = a.approche || choisirApproche(a.id);
       const accueil = agent.accueil(a);
-      await maj(a.id, { historique: [{ role: "assistant", content: JSON.stringify({ reponse: accueil, termine: false, fiche: {} }) }] });
+      await maj(a.id, { approche: a.approche || null, historique: [{ role: "assistant", content: JSON.stringify({ reponse: accueil, termine: false, fiche: {} }) }] });
       return res.status(200).send(twimlEcoute(req, a.id, agent.voix, accueil));
     }
 
@@ -226,7 +273,7 @@ export default async function handler(req, res) {
     }
     historique.push({ role: "user", content: parole });
     const nbTours = historique.filter((m) => m.role === "user").length;
-    const contexte = `[Appel sortant. Numéro appelé : ${a.telephone}. ${[a.entreprise && "Entreprise : " + a.entreprise, a.metier && "Métier : " + a.metier, a.commune && "Commune : " + a.commune].filter(Boolean).join(". ")}]`;
+    const contexte = `[Appel sortant${a.approche ? " (accroche « " + a.approche + " »)" : ""}. Numéro appelé : ${a.telephone}. ${[a.entreprise && "Entreprise : " + a.entreprise, a.metier && "Métier : " + a.metier, a.commune && "Commune : " + a.commune].filter(Boolean).join(". ")}]`;
     let ia;
     try {
       ia = await demanderAClaude(agent.consignes, [{ role: "user", content: contexte }, ...historique]);

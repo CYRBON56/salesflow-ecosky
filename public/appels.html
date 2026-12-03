@@ -75,6 +75,7 @@ details summary{cursor:pointer;font-weight:700;margin:6px 0}
 
 <script>
 let donnees={campagnes:[],numeros:[]};let ouverte=null;let filtre='';
+const ACCR={emploi:'Accroche « je cherche un employeur »',paperasse:'Accroche « la paperasse du soir »',defi:'Accroche « le défi »'};
 const STATUTS={a_appeler:'À appeler',en_cours:'En cours',pas_de_reponse:'Pas de réponse',occupe:'Occupé',messagerie:'Répondeur',echec:'Échec',converse:'A décroché',interesse:'Intéressé',rdv:'RDV',rappeler:'À rappeler',refus:'Refus',stop:'Ne plus appeler'};
 const FAMILLES=["Paysagisme & espaces verts","Chauffage / ventilation (RGE)","Isolation / enveloppe (RGE)","Menuiserie (RGE)","Énergies renouvelables (RGE)","Rénovation (RGE)","Gros œuvre / VRD","Second œuvre / finitions"];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -103,6 +104,7 @@ function afficher(){
    <span class="tag" style="background:#f1f5f9">${c.agent==='camille'?'Camille':'Léa'}</span></h3>
    <div class="note">${esc((donnees.numeros.find(n=>n.numero===c.numero_depart)||{}).nom||'')} ${c.numero_depart?fmtNum(c.numero_depart):'⚠ aucun numéro choisi'} · ${c.simultanes} en même temps · ${esc(c.plages)} · ${c.max_par_jour}/jour · ${c.max_tentatives} tentative(s)</div>
    <div class="g"><div><small>Numéros</small><b>${s.total||0}</b></div><div><small>À appeler</small><b>${(ps.a_appeler||0)}</b></div><div><small>Appelés</small><b>${s.appeles||0}</b></div><div><small>Décrochés</small><b>${s.decroches||0}</b></div><div class="pos"><small>Intéressés / RDV</small><b>${s.positifs||0}</b></div></div>
+   ${Object.keys(s.approches||{}).length?`<div class="note">Accroches testées : ${Object.entries(s.approches).map(([k,v])=>`<b>${{emploi:'« je cherche un employeur »',paperasse:'« la paperasse du soir »',defi:'« le défi »'}[k]||k}</b> ${v.positifs} intéressé(s) / ${v.decroches} décroché(s)`).join(' · ')}</div>`:''}
    <div class="row">
     ${c.statut==='active'?`<button class="orange" onclick="statut('${c.id}','pause')">⏸ Pause</button>`:`<button class="vert" onclick="statut('${c.id}','active')">▶ Démarrer</button>`}
     <button onclick="ouvrir('${c.id}')">📋 Numéros & résultats</button>
@@ -149,7 +151,7 @@ async function detail(id){
  const conv=(a.historique||[]).map(m=>{let t=m.content;if(m.role==='assistant'){try{t=JSON.parse(t).reponse}catch(e){}}return `<div class="bulle ${m.role==='assistant'?'a':'u'}">${esc(t)}</div>`}).join('')||'<p class="note">Pas de conversation (pas de réponse ou répondeur).</p>';
  const infos=Object.entries(f).filter(([k,v])=>v&&!k.startsWith('_')&&k!=='repondeur').map(([k,v])=>`<b>${esc(k)}</b> : ${esc(v)}`).join('<br>');
  document.getElementById('mbox').innerHTML=`<h3 style="margin-top:0">${esc(a.entreprise||a.telephone)}</h3>
-  <p class="note"><a href="tel:${esc(a.telephone)}">📞 ${esc(a.telephone)}</a> · <span class="st ${a.statut}">${STATUTS[a.statut]||a.statut}</span> · ${dt(a.dernier_appel_at)}</p>
+  <p class="note">${a.approche?esc(ACCR[a.approche]||a.approche)+' · ':''}<a href="tel:${esc(a.telephone)}">📞 ${esc(a.telephone)}</a> · <span class="st ${a.statut}">${STATUTS[a.statut]||a.statut}</span> · ${dt(a.dernier_appel_at)}</p>
   ${infos?`<div class="c" style="background:#f8fafc">${infos}</div>`:''}${conv}
   <div class="row" style="margin-top:12px"><button onclick="remettre('${a.id}')">↺ Remettre dans la file</button><button class="rouge" onclick="opposer('${esc(a.telephone)}')">⛔ Ne plus appeler</button><button onclick="fermer()">Fermer</button></div>`;
  document.getElementById('modal').classList.add('on');
