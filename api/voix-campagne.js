@@ -224,7 +224,7 @@ export function twimlDirect(req, a, agentCle, accueil, jeton, repondeur = false)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect action="${xml(fin)}">
-    <ConversationRelay url="${xml(ws)}" welcomeGreeting="${xml(accueil)}" welcomeGreetingInterruptible="${repondeur ? "none" : "any"}" interruptible="${repondeur ? "none" : "any"}" language="fr-FR" ttsProvider="ElevenLabs" voice="${xml(VOIX_DIRECT[agentCle] || VOIX_DIRECT.lea)}" elevenlabsTextNormalization="on" transcriptionProvider="Deepgram" speechModel="nova-3-general" hints="${xml(INDICES)}" />
+    <ConversationRelay url="${xml(ws)}" welcomeGreeting="${xml(accueil)}" welcomeGreetingInterruptible="none" interruptible="${repondeur ? "none" : "any"}" language="fr-FR" ttsProvider="ElevenLabs" voice="${xml(VOIX_DIRECT[agentCle] || VOIX_DIRECT.lea)}" elevenlabsTextNormalization="on" transcriptionProvider="Deepgram" speechModel="nova-3-general" hints="${xml(INDICES)}" />
   </Connect>
 </Response>`;
 }
