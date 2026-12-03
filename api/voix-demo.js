@@ -50,7 +50,9 @@ const CAMPAGNE_ENTRANTS = process.env.CAMPAGNE_ENTRANTS || "a8020814-3c94-4ab4-8
 function accueilDirect(agentCle, rappel) {
   const nom = NOMS_AGENTS[agentCle] || "Léa";
   const h = HOMMES.includes(agentCle);
-  if (rappel) return `Allô, bonjour ! ${nom} à l'appareil. Vous m'avez ${h ? "rappelé" : "rappelée"} ? Effectivement, c'est moi qui vous ai appelé : je suis secrétaire, et je cherche un employeur ! Vous êtes dans quel métier ?`;
+  // Rappel « réflexe » : la personne voit un appel manqué et rappelle sans avoir écouté le message.
+  // Il faut lui dire tout de suite pourquoi on l'a appelée, avec une question fermée pour la garder.
+  if (rappel) return `Allô, bonjour, merci de me rappeler ! C'est ${nom}, je vous ai appelé tout à l'heure : je suis ${h ? "un secrétaire" : "une secrétaire"} qui cherche un patron artisan, pour 89 euros par mois. Vous me laissez trente secondes pour vous dire ce que je sais faire ?`;
   return `Allô, bonjour ! ${nom} à l'appareil, ${h ? "le secrétaire" : "la secrétaire"} qui cherche un employeur ! Merci de m'appeler. Mon salaire, c'est 89 euros par mois, et je travaille 7 jours sur 7, 24 heures sur 24. Vous êtes dans quel métier ?`;
 }
 async function debutDirect(req, p) {
@@ -71,6 +73,16 @@ async function debutDirect(req, p) {
   const accueil = accueilDirect(agentCle, rappel);
   const jeton = crypto.randomBytes(18).toString("hex");
   const fiche = { ...(a.fiche || {}), _entrant: true, _rappel: rappel };
+  // Suivi des rappels : heure, délai depuis la fin de notre appel (réflexe < 3 min, après écoute au-delà).
+  if (rappel) {
+    const maintenant = Date.now();
+    const finNotreAppel = new Date(a.dernier_appel_at).getTime() + (Number(a.duree) || 0) * 1000;
+    const delai = Math.max(0, Math.round((maintenant - finNotreAppel) / 1000));
+    fiche._rappel_debut = new Date(maintenant).toISOString();
+    fiche._delai_rappel_s = delai;
+    fiche._rappel_type = delai < 180 ? "reflexe" : "apres_ecoute";
+    fiche._nb_rappels = (Number(fiche._nb_rappels) || 0) + 1;
+  }
   delete fiche._resultat;
   const historique = [...(a.historique || []).slice(-20), { role: "assistant", content: accueil }];
   await sb(`appels_sortants?id=eq.${encodeURIComponent(a.id)}`, {
