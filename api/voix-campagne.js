@@ -57,7 +57,7 @@ export const ACCROCHES_LEA = {
 export function messageRepondeur(agentCle) {
   const h = agentCle === "hugo" || agentCle === "simon";
   const nom = { lea: "Léa", camille: "Camille", hugo: "Hugo", simon: "Simon" }[agentCle] || "Léa";
-  return `Bonjour, c'est ${nom} ! Je suis secrétaire et je cherche un emploi : j'ai pensé à vous pour votre entreprise. Je vous l'avoue, je suis ${h ? "un secrétaire virtuel" : "une secrétaire virtuelle"} à la recherche d'un emploi, et mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Je réponds à votre téléphone quand vous êtes sur le chantier, je prends vos rendez-vous, je trie vos mails et je prépare vos devis. Faites-moi passer l'entretien : rappelez-moi à ce numéro, je réponds à toute heure. À très vite !`;
+  return `Bonjour, c'est ${nom} ! Je suis secrétaire et je cherche un emploi : j'ai pensé à vous pour votre entreprise. Je vous l'avoue, je suis ${h ? "un secrétaire virtuel" : "une secrétaire virtuelle"} à la recherche d'un emploi, et mon salaire, c'est 89 euros par mois, pour travailler 7 jours sur 7, 24 heures sur 24. Je réponds à votre téléphone quand vous êtes sur le chantier, je prends vos rendez-vous, je trie vos mails et je prépare vos devis. Si vous voulez me faire passer un entretien, rappelez-moi au numéro qui s'affiche : je suis disponible 24 heures sur 24, je vous réponds tout de suite. À très vite !`;
 }
 
 export function choisirApproche(id) {
