@@ -116,8 +116,8 @@ export const AGENTS = {
 // Voix ElevenLabs du catalogue Twilio (modèle v4 turbo, faible latence). Modifiable sans code
 // via les variables Vercel VOIX_DIRECT_LEA / VOIX_DIRECT_CAMILLE.
 export const VOIX_DIRECT = {
-  lea: process.env.VOIX_DIRECT_LEA || "a5n9pJUnAhX4fn7lx3uo-v4_turbo",
-  camille: process.env.VOIX_DIRECT_CAMILLE || "a5n9pJUnAhX4fn7lx3uo-v4_turbo",
+  lea: process.env.VOIX_DIRECT_LEA || "O31r762Gb3WFygrEOGh0-v4_turbo",
+  camille: process.env.VOIX_DIRECT_CAMILLE || "McVZB9hVxVSk3Equu8EH-v4_turbo",
 };
 const RELAY_WSS = process.env.LEA_RELAY_WSS || "wss://wklddwumirkdjkbxvzyj.supabase.co/functions/v1/lea-relay";
 
