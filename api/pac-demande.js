@@ -105,6 +105,13 @@ export default async function handler(req, res) {
       statut: "verifie",
       fiche: { plus_15_ans: b.plus_15_ans === true },
     };
+    // Position approximative (centre de la commune) pour trouver les installateurs les plus proches
+    try {
+      const g = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(demande.commune || cp)}&postcode=${cp}&type=municipality&limit=1`);
+      const gj = await g.json();
+      const c = gj.features && gj.features[0] && gj.features[0].geometry.coordinates;
+      if (c) { demande.lon = c[0]; demande.lat = c[1]; }
+    } catch (e) { /* sans position, le tri se fera par code postal */ }
     const horsZone = cp && !cp.startsWith("56");
     if (horsZone) demande.statut = "hors_zone";
 

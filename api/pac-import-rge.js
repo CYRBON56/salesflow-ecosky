@@ -11,7 +11,7 @@ const SOURCE = "https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entrep
 export default async function handler(req, res) {
   try {
     const qs = 'code_postal:56* AND domaine:"Pompe à chaleur : chauffage"';
-    let url = `${SOURCE}?size=500&qs=${encodeURIComponent(qs)}&select=siret,nom_entreprise,telephone,email,site_internet,adresse,code_postal,commune,organisme,nom_qualification,particulier`;
+    let url = `${SOURCE}?size=500&qs=${encodeURIComponent(qs)}&select=siret,nom_entreprise,telephone,email,site_internet,adresse,code_postal,commune,organisme,nom_qualification,particulier,latitude,longitude`;
     const parSiret = new Map();
     let pages = 0;
     while (url && pages < 20) {
@@ -37,6 +37,8 @@ export default async function handler(req, res) {
       code_postal: o.code_postal || null,
       commune: o.commune || null,
       qualifications: [...o.quals].join(" / ").slice(0, 1000),
+      lat: typeof o.latitude === "number" ? o.latitude : null,
+      lon: typeof o.longitude === "number" ? o.longitude : null,
       source: "ADEME RGE",
     }));
     for (let i = 0; i < lignes.length; i += 200) {

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chauffage Morbihan – suivi des demandes</title>
+<style>
+  :root{--ink:#14232b;--muted:#5b6b73;--line:#dfe6e8;--sea:#0f4c5c;--warm:#e8743b;--bg:#f6f3ee}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header{background:var(--sea);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  header b{font-size:18px} header span{color:#f6b38f}
+  .onglets button{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:999px;padding:7px 14px;margin-left:6px;cursor:pointer}
+  .onglets button.on{background:#fff;color:var(--sea)}
+  main{max-width:1000px;margin:0 auto;padding:16px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:120px}
+  .stat b{display:block;font-size:22px;color:var(--sea)}
+  .carte{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+  .tete{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .nom{font-weight:700;font-size:16px}
+  .pastille{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600;background:#eef2f3;margin-left:6px}
+  .chaud{background:#fde2d4;color:#b4471a}.tiede{background:#fff1cc;color:#8a6100}.curieux{background:#e6eef7;color:#33557a}
+  .attribue{background:#dff3e8;color:#1d7a52}
+  .muted{color:var(--muted);font-size:13.5px}
+  .actions{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+  .btn{border:0;border-radius:10px;padding:9px 14px;font:600 14px Inter,sans-serif;cursor:pointer;background:var(--warm);color:#fff}
+  .btn.gris{background:#eef2f3;color:var(--ink)}
+  .sugg{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+  .sugg label{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid #f1f4f5}
+  .props{margin-top:8px;font-size:13.5px}
+  .props div{padding:3px 0}
+  select,input[type=text]{padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:14px Inter,sans-serif}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13.5px;vertical-align:top}
+  #msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <b>Chauffage <span>Morbihan</span> – suivi</b>
+  <div class="onglets"><button class="on" data-o="demandes">Demandes</button><button data-o="installateurs">Installateurs</button></div>
+</header>
+<main>
+  <div class="stats" id="stats"></div>
+  <div id="demandes"></div>
+  <div id="installateurs" style="display:none"></div>
+</main>
+<div id="msg"></div>
+<script>
+let DATA = null;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const date = (s) => s ? new Date(s).toLocaleString("fr-FR", {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "";
+function msg(t){ const m = document.getElementById("msg"); m.textContent = t; m.style.display = "block"; setTimeout(() => m.style.display = "none", 3500); }
+async function api(action, corps){
+  const r = corps ? await fetch("/api/pac-admin", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({action, ...corps})})
+                  : await fetch("/api/pac-admin?action=" + action);
+  const j = await r.json(); if (!r.ok) throw new Error(j.erreur || "erreur"); return j;
+}
+document.querySelectorAll(".onglets button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".onglets button").forEach(x => x.classList.toggle("on", x === b));
+  document.getElementById("demandes").style.display = b.dataset.o === "demandes" ? "" : "none";
+  document.getElementById("installateurs").style.display = b.dataset.o === "installateurs" ? "" : "none";
+  if (b.dataset.o === "installateurs") chargerInstallateurs();
+});
+
+async function charger(){
+  DATA = await api("liste");
+  const d = DATA.demandes;
+  const n = (f) => d.filter(f).length;
+  const aFacturer = DATA.propositions.filter(p => p.attribue && !p.offert && !p.paye);
+  document.getElementById("stats").innerHTML = [
+    ["Demandes", d.length], ["Chaudes", n(x => x.temperature === "chaud")], ["À proposer", n(x => ["qualifie","verifie"].includes(x.statut))],
+    ["Attribuées", n(x => x.statut === "attribue")], ["À facturer", aFacturer.length + (aFacturer.length ? " (" + aFacturer.reduce((s,p)=>s+Number(p.prix||0),0) + " € HT)" : "")],
+    ["Installateurs", DATA.nb_installateurs],
+  ].map(([l,v]) => `<div class="stat"><b>${v}</b>${l}</div>`).join("");
+  document.getElementById("demandes").innerHTML = d.length ? d.map(carte).join("") : `<div class="carte">Aucune demande pour l'instant. Elles arrivent ici dès qu'un particulier valide le simulateur.</div>`;
+}
+
+function carte(x){
+  const f = x.fiche || {};
+  const props = DATA.propositions.filter(p => p.demande_id === x.id);
+  const temp = x.temperature ? `<span class="pastille ${x.temperature}">${x.temperature}</span>` : "";
+  const st = `<span class="pastille ${x.statut === "attribue" ? "attribue" : ""}">${esc(x.statut)}</span>`;
+  const peutProposer = !x.installateur_id && !["annule","perdu","hors_zone"].includes(x.statut);
+  return `<div class="carte" id="d-${x.id}">
+    <div class="tete"><div><span class="nom">${esc([x.prenom,x.nom].filter(Boolean).join(" ") || "Sans nom")}</span>${temp}${st}</div><div class="muted">${date(x.created_at)} · ${esc(x.source || "")}</div></div>
+    <div>${esc(x.commune || "")} ${esc(x.code_postal || "")} · <a href="tel:${esc(x.telephone)}">${esc(x.telephone)}</a>${x.email ? " · " + esc(x.email) : ""}</div>
+    <div class="muted">${[x.logement, x.proprietaire ? "propriétaire" : "non propriétaire", x.chauffage_actuel, x.surface && x.surface + " m²", x.delai_projet, x.aide_mpr != null && "aide " + x.aide_mpr + " € (" + x.profil_revenus + ")"].filter(Boolean).map(esc).join(" · ")}</div>
+    ${Object.keys(f).length ? `<div class="muted" style="margin-top:6px">Appel de Léa : ${[f.delai && "délai " + f.delai, f.disponibilites && "dispos " + f.disponibilites, f.devis_concurrents && "autres devis : " + f.devis_concurrents, f.notes].filter(Boolean).map(esc).join(" · ")}</div>` : ""}
+    ${props.length ? `<div class="props">${props.map(p => `<div>→ ${esc(p.installateur?.nom)} (${esc(p.installateur?.commune || "")}) · ${esc(p.canal || "")} ${p.envoi_ok ? "envoyé" : "<b>échec d'envoi</b>"} ${date(p.envoye_at)} ${p.attribue ? "· <b>A PRIS LE CLIENT</b> " + (p.offert ? "(offert)" : `· ${p.prix} € HT · <label><input type="checkbox" ${p.paye ? "checked" : ""} onchange="paye('${p.id}', this.checked)"> payé</label>`) : p.reponse ? "· " + esc(p.reponse) : ""}</div>`).join("")}</div>` : ""}
+    <div class="actions">
+      ${peutProposer ? `<button class="btn" onclick="voirSugg('${x.id}')">Choisir 3 installateurs</button>` : ""}
+      <select onchange="majStatut('${x.id}', this.value)"><option value="">Changer le statut…</option>${["qualifie","curieux","perdu","annule"].map(s => `<option>${s}</option>`).join("")}</select>
+    </div>
+    <div class="sugg" id="s-${x.id}" style="display:none"></div>
+  </div>`;
+}
+
+async function voirSugg(id){
+  const box = document.getElementById("s-" + id);
+  box.style.display = ""; box.innerHTML = "Recherche des installateurs les plus proches…";
+  const { suggestions } = await api("suggestions&id=" + id);
+  box.innerHTML = `<div class="muted">Cochez jusqu'à 3 installateurs. La demande leur est envoyée <b>sans les coordonnées du client</b> (SMS sur portable, sinon mail). Le premier qui confirme reçoit les coordonnées.</div>` +
+    suggestions.map((s, i) => `<label><input type="checkbox" value="${s.id}" ${i < 3 ? "checked" : ""}><span><b>${esc(s.nom)}</b> – ${esc(s.commune || "")} ${s.km != null ? "· " + s.km + " km" : ""} · ${s.mobile ? "SMS" : "mail"} ${s.formule === "abonnement" ? "· <b>abonné</b>" : ""} ${s.nb_acceptes ? "· " + s.nb_acceptes + " client(s) pris" : "· 1er client offert"}</span></label>`).join("") +
+    `<div class="actions"><button class="btn" onclick="proposer('${id}')">Envoyer la proposition</button><button class="btn gris" onclick="document.getElementById('s-${id}').style.display='none'">Annuler</button></div>`;
+}
+
+async function proposer(id){
+  const ids = [...document.querySelectorAll(`#s-${id} input:checked`)].map(i => i.value);
+  if (!ids.length || ids.length > 3) return msg("Cochez de 1 à 3 installateurs.");
+  if (!confirm(`Envoyer la proposition à ${ids.length} installateur(s) ?`)) return;
+  try { const r = await api("proposer", { demande_id: id, installateurs: ids }); msg("Envoyé : " + r.resultats.map(x => x.nom + (x.ok ? " ✓" : " ✗")).join(", ")); charger(); }
+  catch(e){ msg(e.message); }
+}
+async function majStatut(id, statut){ if (!statut) return; await api("maj_demande", { id, statut }); msg("Statut mis à jour"); charger(); }
+async function paye(id, v){ await api("paye", { id, paye: v }); msg(v ? "Marqué payé" : "Marqué non payé"); }
+
+async function chargerInstallateurs(){
+  const { installateurs } = await api("installateurs");
+  document.getElementById("installateurs").innerHTML = `<p class="muted">${installateurs.length} installateurs de pompes à chaleur RGE du Morbihan (annuaire officiel ADEME, mis à jour chaque lundi).</p>
+  <table><tr><th>Entreprise</th><th>Contact</th><th>Proposés / pris</th><th>Formule</th><th>Ne plus contacter</th></tr>` +
+  installateurs.map(i => `<tr><td><b>${esc(i.nom)}</b><br><span class="muted">${esc(i.commune || "")} ${esc(i.code_postal || "")}</span></td>
+    <td>${esc(i.telephone || "")}<br><span class="muted">${esc(i.email || "")}</span></td>
+    <td>${i.nb_proposes} / ${i.nb_acceptes}</td>
+    <td><select onchange="majInst('${i.id}', {formule:this.value})"><option value="" ${!i.formule ? "selected" : ""}>—</option><option value="unite" ${i.formule === "unite" ? "selected" : ""}>à l'unité</option><option value="abonnement" ${i.formule === "abonnement" ? "selected" : ""}>abonnement</option></select></td>
+    <td><input type="checkbox" ${i.stop ? "checked" : ""} onchange="majInst('${i.id}', {stop:this.checked})"></td></tr>`).join("") + `</table>`;
+}
+async function majInst(id, champs){ await api("maj_installateur", { id, ...champs }); msg("Enregistré"); }
+
+charger().catch(e => document.getElementById("demandes").innerHTML = `<div class="carte">Erreur : ${esc(e.message)}</div>`);
+</script>
+</body>
+</html>
