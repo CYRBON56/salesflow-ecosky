@@ -22,6 +22,22 @@ export default async function handler(req, res) {
   }
   if (!a || a.relay_jeton !== jeton) return res.status(403).send("refusé");
 
+  // 04/12/2026 : répondeur non détecté par Twilio (Léa restait jusqu'à 4 min à parler à une
+  // messagerie « tapez 1, tapez 2… »). Si la dernière phrase entendue est une phrase de
+  // messagerie, on dit une phrase courte et on raccroche ; l'appel est classé « messagerie ».
+  const dernier = [...messages].reverse().find((m) => m && m.role === "user");
+  const REPONDEUR = /(tapez|faites le|faites-le)\s*(le\s*)?(un|1|deux|2|trois|3|di[eè]se|étoile)\b|apr[eè]s le bip|laissez[- ](votre|un|moi un) message|enregistrer votre message|dur[ée]e maximale|bo[iî]te vocale|n'est pas disponible pour le moment|n'est pas joignable|je n'ai pas compris votre commande/i;
+  if (dernier && !(a.fiche && a.fiche._entrant) && REPONDEUR.test(String(dernier.content || ""))) {
+    try {
+      await sb(`appels_sortants?id=eq.${encodeURIComponent(appel)}`, {
+        method: "PATCH", prefer: "return=minimal",
+        body: JSON.stringify({ statut: "messagerie", fiche: { ...(a.fiche || {}), repondeur: true }, resume: "Répondeur (détecté pendant l'appel)", updated_at: new Date().toISOString() }),
+      });
+    } catch (e) { console.error("lea-llm répondeur:", e.message); }
+    res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Je vous rappellerai un peu plus tard. Bonne journée ! [FIN]");
+  }
+
   const histo = messages
     .filter((m) => m && (m.role === "user" || m.role === "assistant") && String(m.content || "").trim())
     .slice(-40)
