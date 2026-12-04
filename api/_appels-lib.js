@@ -25,7 +25,10 @@ export const NUMEROS_AGENTS = {
   "+33219124568": { agent: "lea", nom: "Léa 2" },
   "+33219123030": { agent: "lea", nom: "Léa 3" },
   "+33219121377": { agent: "lea", nom: "Léa 4" },
-  "+33219122380": { agent: "lea", nom: "Léa 5" },
+  // 04/12/2026 : numéro dédié à « Chauffage Morbihan » (rappel des particuliers qui ont simulé
+  // leurs aides pompe à chaleur). Quand un particulier rappelle ce numéro, c'est Léa de
+  // Chauffage Morbihan qui répond, pas la Léa de Skyeco.
+  "+33219122380": { agent: "pac", nom: "Chauffage Morbihan" },
   "+33219124453": { agent: "camille", nom: "Camille 1" },
   "+33219122838": { agent: "camille", nom: "Camille 2" },
   "+33219123324": { agent: "camille", nom: "Camille 3" },

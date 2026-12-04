@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chauffage Morbihan – Vos aides pour une pompe à chaleur en 2 minutes</title>
+<meta name="description" content="Morbihan : simulez gratuitement vos aides MaPrimeRénov' pour une pompe à chaleur air/eau et soyez mis en relation avec un installateur certifié RGE près de chez vous.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14232b; --muted:#5b6b73; --line:#dfe6e8; --bg:#f6f3ee; --card:#fff;
+    --sea:#0f4c5c; --sea-2:#13687d; --warm:#e8743b; --warm-soft:#fdeee5; --ok:#1d7a52;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
+  header{background:var(--sea);color:#fff}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+  .top{display:flex;align-items:center;justify-content:space-between;padding:14px 0}
+  .logo{font-family:Fraunces,serif;font-weight:700;font-size:20px;letter-spacing:.2px}
+  .logo span{color:#f6b38f}
+  .badge{font-size:13px;opacity:.9}
+  .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;padding:28px 0 56px;align-items:start}
+  h1{font-family:Fraunces,serif;font-size:40px;line-height:1.1;margin:8px 0 14px}
+  .lead{font-size:17px;opacity:.92;max-width:34em}
+  .alerte{display:inline-block;background:var(--warm);color:#fff;font-weight:600;font-size:13px;padding:5px 10px;border-radius:999px}
+  .points{list-style:none;padding:0;margin:22px 0 0}
+  .points li{padding:7px 0 7px 30px;position:relative}
+  .points li:before{content:"";position:absolute;left:0;top:11px;width:18px;height:18px;border-radius:50%;background:#f6b38f}
+  .points li:after{content:"";position:absolute;left:6px;top:15px;width:6px;height:9px;border:solid var(--sea);border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .carte{background:var(--card);color:var(--ink);border-radius:18px;box-shadow:0 18px 50px rgba(10,40,50,.25);padding:24px}
+  .prog{height:6px;background:#eef2f3;border-radius:6px;overflow:hidden;margin-bottom:18px}
+  .prog i{display:block;height:100%;width:0;background:var(--warm);transition:width .3s}
+  .etape{display:none}
+  .etape.on{display:block}
+  .q{font-weight:600;font-size:18px;margin:0 0 4px}
+  .aide{font-size:13px;color:var(--muted);margin:0 0 14px}
+  .choix{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .choix button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:13px 10px;font:500 15px Inter,sans-serif;cursor:pointer;color:var(--ink);text-align:center}
+  .choix button.sel{border-color:var(--sea);background:#e8f2f4}
+  label.champ{display:block;font-size:14px;font-weight:500;margin:10px 0 5px}
+  input[type=text],input[type=tel],input[type=email],input[type=number],select{width:100%;padding:13px 12px;border:1.5px solid var(--line);border-radius:12px;font:16px Inter,sans-serif;background:#fff}
+  input:focus,select:focus{outline:none;border-color:var(--sea)}
+  .ligne{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .btn{display:block;width:100%;margin-top:16px;border:0;border-radius:12px;padding:15px;font:600 16px Inter,sans-serif;background:var(--warm);color:#fff;cursor:pointer}
+  .btn:disabled{opacity:.55;cursor:default}
+  .retour{background:none;border:0;color:var(--muted);font:14px Inter,sans-serif;cursor:pointer;margin-top:10px;padding:4px}
+  .err{color:#b42318;font-size:14px;margin-top:8px;min-height:1em}
+  .resultat{background:var(--warm-soft);border-radius:14px;padding:16px;margin-bottom:14px}
+  .montant{font-family:Fraunces,serif;font-size:38px;font-weight:700;color:var(--sea);line-height:1}
+  .petit{font-size:12.5px;color:var(--muted)}
+  .consent{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;margin-top:12px}
+  .consent input{margin-top:3px;width:18px;height:18px;flex:none}
+  .piege{position:absolute;left:-9999px}
+  section.info{padding:48px 0}
+  section.info h2{font-family:Fraunces,serif;font-size:28px;margin:0 0 20px}
+  .trois{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .bloc{background:#fff;border-radius:14px;padding:18px;border:1px solid var(--line)}
+  .bloc b{display:block;margin-bottom:6px}
+  .num{font-family:Fraunces,serif;color:var(--warm);font-size:26px;font-weight:700}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+  th,td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:14.5px}
+  th{background:#eef4f5}
+  footer{padding:28px 0 40px;font-size:12.5px;color:var(--muted)}
+  footer a{color:var(--muted)}
+  @media (max-width:820px){
+    .hero{grid-template-columns:1fr;gap:20px;padding-top:12px}
+    h1{font-size:30px}
+    .trois{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div class="logo">Chauffage <span>Morbihan</span></div>
+      <div class="badge">Service gratuit · Installateurs certifiés RGE</div>
+    </div>
+    <div class="hero">
+      <div>
+        <span class="alerte">Aides 2026 : le budget 2027 pourrait les réduire</span>
+        <h1>Combien d'aide pour votre pompe à chaleur dans le Morbihan ?</h1>
+        <p class="lead">Répondez à 5 questions, découvrez votre aide MaPrimeRénov' estimée, et recevez le devis gratuit d'un installateur certifié près de chez vous.</p>
+        <ul class="points">
+          <li>Jusqu'à 5 000 € de MaPrimeRénov' pour une pompe à chaleur air/eau, plus la prime énergie (CEE)</li>
+          <li>Des installateurs RGE de votre secteur : Vannes, Lorient, Auray, Pontivy, Ploërmel…</li>
+          <li>Gratuit et sans engagement, vos coordonnées ne sont transmises qu'avec votre accord</li>
+        </ul>
+      </div>
+
+      <div class="carte" id="simulateur">
+        <div class="prog"><i id="barre"></i></div>
+
+        <!-- 1. Lieu -->
+        <div class="etape on" data-e="1">
+          <p class="q">Où se trouve votre logement ?</p>
+          <p class="aide">Le service couvre tout le Morbihan (56).</p>
+          <div class="ligne">
+            <div><label class="champ" for="cp">Code postal</label><input id="cp" type="text" inputmode="numeric" maxlength="5" placeholder="56..."></div>
+            <div><label class="champ" for="commune">Commune</label><input id="commune" type="text" placeholder="Vannes"></div>
+          </div>
+          <div class="err" id="err1"></div>
+          <button class="btn" onclick="suivant(1)">Continuer</button>
+        </div>
+
+        <!-- 2. Logement -->
+        <div class="etape" data-e="2">
+          <p class="q">Votre logement</p>
+          <p class="aide">C'est une maison ou un appartement ?</p>
+          <div class="choix" data-champ="logement"><button data-v="maison">Une maison</button><button data-v="appartement">Un appartement</button></div>
+          <p class="aide">Vous en êtes…</p>
+          <div class="choix" data-champ="proprietaire"><button data-v="oui">Propriétaire</button><button data-v="non">Locataire</button></div>
+          <p class="aide">Construit il y a plus de 15 ans ?</p>
+          <div class="choix" data-champ="plus15"><button data-v="oui">Oui</button><button data-v="non">Non</button></div>
+          <div class="err" id="err2"></div>
+          <button class="btn" onclick="suivant(2)">Continuer</button>
+          <button class="retour" onclick="aller(1)">← Retour</button>
+        </div>
+
+        <!-- 3. Chauffage -->
+        <div class="etape" data-e="3">
+          <p class="q">Comment vous chauffez-vous aujourd'hui ?</p>
+          <div class="choix" data-champ="chauffage"><button data-v="fioul">Fioul</button><button data-v="gaz">Gaz</button><button data-v="électrique">Électrique</button><button data-v="bois / granulés">Bois / granulés</button></div>
+          <label class="champ" for="surface">Surface chauffée (m²)</label>
+          <input id="surface" type="number" inputmode="numeric" min="20" max="600" placeholder="110">
+          <div class="err" id="err3"></div>
+          <button class="btn" onclick="suivant(3)">Continuer</button>
+          <button class="retour" onclick="aller(2)">← Retour</button>
+        </div>
+
+        <!-- 4. Foyer -->
+        <div class="etape" data-e="4">
+          <p class="q">Votre foyer</p>
+          <p class="aide">L'aide dépend du nombre de personnes et du revenu fiscal de référence (ligne « revenu fiscal de référence » de votre avis d'impôt 2026, sur les revenus 2025).</p>
+          <div class="ligne">
+            <div><label class="champ" for="nb">Personnes au foyer</label>
+              <select id="nb"><option value="">…</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
+            <div><label class="champ" for="rfr">Revenu fiscal (€)</label><input id="rfr" type="number" inputmode="numeric" placeholder="32000"></div>
+          </div>
+          <div class="consent"><input type="checkbox" id="rfrInconnu"><label for="rfrInconnu">Je ne le connais pas, l'installateur le vérifiera avec moi</label></div>
+          <div class="err" id="err4"></div>
+          <button class="btn" onclick="suivant(4)">Continuer</button>
+          <button class="retour" onclick="aller(3)">← Retour</button>
+        </div>
+
+        <!-- 5. Délai -->
+        <div class="etape" data-e="5">
+          <p class="q">Quand aimeriez-vous l'installer ?</p>
+          <div class="choix" data-champ="delai" style="grid-template-columns:1fr"><button data-v="dans les 3 mois">Dans les 3 mois</button><button data-v="d'ici 6 mois">D'ici 6 mois</button><button data-v="je me renseigne">Je me renseigne</button></div>
+          <div class="err" id="err5"></div>
+          <button class="btn" onclick="suivant(5)">Voir mon aide estimée</button>
+          <button class="retour" onclick="aller(4)">← Retour</button>
+        </div>
+
+        <!-- 6. Résultat + coordonnées -->
+        <div class="etape" data-e="6">
+          <div class="resultat" id="resultat"></div>
+          <p class="q">Recevez votre devis gratuit</p>
+          <p class="aide">Un installateur certifié RGE de votre secteur vous rappelle, confirme le montant exact de vos aides et vous propose une visite gratuite.</p>
+          <div class="ligne">
+            <div><label class="champ" for="prenom">Prénom</label><input id="prenom" type="text" autocomplete="given-name"></div>
+            <div><label class="champ" for="nom">Nom</label><input id="nom" type="text" autocomplete="family-name"></div>
+          </div>
+          <label class="champ" for="tel">Portable</label>
+          <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="06 12 34 56 78">
+          <label class="champ" for="email">E-mail (facultatif)</label>
+          <input id="email" type="email" autocomplete="email">
+          <input class="piege" id="site_web" type="text" tabindex="-1" autocomplete="off">
+          <div class="consent"><input type="checkbox" id="consent"><label for="consent" id="consentTxt">J'accepte d'être rappelé(e) par Chauffage Morbihan au sujet de mon projet, et que mes coordonnées et ma demande soient transmises à 3 installateurs de pompes à chaleur partenaires au maximum, qui pourront me contacter pour me proposer un devis. <a href="/chauffage-morbihan-confidentialite.html" target="_blank">Données personnelles</a></label></div>
+          <div class="err" id="err6"></div>
+          <button class="btn" id="btnCode" onclick="envoyerCode()">Recevoir mon code par SMS</button>
+          <button class="retour" onclick="aller(5)">← Retour</button>
+        </div>
+
+        <!-- 7. Code -->
+        <div class="etape" data-e="7">
+          <p class="q">Saisissez le code reçu par SMS</p>
+          <p class="aide" id="codeInfo">Envoyé au …</p>
+          <input id="code" type="text" inputmode="numeric" maxlength="8" placeholder="123456" autocomplete="one-time-code">
+          <div class="err" id="err7"></div>
+          <button class="btn" id="btnValider" onclick="valider()">Valider ma demande</button>
+          <button class="retour" onclick="aller(6)">← Modifier mon numéro</button>
+        </div>
+
+        <!-- 8. Merci -->
+        <div class="etape" data-e="8">
+          <p class="q" style="font-size:22px">C'est envoyé, merci !</p>
+          <p id="merciTxt">Léa, de Chauffage Morbihan, vous appelle très vite pour confirmer votre projet (du lundi au samedi, de 9 h à 20 h). Ensuite, un installateur certifié RGE de votre secteur vous contacte sous 48 heures pour une visite et un devis gratuits.</p>
+          <p class="petit">Vous ne pouvez pas décrocher ? Elle vous rappellera, ou rappelez-la au 02 19 12 23 80.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="info">
+  <div class="wrap">
+    <h2>Comment ça marche</h2>
+    <div class="trois">
+      <div class="bloc"><div class="num">1</div><b>Vous simulez vos aides</b>2 minutes, gratuitement, sans engagement.</div>
+      <div class="bloc"><div class="num">2</div><b>On confirme votre projet</b>Léa vous appelle pour préciser votre besoin et vos disponibilités.</div>
+      <div class="bloc"><div class="num">3</div><b>Un installateur RGE vous rappelle</b>Il vient chez vous, confirme vos aides et vous remet un devis gratuit.</div>
+    </div>
+  </div>
+</section>
+
+<section class="info" style="padding-top:0">
+  <div class="wrap">
+    <h2>MaPrimeRénov' 2026 pour une pompe à chaleur air/eau</h2>
+    <table>
+      <tr><th>Revenus du foyer</th><th>MaPrimeRénov'</th></tr>
+      <tr><td>Très modestes</td><td>5 000 €</td></tr>
+      <tr><td>Modestes</td><td>4 000 €</td></tr>
+      <tr><td>Intermédiaires</td><td>3 000 €</td></tr>
+      <tr><td>Supérieurs</td><td>Pas de MaPrimeRénov' par geste (prime énergie CEE possible)</td></tr>
+    </table>
+    <p class="petit">Conditions principales : propriétaire de votre résidence principale, logement de plus de 15 ans, travaux réalisés par un installateur certifié RGE, demande déposée avant de signer le devis. La prime énergie (CEE) s'ajoute souvent ; son montant dépend de l'offre retenue. Montants indicatifs, confirmés par l'installateur et par l'Anah.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    Chauffage Morbihan est un service de mise en relation gratuit pour les particuliers, édité par RMS – Résine Marbre Sol, SAS au capital de 50 000 €, SIRET 939 997 870 00018, RCS Lorient, 23 route de Corn er Hoet, 56400 Brech – infos@ecosky.fr. Chauffage Morbihan n'installe pas de pompes à chaleur : les travaux sont réalisés et facturés par l'installateur que vous choisissez. Service indépendant, non affilié à l'Anah ni à France Rénov'.
+    · <a href="/chauffage-morbihan-confidentialite.html">Données personnelles</a>
+  </div>
+</footer>
+
+<script>
+const R = {};
+const AIDES = { bleu: 5000, jaune: 4000, violet: 3000, rose: 0 };
+const PL = { bleu:[17363,25393,30540,35676,40835], bleuSup:5151, jaune:[22259,32553,39148,45735,52348], jauneSup:6598, violet:[31185,45842,55196,64550,73907], violetSup:9357 };
+const params = new URLSearchParams(location.search);
+
+function profil(n, r){
+  const p = (k) => n <= 5 ? PL[k][n-1] : PL[k][4] + (n-5) * PL[k+"Sup"];
+  if (r <= p("bleu")) return "bleu"; if (r <= p("jaune")) return "jaune"; if (r <= p("violet")) return "violet"; return "rose";
+}
+function aller(n){
+  document.querySelectorAll(".etape").forEach(e => e.classList.toggle("on", e.dataset.e == n));
+  document.getElementById("barre").style.width = Math.min(100, (n-1) / 6 * 100) + "%";
+  if (window.innerWidth < 820) document.getElementById("simulateur").scrollIntoView({behavior:"smooth", block:"start"});
+}
+document.querySelectorAll(".choix").forEach(g => g.addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  g.querySelectorAll("button").forEach(x => x.classList.remove("sel")); b.classList.add("sel");
+  R[g.dataset.champ] = b.dataset.v;
+}));
+function err(n, t){ document.getElementById("err"+n).textContent = t || ""; return !t; }
+
+function suivant(n){
+  if (n === 1){
+    const cp = document.getElementById("cp").value.replace(/\D/g,"");
+    const com = document.getElementById("commune").value.trim();
+    if (cp.length !== 5) return err(1, "Indiquez votre code postal.");
+    if (!cp.startsWith("56")) return err(1, "Désolé, ce service couvre uniquement le Morbihan (56) pour le moment.");
+    if (!com) return err(1, "Indiquez votre commune.");
+    R.cp = cp; R.commune = com; err(1); return aller(2);
+  }
+  if (n === 2){
+    if (!R.logement || !R.proprietaire || !R.plus15) return err(2, "Merci de répondre aux trois questions.");
+    err(2); return aller(3);
+  }
+  if (n === 3){
+    const s = parseInt(document.getElementById("surface").value, 10);
+    if (!R.chauffage) return err(3, "Choisissez votre chauffage actuel.");
+    if (!s || s < 15 || s > 1000) return err(3, "Indiquez une surface approximative.");
+    R.surface = s; err(3); return aller(4);
+  }
+  if (n === 4){
+    const nb = parseInt(document.getElementById("nb").value, 10);
+    const inconnu = document.getElementById("rfrInconnu").checked;
+    const rfr = document.getElementById("rfr").value;
+    if (!nb) return err(4, "Indiquez le nombre de personnes.");
+    if (!inconnu && rfr === "") return err(4, "Indiquez votre revenu fiscal, ou cochez « je ne le connais pas ».");
+    R.nb = nb; R.rfr = inconnu ? null : Math.round(Number(rfr)); err(4); return aller(5);
+  }
+  if (n === 5){
+    if (!R.delai) return err(5, "Choisissez une réponse.");
+    err(5); afficherResultat(); return aller(6);
+  }
+}
+
+function afficherResultat(){
+  const el = document.getElementById("resultat");
+  const eligible = R.logement === "maison" && R.proprietaire === "oui" && R.plus15 === "oui";
+  let html;
+  if (!eligible){
+    html = `<div class="petit">Votre situation</div><p style="margin:6px 0 0">MaPrimeRénov' par geste est réservée aux propriétaires d'un logement de plus de 15 ans. D'autres aides peuvent exister (prime énergie CEE) : un installateur peut faire le point avec vous gratuitement.</p>`;
+  } else if (R.rfr == null){
+    html = `<div class="petit">Votre aide MaPrimeRénov' estimée</div><div class="montant">3 000 à 5 000 €</div><p class="petit" style="margin:8px 0 0">selon vos revenus, + la prime énergie (CEE). L'installateur vérifie le montant exact avec vous.</p>`;
+  } else {
+    const p = profil(R.nb, R.rfr); R.profil = p;
+    const a = AIDES[p];
+    html = a > 0
+      ? `<div class="petit">Votre aide MaPrimeRénov' estimée</div><div class="montant">${a.toLocaleString("fr-FR")} €</div><p class="petit" style="margin:8px 0 0">+ la prime énergie (CEE), qui s'ajoute souvent. Montant indicatif, confirmé par l'installateur et l'Anah.</p>`
+      : `<div class="petit">Votre situation</div><p style="margin:6px 0 0">Avec vos revenus, MaPrimeRénov' par geste ne s'applique pas, mais la prime énergie (CEE) reste possible. Un installateur peut chiffrer vos aides gratuitement.</p>`;
+  }
+  el.innerHTML = html;
+}
+
+async function appel(corps){
+  const r = await fetch("/api/pac-demande", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(corps) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erreur || "Erreur, merci de réessayer.");
+  return j;
+}
+
+async function envoyerCode(){
+  const tel = document.getElementById("tel").value;
+  const prenom = document.getElementById("prenom").value.trim();
+  if (!prenom) return err(6, "Indiquez votre prénom.");
+  if (!document.getElementById("consent").checked) return err(6, "Cochez la case pour être recontacté(e).");
+  const b = document.getElementById("btnCode"); b.disabled = true; b.textContent = "Envoi…";
+  try {
+    await appel({ action:"code", telephone: tel, site_web: document.getElementById("site_web").value });
+    document.getElementById("codeInfo").textContent = "Envoyé au " + tel;
+    err(6); aller(7);
+  } catch(e){ err(6, e.message); }
+  b.disabled = false; b.textContent = "Recevoir mon code par SMS";
+}
+
+async function valider(){
+  const b = document.getElementById("btnValider"); b.disabled = true; b.textContent = "Validation…";
+  try {
+    const j = await appel({
+      action:"valider",
+      telephone: document.getElementById("tel").value,
+      code: document.getElementById("code").value,
+      prenom: document.getElementById("prenom").value, nom: document.getElementById("nom").value,
+      email: document.getElementById("email").value,
+      code_postal: R.cp, commune: R.commune,
+      logement: R.logement, proprietaire: R.proprietaire === "oui", plus_15_ans: R.plus15 === "oui",
+      chauffage_actuel: R.chauffage, surface: R.surface,
+      nb_personnes: R.nb, revenu_fiscal: R.rfr, delai_projet: R.delai,
+      consentement: document.getElementById("consent").checked,
+      consentement_texte: document.getElementById("consentTxt").innerText,
+      source: params.get("src") || (params.get("fbclid") ? "meta" : params.get("gclid") ? "google" : "direct"),
+      utm_source: params.get("utm_source"), utm_campaign: params.get("utm_campaign"),
+      fbclid: params.get("fbclid"), gclid: params.get("gclid"),
+      site_web: document.getElementById("site_web").value,
+    });
+    aller(8);
+    document.getElementById("barre").style.width = "100%";
+    if (window.fbq) fbq("track", "Lead");
+    if (window.gtag) gtag("event", "generate_lead");
+  } catch(e){ err(7, e.message); }
+  b.disabled = false; b.textContent = "Valider ma demande";
+}
+</script>
+</body>
+</html>

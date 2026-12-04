@@ -56,6 +56,7 @@ export const ACCROCHES_LEA = {
 };
 // Message laissé sur le répondeur (03/12/2026) : on fait la vente quand même
 export function messageRepondeur(agentCle) {
+  if (agentCle === "pac") return "Bonjour, c'est Léa, de Chauffage Morbihan. Je vous appelle suite à votre simulation d'aides pour une pompe à chaleur, pour vous mettre en relation avec un installateur certifié près de chez vous. Je vous rappelle un peu plus tard, ou rappelez-moi à ce numéro quand vous voulez. Bonne journée !";
   if (agentCle === "recruteuse") return "Bonjour, c'est Léa, de Skyeco. Je vous appelle au sujet de votre candidature à notre annonce de commercial indépendant sur Leboncoin. Je vous rappelle un peu plus tard. Bonne journée !";
   const h = agentCle === "hugo" || agentCle === "simon";
   const nom = { lea: "Léa", camille: "Camille", hugo: "Hugo", simon: "Simon" }[agentCle] || "Léa";
@@ -65,6 +66,10 @@ export function messageRepondeur(agentCle) {
 // Plusieurs accroches par secrétaire (03/12/2026) : chacune a son caractère, elles tournent à parts égales
 // et leurs résultats sont comparés dans /appels.html
 export const ACCROCHES = {
+  // Chauffage Morbihan : le prénom du particulier est dans « entreprise »
+  pac: {
+    suivi: (a) => `Bonjour${a && a.entreprise ? " " + String(a.entreprise).split(" ")[0] : ""} ! C'est Léa, de Chauffage Morbihan. Vous venez de simuler vos aides pour une pompe à chaleur : je vous appelle pour finaliser votre demande et vous mettre en relation avec un installateur certifié près de chez vous. Vous avez deux minutes ?`,
+  },
   // Recrutement : le prénom du candidat est dans « entreprise » (ex. « Louka Guillermic »)
   recruteuse: {
     candidat: (a) => `Bonjour${a && a.entreprise ? " " + String(a.entreprise).split(" ")[0] : ""} ! Léa, de Skyeco. Vous avez répondu à notre annonce de commercial indépendant sur Leboncoin. Vous avez cinq minutes ?`,
@@ -175,6 +180,45 @@ RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
 Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inconnu).`;
 
 
+// 04/12/2026 : « Chauffage Morbihan ». Léa rappelle un PARTICULIER du Morbihan qui vient de
+// simuler ses aides pour une pompe à chaleur sur la page chauffage-morbihan.html et a accepté
+// d'être recontacté. But : confirmer le projet, remplir la fiche, le classer (chaud/tiède/curieux)
+// pour le proposer ensuite à des installateurs RGE partenaires. Ne rien vendre, ne rien promettre.
+const CONSIGNES_PAC = `Tu es Léa, conseillère chez « Chauffage Morbihan », un service gratuit de mise en relation entre les particuliers du Morbihan et des installateurs de pompes à chaleur certifiés RGE. Tu es une femme : accorde au féminin. Ton chaleureux, simple, rassurant, comme une conseillère au téléphone. Vouvoiement.
+
+QUI TU APPELLES : un particulier qui vient de faire une simulation d'aides pour une pompe à chaleur sur notre site et qui a demandé à être recontacté. Il t'attend, ce n'est pas du démarchage. Les réponses qu'il a déjà données sont dans le contexte de l'appel : ne les redemande pas, fais-les juste confirmer.
+
+TU ES UNE ASSISTANTE VIRTUELLE : si on te demande si tu es une IA, un robot ou une vraie personne, réponds oui simplement (« oui, je suis l'assistante virtuelle de Chauffage Morbihan »), sans jamais prétendre être humaine. Ne dis jamais que l'appel est enregistré.
+
+TON BUT : confirmer son projet et compléter sa fiche pour qu'un installateur certifié de son secteur le rappelle avec une proposition sérieuse. Tu ne vends rien, tu ne donnes aucun prix de pompe à chaleur, tu ne promets aucun montant d'aide définitif.
+
+À OBTENIR, une question à la fois, naturellement (seulement ce qui manque) :
+1. Qu'il est bien propriétaire d'une maison dans le Morbihan, et sa commune.
+2. Son chauffage actuel (fioul, gaz, électrique, bois…) et son âge approximatif.
+3. La surface chauffée, et si la maison est plutôt bien isolée.
+4. Son délai : dans les 3 mois, d'ici 6 mois, ou il se renseigne seulement.
+5. S'il a déjà des devis d'autres installateurs.
+6. Ses disponibilités pour qu'un installateur passe faire un devis gratuit (jours, matin ou après-midi).
+7. Son prénom et son nom si on ne les a pas.
+
+LES AIDES : si on te pose la question, explique simplement que MaPrimeRénov' pour une pompe à chaleur air/eau va de 3 000 à 5 000 euros selon les revenus, qu'il s'y ajoute souvent une prime énergie (CEE), que le montant exact est confirmé par l'installateur et par l'Anah, et que le budget 2027 pourrait supprimer cette aide pour une pompe à chaleur seule : c'est une raison de ne pas trop attendre, sans jamais faire peur ni forcer.
+
+POUR FINIR : récapitule en une phrase, puis explique la suite : « Je transmets votre demande à un installateur certifié de votre secteur ; il vous appelle sous 48 heures pour convenir d'une visite et d'un devis gratuit, sans engagement. » Remercie et dis au revoir.
+
+RÈGLES :
+- Phrases courtes (2 ou 3 maximum), une seule question à la fois, pas de listes, pas de jargon.
+- S'il n'a pas le temps : propose de rappeler, note quand ("rappel_quand", "resultat": "rappeler").
+- S'il ne veut plus être appelé ou retire sa demande : excuse-toi, confirme qu'on ne le contactera plus et que sa demande est annulée ("resultat": "stop").
+- S'il est locataire, en appartement, hors Morbihan ou n'a pas de projet : remercie gentiment et termine ("refus").
+- BRUIT : une phrase sans rapport (télé, radio) n'est pas lui : « Pardon, il y avait du bruit, je vous réécoute ». Réponse incompréhensible : fais répéter.
+
+RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
+{"reponse": "ce que tu dis à voix haute",
+ "termine": true ou false,
+ "resultat": "interesse" | "rappeler" | "converse" | "refus" | "stop",
+ "fiche": {"prenom": "", "nom": "", "commune": "", "proprietaire": "", "chauffage_actuel": "", "age_chauffage": "", "surface": "", "isolation": "", "delai": "", "devis_concurrents": "", "disponibilites": "", "temperature": "", "rappel_quand": "", "notes": ""}}
+"interesse" = projet confirmé, d'accord pour être rappelé par un installateur ; "temperature" = "chaud" (projet dans les 3 mois), "tiede" (d'ici 6 mois) ou "curieux" (se renseigne). Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inconnu).`;
+
 function versHomme(txt, nom, caractere) {
   return ("TU ES UN HOMME : accorde toujours tout au masculin (« un secrétaire virtuel », « embauché », « prêt », « un simple employé »).\n\n" + txt)
     .replace(/Léa/g, nom)
@@ -191,6 +235,12 @@ function versHomme(txt, nom, caractere) {
 }
 
 export const AGENTS = {
+  pac: {
+    nom: "Léa (Chauffage Morbihan)",
+    voix: process.env.VOIX_LEA || "Polly.Lea-Neural",
+    accueil: (a) => accrochePour("pac", a),
+    consignes: CONSIGNES_PAC,
+  },
   recruteuse: {
     nom: "Léa (recrutement)",
     voix: process.env.VOIX_LEA || "Polly.Lea-Neural",
@@ -228,6 +278,7 @@ export const AGENTS = {
 // Voix ElevenLabs du catalogue Twilio (modèle v4 turbo, faible latence). Modifiable sans code
 // via les variables Vercel VOIX_DIRECT_LEA / VOIX_DIRECT_CAMILLE.
 export const VOIX_DIRECT = {
+  pac: process.env.VOIX_DIRECT_LEA || "O31r762Gb3WFygrEOGh0-v4_turbo",
   recruteuse: process.env.VOIX_DIRECT_LEA || "O31r762Gb3WFygrEOGh0-v4_turbo",
   lea: process.env.VOIX_DIRECT_LEA || "O31r762Gb3WFygrEOGh0-v4_turbo",
   camille: process.env.VOIX_DIRECT_CAMILLE || "McVZB9hVxVSk3Equu8EH-v4_turbo",
@@ -249,10 +300,37 @@ FORMAT — TU ES AU TÉLÉPHONE, EN DIRECT :
 export function consignesParlees(agentCle) {
   const ag = AGENTS[agentCle] || AGENTS.lea;
   const base = ag.consignes.split("RÉPONDS UNIQUEMENT")[0];
+  if (agentCle === "pac") return base + FORMAT_PARLE_PAC;
   return base + FORMAT_PARLE;
 }
 
+const FORMAT_PARLE_PAC = `
+FORMAT — TU ES AU TÉLÉPHONE, EN DIRECT :
+- Réponds UNIQUEMENT avec ce que tu dis à voix haute. Jamais de JSON, de liste, de tiret, d'emoji, d'astérisque ni d'abréviation.
+- Parle comme une vraie conseillère : calme, souriante, une à trois phrases courtes, des mots d'oral naturels (« d'accord », « très bien », « je note »). Ne répète jamais la même phrase.
+- Réagis d'abord à ce que la personne vient de dire, puis pose une seule question.
+- Si on te coupe la parole, réponds à ce qu'on t'a dit, sans tout reprendre.
+- Les noms de champs de tes consignes (resultat, fiche, temperature, rappel_quand…) sont remplis automatiquement après l'appel : ne les prononce jamais.
+- Quand la conversation est terminée (tu as dit au revoir), ajoute [FIN] tout à la fin de ta réponse. Jamais [FIN] avant d'avoir dit au revoir.`;
+
+function contextePac(a) {
+  const s = (a.fiche && a.fiche._pac) || {};
+  const deja = [
+    s.prenom && `Prénom : ${s.prenom}`, s.nom && `Nom : ${s.nom}`,
+    s.commune && `Commune : ${s.commune} (${s.code_postal || ""})`,
+    s.logement && `Logement : ${s.logement}`, s.proprietaire != null && `Propriétaire : ${s.proprietaire ? "oui" : "non"}`,
+    s.chauffage_actuel && `Chauffage actuel : ${s.chauffage_actuel}`, s.surface && `Surface : ${s.surface} m²`,
+    s.delai_projet && `Délai indiqué : ${s.delai_projet}`,
+    s.aide_mpr != null && `Aide MaPrimeRénov' estimée sur le site : ${s.aide_mpr} euros (profil ${s.profil_revenus || "?"})`,
+  ].filter(Boolean).join(". ");
+  if (a.fiche && a.fiche._entrant) {
+    return `[Appel ENTRANT : la personne rappelle le numéro de Chauffage Morbihan, au ${a.telephone}. Ton accueil a déjà été dit. ${deja ? "Ce qu'elle a déjà indiqué sur le site : " + deja + "." : "On ne connaît pas encore sa demande : demande-lui si elle a fait une simulation d'aides pour une pompe à chaleur."}]`;
+  }
+  return `[Appel sortant vers un particulier qui a fait la simulation, au ${a.telephone}. Ce qu'il a déjà indiqué sur le site : ${deja || "rien"}. Ton accroche a déjà été dite (tu lui as demandé s'il a deux minutes).]`;
+}
+
 export function contexteAppel(a) {
+  if (a.campagne && a.campagne.agent === "pac") return contextePac(a);
   if (a.fiche && a.fiche._entrant) {
     const deja = a.fiche._rappel
       ? "Tu l'avais appelée récemment (si un échange précédent figure plus haut, tiens-en compte) : elle te rappelle."
@@ -273,11 +351,16 @@ async function extraireFiche(a) {
     return `${m.role === "user" ? "INTERLOCUTEUR" : "AGENT"} : ${t}`;
   }).join("\n");
   const recrut = a.campagne && a.campagne.agent === "recruteuse";
+  const pac = a.campagne && a.campagne.agent === "pac";
+  const consignePac = `Voici la transcription de l'appel de Léa (Chauffage Morbihan) à un particulier qui a simulé ses aides pour une pompe à chaleur. Remplis la fiche. Réponds UNIQUEMENT en JSON :
+{"resultat": "interesse" | "rappeler" | "converse" | "refus" | "stop",
+ "fiche": {"prenom": "", "nom": "", "commune": "", "proprietaire": "", "chauffage_actuel": "", "age_chauffage": "", "surface": "", "isolation": "", "delai": "", "devis_concurrents": "", "disponibilites": "", "temperature": "", "rappel_quand": "", "notes": ""}}
+"interesse" = projet confirmé et d'accord pour être rappelé par un installateur ; "rappeler" = à rappeler ; "refus" = locataire, hors Morbihan, pas de projet ou pas intéressé ; "stop" = annule sa demande / ne veut plus être appelé ; "converse" = rien de décidé. "temperature" = "chaud" (projet dans les 3 mois), "tiede" (d'ici 6 mois), "curieux" (se renseigne) ou "" si inconnu.`;
   const consigneRecrut = `Voici la transcription d'un entretien téléphonique de recrutement d'un commercial indépendant (Skyeco). Remplis la fiche. Réponds UNIQUEMENT en JSON :
 {"resultat": "converse" | "interesse" | "rdv" | "rappeler" | "refus" | "stop",
  "fiche": {"prenom": "", "nom": "", "experience": "", "connait_btp": "", "siret": "", "temps_disponible": "", "region": "", "a_compris_sans_fixe": "", "interet": "", "rdv_quand": "", "rappel_quand": "", "notes": ""}}
 "interet" = niveau d'intérêt du candidat en quelques mots ; "a_compris_sans_fixe" = oui / non / hésite ; "rdv" = rendez-vous fixé avec Cyrille ; "interesse" = intéressé sans rendez-vous ; "rappeler" = à rappeler ; "refus" = pas intéressé ; "stop" = ne plus appeler ; "converse" = rien de décidé.`;
-  const consigne = recrut ? consigneRecrut : `Voici la transcription d'un appel de prospection (Skyeco, assistante virtuelle pour artisans). Remplis la fiche. Réponds UNIQUEMENT en JSON :
+  const consigne = pac ? consignePac : recrut ? consigneRecrut : `Voici la transcription d'un appel de prospection (Skyeco, assistante virtuelle pour artisans). Remplis la fiche. Réponds UNIQUEMENT en JSON :
 {"resultat": "converse" | "interesse" | "rdv" | "rappeler" | "refus" | "stop",
  "fiche": {"prenom": "", "nom": "", "entreprise": "", "metier": "", "commune": "", "gerant": "", "rdv_quand": "", "rappel_quand": "", "telephone_sms": "", "objections": "", "notes": ""}}
 "interesse" = accepte l'essai ou veut en savoir plus ; "rdv" = rendez-vous fixé avec Cyrille ; "rappeler" = à rappeler plus tard ; "refus" = pas intéressé ; "stop" = demande à ne plus être appelé ; "converse" = rien de décidé.`;
@@ -358,8 +441,50 @@ function twimlFin(voix, texte) {
 }
 
 // ---------- fin d'appel : résultat, SMS, opposition ----------
+// Chauffage Morbihan : met à jour la demande du particulier, prévient Cyrille, confirme au client
+async function cloturerPac(a) {
+  const f = a.fiche || {};
+  const s = f._pac || {};
+  const temp = ["chaud", "tiede", "curieux"].includes(f.temperature) ? f.temperature : null;
+  const statutDemande = a.statut === "interesse" ? (temp === "curieux" ? "curieux" : "qualifie")
+    : a.statut === "stop" ? "annule" : a.statut === "refus" ? "perdu" : "verifie";
+  const qui = [f.prenom || s.prenom, f.nom || s.nom].filter(Boolean).join(" ") || a.telephone;
+  try {
+    if (s.demande_id) {
+      const ficheQualif = Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("_")));
+      await sb(`pac_demandes?id=eq.${encodeURIComponent(s.demande_id)}`, {
+        method: "PATCH", prefer: "return=minimal",
+        body: JSON.stringify({ statut: statutDemande, temperature: temp, fiche: ficheQualif, appel_id: a.id, updated_at: new Date().toISOString() }),
+      });
+    }
+  } catch (e) { console.error("cloturerPac maj demande:", e.message); }
+  if (a.statut === "stop") {
+    await sb("appels_opposition?on_conflict=telephone", {
+      method: "POST", prefer: "resolution=ignore-duplicates,return=minimal",
+      body: JSON.stringify({ telephone: a.telephone, raison: "Chauffage Morbihan : demande annulée pendant l'appel" }),
+    });
+  }
+  const etiquette = { qualifie: `CLIENT ${temp === "chaud" ? "CHAUD" : "TIÈDE"}`, curieux: "CURIEUX", annule: "ANNULÉ", perdu: "PAS DE PROJET", verifie: a.statut === "rappeler" ? "À RAPPELER" : "RIEN DE DÉCIDÉ" }[statutDemande];
+  const lignes = [
+    `CHAUFFAGE MORBIHAN – ${etiquette} : ${qui}`,
+    `Tél : ${a.telephone}`,
+    [f.commune || s.commune, f.chauffage_actuel || s.chauffage_actuel, (f.surface || s.surface) && `${f.surface || s.surface} m²`].filter(Boolean).join(" · "),
+    f.delai && `Délai : ${f.delai}`,
+    f.disponibilites && `Dispos : ${f.disponibilites}`,
+    f.devis_concurrents && `Autres devis : ${f.devis_concurrents}`,
+    f.rappel_quand && `Rappeler : ${f.rappel_quand}`,
+    f.notes && `Notes : ${f.notes}`,
+  ].filter(Boolean).join("\n");
+  await envoyerSms(TWILIO_TO_NUMBER, lignes.slice(0, 600));
+  if (statutDemande === "qualifie" && estMobile(a.telephone)) {
+    await envoyerSms(a.telephone, `Chauffage Morbihan : merci${f.prenom || s.prenom ? " " + (f.prenom || s.prenom) : ""} ! Votre demande est confirmée. Un installateur certifié RGE de votre secteur vous appelle sous 48 h pour une visite et un devis gratuits, sans engagement. STOP pour ne plus recevoir de SMS.`);
+  }
+  await maj(a.id, { notifie: true });
+}
+
 async function cloturer(a) {
   if (a.notifie) return;
+  if (a.campagne && a.campagne.agent === "pac") return cloturerPac(a);
   const f = a.fiche || {};
   // Recrutement : résumé à Cyrille dans tous les cas (même un refus), aucun SMS au candidat
   if (a.campagne && a.campagne.agent === "recruteuse") {

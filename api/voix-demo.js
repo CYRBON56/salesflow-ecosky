@@ -47,7 +47,14 @@ function contextePour(numero) {
 // Tout appel entrant (ligne démo + numéros de campagne) tombe sur la même Léa que les appels
 // sortants : voix naturelle, « secrétaire virtuelle qui cherche un employeur ».
 const CAMPAGNE_ENTRANTS = process.env.CAMPAGNE_ENTRANTS || "a8020814-3c94-4ab4-8ead-1479036b9584";
+// 04/12/2026 : numéro « Chauffage Morbihan » (particuliers, pompe à chaleur) : autre accueil, autre campagne
+const CAMPAGNE_PAC = process.env.CAMPAGNE_PAC || "54902966-67ef-4cde-82ff-cd6c9a2acc13";
 function accueilDirect(agentCle, rappel) {
+  if (agentCle === "pac") {
+    return rappel
+      ? "Allô, bonjour, merci de me rappeler ! C'est Léa, de Chauffage Morbihan. Je vous ai appelé au sujet de votre simulation d'aides pour une pompe à chaleur. Vous avez deux minutes pour qu'on finalise votre demande ?"
+      : "Bonjour, Chauffage Morbihan, Léa à l'appareil ! Vous appelez au sujet d'une pompe à chaleur ?";
+  }
   const nom = NOMS_AGENTS[agentCle] || "Léa";
   const h = HOMMES.includes(agentCle);
   // Rappel « réflexe » : la personne voit un appel manqué et rappelle sans avoir écouté le message.
@@ -61,11 +68,16 @@ async function debutDirect(req, p) {
   const agentCle = agentDuNumero(p.To) || "lea";
   const rows = await sb(`appels_sortants?telephone=eq.${encodeURIComponent(tel)}&order=dernier_appel_at.desc.nullslast&limit=1&select=*`);
   let a = rows && rows[0];
+  // Numéro Chauffage Morbihan : on ne reprend que la fiche de la campagne PAC
+  if (agentCle === "pac" && a && a.campagne_id !== CAMPAGNE_PAC) {
+    const r2 = await sb(`appels_sortants?telephone=eq.${encodeURIComponent(tel)}&campagne_id=eq.${CAMPAGNE_PAC}&limit=1&select=*`);
+    a = r2 && r2[0];
+  }
   const rappel = !!(a && a.campagne_id !== CAMPAGNE_ENTRANTS && a.dernier_appel_at);
   if (!a) {
     const cree = await sb("appels_sortants?on_conflict=campagne_id,telephone", {
       method: "POST", prefer: "resolution=merge-duplicates,return=representation",
-      body: JSON.stringify({ campagne_id: CAMPAGNE_ENTRANTS, telephone: tel, statut: "converse", fiche: {}, historique: [] }),
+      body: JSON.stringify({ campagne_id: agentCle === "pac" ? CAMPAGNE_PAC : CAMPAGNE_ENTRANTS, telephone: tel, statut: "converse", fiche: {}, historique: [] }),
     });
     a = cree && cree[0];
   }
