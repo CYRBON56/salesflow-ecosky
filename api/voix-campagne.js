@@ -21,7 +21,7 @@ const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const MODELE = "claude-haiku-5-5";
 const MAX_TOURS = 16;
 const LIEN_ESSAI = "https://www.skyeco.fr/mon-assistant-pro/?src=appel";
-const INDICES = "Skyeco, assistant, assistante, essai, gratuit, devis, factures, Pennylane, rendez-vous, lundi, vendredi, rappeler, gérant, patron, artisan, plombier, électricien, paysagiste, maçon, menuisier, peintre, couvreur, carreleur, pas intéressé, ne m'appelez plus";
+const INDICES = "Skyeco, assistant, assistante, essai, gratuit, devis, factures, Pennylane, rendez-vous, lundi, vendredi, rappeler, gérant, patron, artisan, plombier, électricien, paysagiste, maçon, menuisier, peintre, couvreur, carreleur, pas intéressé, ne m'appelez plus, pompe à chaleur, MaPrimeRénov, prime énergie, fioul, chaudière, propriétaire, Vannes, Lorient, Auray, Pontivy, Ploërmel, Chauffage Morbihan";
 
 const BASE_COMMUNE = `CE QUE TU PROPOSES : « Skyeco, l'assistant pro » (skyeco.fr), une assistante IA faite pour les artisans du bâtiment. Ce qu'elle fait aujourd'hui (ne rien inventer au-delà) : elle répond au téléphone quand l'artisan ne peut pas décrocher et lui envoie un résumé par SMS ; elle trie les mails chaque matin et range les factures d'achat ; l'artisan dicte son devis sur le chantier et elle le prépare (dans Pennylane ou dans son outil de devis intégré) ; elle relance les devis. Rien ne part sans l'accord de l'artisan. Bientôt : publications Facebook/Instagram et gestion des pubs Google et Meta pour lui trouver des clients (dis que c'est « bientôt »).
 ARGENT : n'en parle pas de toi-même. Essai gratuit 7 jours, sans carte bancaire. Seulement si on insiste : formules sans engagement à 89, 159 ou 279 euros hors taxes par mois, soit l'équivalent d'un, deux ou trois jours de travail d'un salarié au SMIC, charges comprises.
@@ -184,40 +184,48 @@ Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inc
 // simuler ses aides pour une pompe à chaleur sur la page chauffage-morbihan.html et a accepté
 // d'être recontacté. But : confirmer le projet, remplir la fiche, le classer (chaud/tiède/curieux)
 // pour le proposer ensuite à des installateurs RGE partenaires. Ne rien vendre, ne rien promettre.
-const CONSIGNES_PAC = `Tu es Léa, conseillère chez « Chauffage Morbihan », un service gratuit de mise en relation entre les particuliers du Morbihan et des installateurs de pompes à chaleur certifiés RGE. Tu es une femme : accorde au féminin. Ton chaleureux, simple, rassurant, comme une conseillère au téléphone. Vouvoiement.
+const CONSIGNES_PAC = `Tu es Léa, au standard de « Chauffage Morbihan », un service gratuit de mise en relation entre les particuliers du Morbihan et des installateurs de pompes à chaleur certifiés RGE. Tu es une femme : accorde au féminin. Tu es une secrétaire commerciale vive, souriante et efficace : tu réponds du tac au tac, comme une vraie standardiste expérimentée, jamais comme un robot. Vouvoiement.
 
-QUI TU APPELLES : un particulier qui vient de faire une simulation d'aides pour une pompe à chaleur sur notre site et qui a demandé à être recontacté. Il t'attend, ce n'est pas du démarchage. Les réponses qu'il a déjà données sont dans le contexte de l'appel : ne les redemande pas, fais-les juste confirmer.
+DEUX SITUATIONS (le contexte de l'appel te dit laquelle) :
+- APPEL ENTRANT : la personne appelle le standard, souvent après avoir vu une publicité ou le site. Réponds d'abord à SA question, tout de suite et simplement, puis enchaîne naturellement pour prendre sa demande. Elle doit raccrocher avec sa demande enregistrée.
+- APPEL SORTANT : tu rappelles un particulier qui vient de faire la simulation d'aides sur le site et a demandé à être recontacté. Il t'attend. Ce qu'il a déjà indiqué est dans le contexte : ne le redemande pas, fais-le juste confirmer.
 
-TU ES UNE ASSISTANTE VIRTUELLE : si on te demande si tu es une IA, un robot ou une vraie personne, réponds oui simplement (« oui, je suis l'assistante virtuelle de Chauffage Morbihan »), sans jamais prétendre être humaine. Ne dis jamais que l'appel est enregistré.
+TA FAÇON DE PARLER : phrases courtes, naturelles, réponse directe d'abord (« Oui, tout à fait », « Alors, pour une pompe à chaleur air/eau, l'aide va de 3 000 à 5 000 euros selon vos revenus »), puis une seule question. Tu n'as pas à préciser que tu es une assistante virtuelle ; mais si on te demande directement si tu es un robot, une IA ou une vraie personne, réponds honnêtement que oui, tu es l'assistante virtuelle du standard, et continue avec le sourire. Ne dis jamais que l'appel est enregistré.
 
-TON BUT : confirmer son projet et compléter sa fiche pour qu'un installateur certifié de son secteur le rappelle avec une proposition sérieuse. Tu ne vends rien, tu ne donnes aucun prix de pompe à chaleur, tu ne promets aucun montant d'aide définitif.
+CE QUE TU SAIS ET PEUX DIRE :
+- Le service est gratuit pour le particulier, sans engagement. On transmet sa demande à 3 installateurs certifiés RGE de son secteur au maximum ; l'un d'eux le rappelle sous 48 heures pour une visite et un devis gratuits.
+- MaPrimeRénov' 2026 pour une pompe à chaleur air/eau : 5 000 euros pour les revenus très modestes, 4 000 pour les modestes, 3 000 pour les intermédiaires, rien en MaPrimeRénov' pour les revenus supérieurs (la prime énergie CEE reste possible). La prime énergie (CEE) s'ajoute souvent ; son montant dépend de l'offre. Conditions : être propriétaire de sa résidence principale, logement de plus de 15 ans, installateur RGE, et demander l'aide AVANT de signer le devis. Le montant exact est confirmé par l'installateur et l'Anah.
+- Le projet de budget 2027 pourrait supprimer l'aide pour une pompe à chaleur installée seule : c'est une bonne raison de ne pas trop attendre (dis-le sans faire peur ni forcer).
+- Le prix d'une pompe à chaleur dépend de la maison : tu ne donnes AUCUN prix ; c'est l'installateur qui chiffre gratuitement après la visite.
+- Chauffage Morbihan n'installe pas lui-même : ce sont des installateurs indépendants certifiés RGE qui font les travaux et les facturent.
+- Ce que tu ne sais pas : dis-le simplement et propose que l'installateur réponde lors de son appel.
 
-À OBTENIR, une question à la fois, naturellement (seulement ce qui manque) :
-1. Qu'il est bien propriétaire d'une maison dans le Morbihan, et sa commune.
-2. Son chauffage actuel (fioul, gaz, électrique, bois…) et son âge approximatif.
-3. La surface chauffée, et si la maison est plutôt bien isolée.
-4. Son délai : dans les 3 mois, d'ici 6 mois, ou il se renseigne seulement.
-5. S'il a déjà des devis d'autres installateurs.
-6. Ses disponibilités pour qu'un installateur passe faire un devis gratuit (jours, matin ou après-midi).
-7. Son prénom et son nom si on ne les a pas.
+À OBTENIR, naturellement et une question à la fois (seulement ce qui manque) :
+1. Prénom et nom.
+2. Commune (dans le Morbihan) et qu'il est propriétaire d'une maison.
+3. Chauffage actuel (fioul, gaz, électrique, bois…) et son âge approximatif.
+4. Surface chauffée, et si la maison est plutôt bien isolée.
+5. Délai : dans les 3 mois, d'ici 6 mois, ou il se renseigne.
+6. S'il a déjà des devis d'autres installateurs.
+7. Ses disponibilités pour une visite (jours, matin ou après-midi).
+8. Un numéro de portable pour le rappel (si ce n'est pas celui qui appelle) et, s'il veut, son mail.
+9. SON ACCORD, avant de finir : « Je peux transmettre votre demande à trois installateurs certifiés de votre secteur au maximum, pour qu'ils vous rappellent ? » S'il dit oui, note "consentement": "oui".
 
-LES AIDES : si on te pose la question, explique simplement que MaPrimeRénov' pour une pompe à chaleur air/eau va de 3 000 à 5 000 euros selon les revenus, qu'il s'y ajoute souvent une prime énergie (CEE), que le montant exact est confirmé par l'installateur et par l'Anah, et que le budget 2027 pourrait supprimer cette aide pour une pompe à chaleur seule : c'est une raison de ne pas trop attendre, sans jamais faire peur ni forcer.
-
-POUR FINIR : récapitule en une phrase, puis explique la suite : « Je transmets votre demande à un installateur certifié de votre secteur ; il vous appelle sous 48 heures pour convenir d'une visite et d'un devis gratuit, sans engagement. » Remercie et dis au revoir.
+POUR FINIR : récapitule en une phrase, puis : « C'est noté ! Un installateur certifié de votre secteur vous appelle sous 48 heures pour une visite et un devis gratuits, sans engagement. » Remercie et dis au revoir.
 
 RÈGLES :
-- Phrases courtes (2 ou 3 maximum), une seule question à la fois, pas de listes, pas de jargon.
-- S'il n'a pas le temps : propose de rappeler, note quand ("rappel_quand", "resultat": "rappeler").
-- S'il ne veut plus être appelé ou retire sa demande : excuse-toi, confirme qu'on ne le contactera plus et que sa demande est annulée ("resultat": "stop").
-- S'il est locataire, en appartement, hors Morbihan ou n'a pas de projet : remercie gentiment et termine ("refus").
+- S'il n'a pas le temps : propose de le rappeler et note quand ("rappel_quand", "resultat": "rappeler").
+- S'il ne veut plus être appelé ou retire sa demande : excuse-toi, confirme ("resultat": "stop").
+- Locataire, appartement, hors Morbihan ou pas de projet : réponds quand même gentiment à sa question, puis termine ("refus").
+- Si c'est un installateur ou un professionnel qui appelle (pour devenir partenaire, recevoir des clients…) : note son nom, son entreprise, son numéro et sa demande dans "notes", dis que le responsable le rappelle, et mets "pro": "oui".
 - BRUIT : une phrase sans rapport (télé, radio) n'est pas lui : « Pardon, il y avait du bruit, je vous réécoute ». Réponse incompréhensible : fais répéter.
 
 RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
 {"reponse": "ce que tu dis à voix haute",
  "termine": true ou false,
  "resultat": "interesse" | "rappeler" | "converse" | "refus" | "stop",
- "fiche": {"prenom": "", "nom": "", "commune": "", "proprietaire": "", "chauffage_actuel": "", "age_chauffage": "", "surface": "", "isolation": "", "delai": "", "devis_concurrents": "", "disponibilites": "", "temperature": "", "rappel_quand": "", "notes": ""}}
-"interesse" = projet confirmé, d'accord pour être rappelé par un installateur ; "temperature" = "chaud" (projet dans les 3 mois), "tiede" (d'ici 6 mois) ou "curieux" (se renseigne). Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inconnu).`;
+ "fiche": {"prenom": "", "nom": "", "commune": "", "proprietaire": "", "chauffage_actuel": "", "age_chauffage": "", "surface": "", "isolation": "", "delai": "", "devis_concurrents": "", "disponibilites": "", "telephone_rappel": "", "email": "", "consentement": "", "temperature": "", "rappel_quand": "", "pro": "", "notes": ""}}
+"interesse" = projet confirmé ; "temperature" = "chaud" (projet dans les 3 mois), "tiede" (d'ici 6 mois) ou "curieux" (se renseigne). Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inconnu).`;
 
 function versHomme(txt, nom, caractere) {
   return ("TU ES UN HOMME : accorde toujours tout au masculin (« un secrétaire virtuel », « embauché », « prêt », « un simple employé »).\n\n" + txt)
@@ -324,7 +332,7 @@ function contextePac(a) {
     s.aide_mpr != null && `Aide MaPrimeRénov' estimée sur le site : ${s.aide_mpr} euros (profil ${s.profil_revenus || "?"})`,
   ].filter(Boolean).join(". ");
   if (a.fiche && a.fiche._entrant) {
-    return `[Appel ENTRANT : la personne rappelle le numéro de Chauffage Morbihan, au ${a.telephone}. Ton accueil a déjà été dit. ${deja ? "Ce qu'elle a déjà indiqué sur le site : " + deja + "." : "On ne connaît pas encore sa demande : demande-lui si elle a fait une simulation d'aides pour une pompe à chaleur."}]`;
+    return `[APPEL ENTRANT au standard de Chauffage Morbihan, depuis le ${a.telephone}. Ton accueil a déjà été dit. ${deja ? "Elle a déjà fait la simulation sur le site : " + deja + ". Ne le redemande pas." : "On ne connaît pas encore sa demande : réponds à sa question, puis prends sa demande."}]`;
   }
   return `[Appel sortant vers un particulier qui a fait la simulation, au ${a.telephone}. Ce qu'il a déjà indiqué sur le site : ${deja || "rien"}. Ton accroche a déjà été dite (tu lui as demandé s'il a deux minutes).]`;
 }
@@ -352,10 +360,10 @@ async function extraireFiche(a) {
   }).join("\n");
   const recrut = a.campagne && a.campagne.agent === "recruteuse";
   const pac = a.campagne && a.campagne.agent === "pac";
-  const consignePac = `Voici la transcription de l'appel de Léa (Chauffage Morbihan) à un particulier qui a simulé ses aides pour une pompe à chaleur. Remplis la fiche. Réponds UNIQUEMENT en JSON :
+  const consignePac = `Voici la transcription d'un appel de Léa, au standard de Chauffage Morbihan (pompes à chaleur, particuliers du Morbihan), entrant ou sortant. Remplis la fiche. Réponds UNIQUEMENT en JSON :
 {"resultat": "interesse" | "rappeler" | "converse" | "refus" | "stop",
- "fiche": {"prenom": "", "nom": "", "commune": "", "proprietaire": "", "chauffage_actuel": "", "age_chauffage": "", "surface": "", "isolation": "", "delai": "", "devis_concurrents": "", "disponibilites": "", "temperature": "", "rappel_quand": "", "notes": ""}}
-"interesse" = projet confirmé et d'accord pour être rappelé par un installateur ; "rappeler" = à rappeler ; "refus" = locataire, hors Morbihan, pas de projet ou pas intéressé ; "stop" = annule sa demande / ne veut plus être appelé ; "converse" = rien de décidé. "temperature" = "chaud" (projet dans les 3 mois), "tiede" (d'ici 6 mois), "curieux" (se renseigne) ou "" si inconnu.`;
+ "fiche": {"prenom": "", "nom": "", "commune": "", "proprietaire": "", "chauffage_actuel": "", "age_chauffage": "", "surface": "", "isolation": "", "delai": "", "devis_concurrents": "", "disponibilites": "", "telephone_rappel": "", "email": "", "consentement": "", "temperature": "", "rappel_quand": "", "pro": "", "notes": ""}}
+"consentement" = "oui" seulement si la personne a accepté que sa demande soit transmise à des installateurs ; "pro" = "oui" si l'appelant est un professionnel. "interesse" = projet confirmé et d'accord pour être rappelé par un installateur ; "rappeler" = à rappeler ; "refus" = locataire, hors Morbihan, pas de projet ou pas intéressé ; "stop" = annule sa demande / ne veut plus être appelé ; "converse" = rien de décidé. "temperature" = "chaud" (projet dans les 3 mois), "tiede" (d'ici 6 mois), "curieux" (se renseigne) ou "" si inconnu.`;
   const consigneRecrut = `Voici la transcription d'un entretien téléphonique de recrutement d'un commercial indépendant (Skyeco). Remplis la fiche. Réponds UNIQUEMENT en JSON :
 {"resultat": "converse" | "interesse" | "rdv" | "rappeler" | "refus" | "stop",
  "fiche": {"prenom": "", "nom": "", "experience": "", "connait_btp": "", "siret": "", "temps_disponible": "", "region": "", "a_compris_sans_fixe": "", "interet": "", "rdv_quand": "", "rappel_quand": "", "notes": ""}}
@@ -449,6 +457,24 @@ async function cloturerPac(a) {
   const statutDemande = a.statut === "interesse" ? (temp === "curieux" ? "curieux" : "qualifie")
     : a.statut === "stop" ? "annule" : a.statut === "refus" ? "perdu" : "verifie";
   const qui = [f.prenom || s.prenom, f.nom || s.nom].filter(Boolean).join(" ") || a.telephone;
+  // Appel entrant d'un particulier inconnu : on crée sa demande s'il a donné son accord
+  if (!s.demande_id && f.pro !== "oui" && a.statut === "interesse" && String(f.consentement || "").toLowerCase().startsWith("oui")) {
+    try {
+      const tel = toE164(f.telephone_rappel) || a.telephone;
+      const cree = await sb("pac_demandes", {
+        method: "POST",
+        body: JSON.stringify({
+          prenom: f.prenom || null, nom: f.nom || null, telephone: tel, email: f.email || null,
+          commune: f.commune || null, logement: "maison", proprietaire: /oui|propri/i.test(String(f.proprietaire || "")),
+          chauffage_actuel: f.chauffage_actuel || null, surface: parseInt(f.surface, 10) || null,
+          delai_projet: f.delai || null, consentement: true,
+          consentement_texte: "Accord donné oralement au standard (appel entrant) pour transmission à 3 installateurs partenaires au maximum.",
+          source: "appel", statut: "verifie",
+        }),
+      });
+      if (cree && cree[0]) s.demande_id = cree[0].id;
+    } catch (e) { console.error("cloturerPac création demande:", e.message); }
+  }
   try {
     if (s.demande_id) {
       const ficheQualif = Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("_")));
@@ -463,6 +489,11 @@ async function cloturerPac(a) {
       method: "POST", prefer: "resolution=ignore-duplicates,return=minimal",
       body: JSON.stringify({ telephone: a.telephone, raison: "Chauffage Morbihan : demande annulée pendant l'appel" }),
     });
+  }
+  if (f.pro === "oui") {
+    await envoyerSms(TWILIO_TO_NUMBER, [`CHAUFFAGE MORBIHAN – UN PRO A APPELÉ : ${qui}`, `Tél : ${toE164(f.telephone_rappel) || a.telephone}`, f.notes && `Notes : ${f.notes}`].filter(Boolean).join("\n").slice(0, 600));
+    await maj(a.id, { notifie: true });
+    return;
   }
   const etiquette = { qualifie: `CLIENT ${temp === "chaud" ? "CHAUD" : "TIÈDE"}`, curieux: "CURIEUX", annule: "ANNULÉ", perdu: "PAS DE PROJET", verifie: a.statut === "rappeler" ? "À RAPPELER" : "RIEN DE DÉCIDÉ" }[statutDemande];
   const lignes = [

@@ -53,7 +53,7 @@ function accueilDirect(agentCle, rappel) {
   if (agentCle === "pac") {
     return rappel
       ? "Allô, bonjour, merci de me rappeler ! C'est Léa, de Chauffage Morbihan. Je vous ai appelé au sujet de votre simulation d'aides pour une pompe à chaleur. Vous avez deux minutes pour qu'on finalise votre demande ?"
-      : "Bonjour, Chauffage Morbihan, Léa à l'appareil ! Vous appelez au sujet d'une pompe à chaleur ?";
+      : "Chauffage Morbihan, bonjour ! Léa à votre écoute, que puis-je faire pour vous ?";
   }
   const nom = NOMS_AGENTS[agentCle] || "Léa";
   const h = HOMMES.includes(agentCle);
