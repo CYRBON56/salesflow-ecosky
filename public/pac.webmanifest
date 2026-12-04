@@ -1,0 +1,16 @@
+{
+  "name": "Chauffage Morbihan – suivi des demandes",
+  "short_name": "Chauffage 56",
+  "description": "Demandes de pompes à chaleur du Morbihan, rappel par Léa et envoi aux installateurs",
+  "lang": "fr",
+  "id": "/pac.html",
+  "start_url": "/pac.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f3ee",
+  "theme_color": "#0f4c5c",
+  "icons": [
+    { "src": "/images/chauffage-morbihan/pac-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/images/chauffage-morbihan/pac-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
