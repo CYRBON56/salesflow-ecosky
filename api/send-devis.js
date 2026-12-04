@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import twilio from "twilio";
 import crypto from "crypto";
+import { tousLesDevis, sequenceDevis } from "./_pennylane.js";
 const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SERVICE_KEY
@@ -11,6 +12,44 @@ const twilioClient = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_A
 // Le RIB est un fichier statique servi par le site lui-même (public/rib-ecosky.pdf).
 const RIB_URL = "https://salesflow-ecosky.vercel.app/rib-ecosky.pdf";
 const SITE_URL = "https://salesflow-ecosky.vercel.app";
+
+// 04/12/2026 : les liens « publics » Pennylane expirent (le client voyait une page blanche).
+// On récupère un PDF valide (lien enregistré, sinon lien frais demandé à Pennylane), on le
+// copie dans notre stockage (bucket public « media ») et ce lien stable remplace l'ancien.
+async function estPdf(url) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    const buf = Buffer.from(await r.arrayBuffer());
+    return buf.length > 1000 && buf.slice(0, 4).toString() === "%PDF" ? buf : null;
+  } catch { return null; }
+}
+async function pdfFiable(devis) {
+  const stockage = `${process.env.SUPABASE_URL}/storage/v1/object/public/media/devis/`;
+  if (devis.pdf_url && devis.pdf_url.startsWith(stockage)) {
+    const b = await estPdf(devis.pdf_url);
+    if (b) return { buffer: b, url: devis.pdf_url };
+  }
+  let buffer = devis.pdf_url ? await estPdf(devis.pdf_url) : null;
+  if (!buffer && devis.numero) {
+    const seq = sequenceDevis(devis.numero);
+    const q = seq && (await tousLesDevis()).find((x) => sequenceDevis(x.quote_number || x.label) === seq);
+    if (q && q.public_file_url) buffer = await estPdf(q.public_file_url);
+  }
+  if (!buffer) throw new Error("PDF du devis introuvable (lien expiré et devis absent de Pennylane)");
+  // Nom impossible à deviner (comme les liens publics Pennylane) : le devis n'est lisible
+  // que par qui a reçu le lien.
+  const nom = `${crypto.randomBytes(24).toString("hex")}.pdf`;
+  const up = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/media/devis/${nom}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.SUPABASE_SERVICE_KEY}`, "Content-Type": "application/pdf", "x-upsert": "true" },
+    body: buffer,
+  });
+  if (!up.ok) throw new Error(`Stockage PDF : ${up.status} ${await up.text()}`);
+  const url = stockage + nom;
+  await supabase.from("devis").update({ pdf_url: url }).eq("id", devis.id);
+  return { buffer, url };
+}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -54,14 +93,15 @@ export default async function handler(req, res) {
     }
     const lienSignature = estFacture ? null : `${SITE_URL}/signature-devis.html?token=${tokenSignature}`;
 
+    const pdf = await pdfFiable(devis);
+    devis.pdf_url = pdf.url;
     const results = { email: null, sms: null };
     // --- Email (via Resend), PDF du devis + RIB (si coché) en pièce jointe ---
     if (channels.includes("email")) {
       if (!lead?.email) {
         results.email = { sent: false, reason: "Pas d'email sur cette fiche" };
       } else {
-        const pdfResponse = await fetch(devis.pdf_url);
-        const pdfBuffer = Buffer.from(await pdfResponse.arrayBuffer());
+        const pdfBuffer = pdf.buffer;
         const attachments = [
           {
             filename: `${estFacture ? "Facture" : "Devis"}_${devis.numero || devis_id}.pdf`,
@@ -117,6 +157,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ results });
   } catch (err) {
     console.error("Erreur send-devis:", err);
-    return res.status(500).json({ error: "Erreur serveur" });
+    return res.status(500).json({ error: "Erreur serveur : " + (err.message || "") });
   }
 }
