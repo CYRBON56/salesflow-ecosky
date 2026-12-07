@@ -21,6 +21,7 @@ const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const MODELE = "claude-haiku-5-5";
 const MAX_TOURS = 16;
 const LIEN_ESSAI = "https://www.skyeco.fr/mon-assistant-pro/?src=appel";
+const LIEN_VIDEO = "https://www.skyeco.fr/essai-devis/";
 const INDICES = "Skyeco, assistant, assistante, essai, gratuit, devis, factures, Pennylane, rendez-vous, lundi, vendredi, rappeler, gérant, patron, artisan, plombier, électricien, paysagiste, maçon, menuisier, peintre, couvreur, carreleur, pas intéressé, ne m'appelez plus, pompe à chaleur, MaPrimeRénov, prime énergie, fioul, chaudière, propriétaire, Vannes, Lorient, Auray, Pontivy, Ploërmel, Chauffage Morbihan";
 
 const BASE_COMMUNE = `CE QUE TU PROPOSES : « Skyeco, l'assistant pro » (skyeco.fr), une assistante IA faite pour les artisans du bâtiment. Ce qu'elle fait aujourd'hui (ne rien inventer au-delà) : elle répond au téléphone quand l'artisan ne peut pas décrocher et lui envoie un résumé par SMS ; elle trie les mails chaque matin et range les factures d'achat ; l'artisan dicte son devis sur le chantier et elle le prépare (dans Pennylane ou dans son outil de devis intégré) ; elle relance les devis. Rien ne part sans l'accord de l'artisan. Bientôt : publications Facebook/Instagram et gestion des pubs Google et Meta pour lui trouver des clients (dis que c'est « bientôt »).
@@ -654,6 +655,14 @@ export default async function handler(req, res) {
           relay_jeton: jeton, historique: [{ role: "assistant", content: message }],
         });
         if (p.CallSid) await twilio(`/Calls/${p.CallSid}.json`, { Twiml: twimlDirect(req, a, agentCle, message, jeton, true) });
+        // 07/12/2026 : après le message sur répondeur, SMS avec la vidéo de démo des devis (une seule fois, portables uniquement)
+        if (["lea", "camille", "hugo", "simon"].includes(agentCle) && estMobile(a.telephone) && !a.fiche?.sms_video) {
+          try {
+            const nom = { lea: "Léa", camille: "Camille", hugo: "Hugo", simon: "Simon" }[agentCle];
+            await envoyerSms(a.telephone, `Bonjour, c'est ${nom} de Skyeco ! Je viens de vous laisser un message. En 30 secondes, voyez comment je fais vos devis sur mesure, prêts à signer par SMS : ${LIEN_VIDEO} Essayez-moi une semaine gratuitement ! STOP pour ne plus recevoir de SMS.`);
+            await maj(a.id, { fiche: { ...(a.fiche || {}), repondeur: true, message_laisse: true, sms_video: new Date().toISOString() } });
+          } catch (e) { console.error("voix-campagne sms video:", e.message); }
+        }
       }
       return res.status(200).send("<Response/>");
     }
