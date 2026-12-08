@@ -4,6 +4,7 @@
 // de chaque appel (api/voix-campagne.js?etape=statut), qui lance aussitôt le suivant.
 import { avancerToutes } from "../_appels-lib.js";
 import { rattrapageSmsVideo } from "../_rattrapage-sms-video.js";
+import { smsSkyecoMeta } from "../_sms-skyeco-meta.js";
 
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
@@ -13,7 +14,9 @@ export default async function handler(req, res) {
     const resultats = await avancerToutes(host);
     let smsVideo = null;
     try { smsVideo = await rattrapageSmsVideo(); } catch (e) { console.error("rattrapage sms video:", e.message); }
-    return res.status(200).json({ resultats, smsVideo });
+    let skyecoMeta = null;
+    try { skyecoMeta = await smsSkyecoMeta(); } catch (e) { console.error("sms skyeco meta:", e.message); }
+    return res.status(200).json({ resultats, smsVideo, skyecoMeta });
   } catch (e) {
     console.error("lanceur-appels:", e.message);
     return res.status(500).json({ erreur: e.message });

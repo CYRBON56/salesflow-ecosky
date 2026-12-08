@@ -81,6 +81,7 @@ async function sendSms(body, to = TWILIO_TO_NUMBER) {
 export function toE164(phone) {
   const d = String(phone || "").replace(/\D/g, "");
   if (!d) return null;
+  if (d.startsWith("330")) return "+33" + d.slice(3);
   if (d.startsWith("33")) return "+" + d;
   if (d.startsWith("0")) return "+33" + d.slice(1);
   return "+" + d;
@@ -240,16 +241,8 @@ export default async function handler(req, res) {
               rapport.liens_envoyes.push(await envoyerLien(fiche));
             }
 
-            // 08/12/2026 : SMS au prospect Skyeco (artisan) avec la vidéo + essai gratuit.
-            // Envoyé une seule fois (lien_envoye_at). En rattrapage (jours > 1) seulement si &sms_skyeco=1.
-            if (estSkyeco(form.name) && fiche && tel && !fiche.lien_envoye_at && (jours <= 1 || req.query.sms_skyeco === "1")) {
-              const prenom = f.prenom ? ` ${f.prenom}` : "";
-              const smsP = `Bonjour${prenom}, merci pour votre demande sur Skyeco l'Assistant Pro ! Voyez en 40 s comment il fait vos devis à votre image, signés par SMS : https://www.skyeco.fr/essai-devis/\nEssayez-le 7 jours gratuitement. Cyrille - Skyeco - 06 45 68 83 94`;
-              const okP = await sendSms(smsP, tel);
-              await sb(`leads?id=eq.${fiche.id}`, { method: "PATCH", body: JSON.stringify({ lien_envoye_at: new Date().toISOString(), lien_sms_statut: okP ? "envoyé" : "échec" }) });
-              await logSms({ sms_type: "skyeco_prospect_meta", destinataire: tel, source: "Meta", utm_campaign: lead.campaign_name || null, message_body: smsP, twilio_success: okP });
-              rapport.liens_envoyes.push({ id: fiche.id, skyeco: true, ok: okP });
-            }
+            // 08/12/2026 : le SMS au prospect Skyeco (vidéo + essai 7 jours) part via le cron
+            // lanceur-appels (api/_sms-skyeco-meta.js), dans les horaires 9 h – 19 h 30.
 
             // Pas de SMS pour un rattrapage d'historique (jours > 1)
             if (jours <= 1) {

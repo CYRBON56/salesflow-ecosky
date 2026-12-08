@@ -13,7 +13,7 @@ const LIEN_VIDEO = "https://www.skyeco.fr/essai-devis/";
 const PAR_PASSAGE = 20;
 const TEXTE = `Bonjour, c'est Léa de Skyeco ! Je vous ai laissé un message récemment sur votre répondeur. En 30 secondes, voyez comment je fais vos devis sur mesure, prêts à signer par SMS : ${LIEN_VIDEO} Essayez-moi une semaine gratuitement ! STOP pour ne plus recevoir de SMS.`;
 
-function dansLaPlage() {
+export function dansLaPlage() {
   const p = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
   const v = Object.fromEntries(p.map((x) => [x.type, x.value]));
   const min = parseInt(v.hour, 10) * 60 + parseInt(v.minute, 10);
