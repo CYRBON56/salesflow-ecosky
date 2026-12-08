@@ -60,10 +60,10 @@ async function graph(path) {
   return data;
 }
 
-async function sendSms(body) {
-  if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_FROM_NUMBER || !TWILIO_TO_NUMBER) return false;
+async function sendSms(body, to = TWILIO_TO_NUMBER) {
+  if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_FROM_NUMBER || !to) return false;
   try {
-    const params = new URLSearchParams({ To: TWILIO_TO_NUMBER, From: TWILIO_FROM_NUMBER, Body: body });
+    const params = new URLSearchParams({ To: to, From: TWILIO_FROM_NUMBER, Body: body });
     const auth = Buffer.from(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`).toString("base64");
     const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${TWILIO_ACCOUNT_SID}/Messages.json`, {
       method: "POST",
@@ -219,6 +219,17 @@ export default async function handler(req, res) {
             // Le lien d'estimation travaux ne concerne pas les prospects Skyeco (artisans)
             if (AUTO_LIEN && jours <= 1 && fiche && !estSkyeco(form.name) && !(existant && existant.formulaire_complete)) {
               rapport.liens_envoyes.push(await envoyerLien(fiche));
+            }
+
+            // 08/12/2026 : SMS au prospect Skyeco (artisan) avec la vidéo + essai gratuit.
+            // Envoyé une seule fois (lien_envoye_at). En rattrapage (jours > 1) seulement si &sms_skyeco=1.
+            if (estSkyeco(form.name) && fiche && tel && !fiche.lien_envoye_at && (jours <= 1 || req.query.sms_skyeco === "1")) {
+              const prenom = f.prenom ? ` ${f.prenom}` : "";
+              const smsP = `Bonjour${prenom}, merci pour votre demande sur Skyeco l'Assistant Pro ! Voyez en 40 s comment il fait vos devis à votre image, signés par SMS : https://www.skyeco.fr/essai-devis/\nEssayez-le 7 jours gratuitement. Cyrille - Skyeco - 06 45 68 83 94`;
+              const okP = await sendSms(smsP, tel);
+              await sb(`leads?id=eq.${fiche.id}`, { method: "PATCH", body: JSON.stringify({ lien_envoye_at: new Date().toISOString(), lien_sms_statut: okP ? "envoyé" : "échec" }) });
+              await logSms({ sms_type: "skyeco_prospect_meta", destinataire: tel, source: "Meta", utm_campaign: lead.campaign_name || null, message_body: smsP, twilio_success: okP });
+              rapport.liens_envoyes.push({ id: fiche.id, skyeco: true, ok: okP });
             }
 
             // Pas de SMS pour un rattrapage d'historique (jours > 1)
