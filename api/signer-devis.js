@@ -11,6 +11,7 @@ import { PDFDocument } from 'pdf-lib';
 import pdfParse from 'pdf-parse';
 import { Resend } from 'resend';
 import { marquerAccepteDansPennylane } from './_pennylane.js';
+import { sendSms } from './_sms.js';
 
 const RIB_URL = 'https://salesflow-ecosky.vercel.app/rib-ecosky.pdf';
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -108,8 +109,19 @@ async function handlePost(req, res) {
 
   const acompte = await extraireAcompte(devis.pdf_url, devis.montant_ttc);
 
-  notifierCyrille(devis, nom_signataire, acompte).catch(e => console.error('Notif SMS échouée:', e));
-  notifierCyrilleEmail(devis, nom_signataire, acompte, pdfSigneUrl).catch(e => console.error('Notif email échouée:', e));
+  // 08/12/2026 : on attend les envois avant de répondre (sinon Vercel peut couper
+  // la fonction en route), et le client reçoit sa confirmation avec le RIB.
+  const envois = [
+    ['SMS Cyrille', notifierCyrille(devis, nom_signataire, acompte)],
+    ['email Cyrille', notifierCyrilleEmail(devis, nom_signataire, acompte, pdfSigneUrl)]
+  ];
+  if (devis.type_document !== 'facture') {
+    envois.push(['confirmation client', confirmerClient(devis, acompte, pdfSigneUrl)]);
+  }
+  const resultats = await Promise.allSettled(envois.map(e => e[1]));
+  resultats.forEach((r, i) => {
+    if (r.status === 'rejected') console.error(`Envoi ${envois[i][0]} échoué:`, r.reason?.message || r.reason);
+  });
 
   return res.status(200).json({ ok: true, pdf_signe_url: pdfSigneUrl, acompte, rib_url: RIB_URL });
 }
@@ -230,4 +242,61 @@ async function notifierCyrille(devis, nomSignataire, acompte) {
     from: process.env.TWILIO_FROM_NUMBER,
     body
   });
+}
+
+// Confirmation au client juste après sa signature : email (devis signé + RIB en
+// pièces jointes) et SMS (lien vers le RIB). Un lien de paiement pourra s'ajouter ici.
+async function confirmerClient(devis, acompte, pdfSigneUrl) {
+  if (!devis.lead_id) return;
+  const { data: lead, error } = await supabase
+    .from('leads')
+    .select('email, telephone')
+    .eq('id', devis.lead_id)
+    .single();
+  if (error || !lead) throw new Error('fiche client introuvable');
+
+  const numero = devis.numero || '';
+  const montantAcompte = acompte?.montant != null
+    ? acompte.montant.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
+    : null;
+  const phraseAcompte = acompte?.pourcentage
+    ? `Un acompte de ${acompte.pourcentage}%${montantAcompte ? ` (${montantAcompte})` : ''} est à régler à la commande, par virement.`
+    : 'Le règlement se fait par virement.';
+  const libelle = numero ? ` Merci d'indiquer ${numero} en libellé du virement.` : '';
+
+  const envoyerEmail = async () => {
+    if (!lead.email || !process.env.RESEND_API_KEY) return;
+    const attachments = [];
+    for (const [url, filename] of [[pdfSigneUrl, `Devis_signe_${numero || devis.id}.pdf`], [RIB_URL, 'RIB-RMS-EcoSky.pdf']]) {
+      if (!url) continue;
+      const r = await fetch(url);
+      if (r.ok) attachments.push({ filename, content: Buffer.from(await r.arrayBuffer()).toString('base64') });
+    }
+    const { error: erreur } = await resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL,
+      to: lead.email,
+      bcc: process.env.OWNER_EMAIL,
+      subject: `Confirmation de signature – devis RMS EcoSky ${numero}`.trim(),
+      html: `
+        <p>Bonjour,</p>
+        <p>Nous avons bien reçu la signature de votre devis ${numero}. Merci pour votre confiance.</p>
+        <p>${phraseAcompte}${libelle}</p>
+        <p>Vous trouverez en pièces jointes votre devis signé et notre RIB (CIC).</p>
+        <p>Cyrille Bon – RMS EcoSky – 06 45 68 83 94</p>
+      `,
+      attachments
+    });
+    if (erreur) throw new Error(erreur.message);
+  };
+
+  const envoyerSms = async () => {
+    if (!lead.telephone) return;
+    const ok = await sendSms(lead.telephone,
+      `RMS EcoSky : signature du devis ${numero} bien reçue, merci. ${phraseAcompte}${libelle} RIB : ${RIB_URL}`);
+    if (!ok) throw new Error('SMS non envoyé');
+  };
+
+  const r = await Promise.allSettled([envoyerEmail(), envoyerSms()]);
+  const echec = r.find(x => x.status === 'rejected');
+  if (echec) throw echec.reason;
 }
