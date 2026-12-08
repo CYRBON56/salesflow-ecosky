@@ -134,7 +134,8 @@ async function extraireAcompte(pdfUrl, montantTtc) {
   try {
     const bytes = await fetch(pdfUrl).then(r => r.arrayBuffer());
     const { text } = await pdfParse(Buffer.from(bytes));
-    const match = text.match(/acompte[^\d%]{0,20}(\d{1,3})\s*%/i);
+    const match = text.match(/acompte[^\d%]{0,20}(\d{1,3})\s*%/i)
+      || text.match(/(\d{1,3})\s*%\s*à\s+la\s+commande/i);
     if (!match) return null;
     const pourcentage = parseInt(match[1], 10);
     const montant = montantTtc != null ? Math.round(montantTtc * pourcentage) / 100 : null;
