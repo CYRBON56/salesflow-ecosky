@@ -148,6 +148,25 @@ export default async function handler(req, res) {
   }
 
   rapport.pages = [];
+  // Diagnostic : &debug=1 liste les Pages accessibles et leurs formulaires
+  if (req.query.debug === "1") {
+    TOKEN = META_PAGE_TOKEN;
+    const diag = [];
+    try {
+      const acc = await graph(`me/accounts?fields=id,name,access_token&limit=100`);
+      for (const pg of acc.data || []) {
+        const d = { id: pg.id, nom: pg.name, formulaires: [] };
+        try {
+          TOKEN = pg.access_token || META_PAGE_TOKEN;
+          const fs = await graph(`${pg.id}/leadgen_forms?fields=id,name,status,leads_count,created_time&limit=100`);
+          d.formulaires = (fs.data || []).map((x) => ({ nom: x.name, statut: x.status, prospects: x.leads_count, cree: x.created_time }));
+        } catch (e) { d.erreur = e.message; }
+        TOKEN = META_PAGE_TOKEN;
+        diag.push(d);
+      }
+    } catch (e) { diag.push({ erreur: e.message }); }
+    return res.status(200).json({ diag });
+  }
   for (const PAGE of PAGE_IDS) {
   try {
     // Le jeton de l'utilisateur système sert à obtenir le jeton propre à la
