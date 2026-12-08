@@ -26,7 +26,7 @@ const META_PAGE_TOKEN = process.env.META_PAGE_TOKEN;
 const META_PAGE_ID = process.env.META_PAGE_ID || "243043852219845";
 // 02/12/2026 : plusieurs Pages possibles (Ecosky + Skyeco). META_PAGE_IDS="id1,id2"
 // Par défaut : Page Ecosky + Page Skyeco (formulaire « Skyeco Assistant Pro »).
-const PAGE_IDS = (process.env.META_PAGE_IDS || `${META_PAGE_ID},550170114850081`).split(",").map((x) => x.trim()).filter(Boolean);
+const PAGE_IDS = (process.env.META_PAGE_IDS || `${META_PAGE_ID},1355079881017723`).split(",").map((x) => x.trim()).filter(Boolean);
 const estSkyeco = (texte) => /skyeco|assistant pro/i.test(String(texte || ""));
 const SYNC_SECRET = process.env.SYNC_SECRET;
 const GRAPH = "https://graph.facebook.com/v21.0";
