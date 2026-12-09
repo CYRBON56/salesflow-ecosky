@@ -50,10 +50,19 @@ export default async function handler(req, res) {
       const numero = req.query.numero;
       const liste = await twilio("/IncomingPhoneNumbers.json", { PhoneNumber: numero, PageSize: "5" }, "GET");
       const num = (liste.data.incoming_phone_numbers || [])[0];
-      const appels = await twilio("/Calls.json", { To: numero, PageSize: "10" }, "GET");
+      const appelsEntrants = await twilio("/Calls.json", { To: numero, PageSize: "10" }, "GET");
+      const appelsBrief = process.env.TWILIO_TO_NUMBER ? await twilio("/Calls.json", { To: process.env.TWILIO_TO_NUMBER, PageSize: "10" }, "GET") : { data: {} };
+      const dernier = (appelsEntrants.data.calls || [])[0];
+      let fiche = null;
+      if (dernier) {
+        const n = await twilio(`/Calls/${dernier.sid}/Notifications.json`, null, "GET");
+        fiche = { notifications: n.data.notifications || [] };
+      }
       return res.status(200).json({
         numero_config: num ? { sid: num.sid, voice_url: num.voice_url, voice_method: num.voice_method, status_callback: num.status_callback, sms_url: num.sms_url } : null,
-        derniers_appels: (appels.data.calls || []).map((c) => ({ sid: c.sid, from: c.from, to: c.to, status: c.status, duration: c.duration, start_time: c.start_time, direction: c.direction })),
+        derniers_appels_entrants: (appelsEntrants.data.calls || []).map((c) => ({ sid: c.sid, from: c.from, to: c.to, status: c.status, duration: c.duration, start_time: c.start_time, direction: c.direction, price: c.price })),
+        derniers_appels_vers_cyrille: (appelsBrief.data.calls || []).map((c) => ({ sid: c.sid, from: c.from, to: c.to, status: c.status, duration: c.duration, start_time: c.start_time, direction: c.direction })),
+        notifications_dernier_appel: fiche,
       });
     }
 
