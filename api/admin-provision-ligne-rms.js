@@ -45,6 +45,18 @@ export default async function handler(req, res) {
     const voiceUrl = `${base}/api/voix-rms?etape=debut`;
     const statusUrl = `${base}/api/voix-rms?etape=fin`;
 
+    // Diagnostic (ne rachète rien) : ?diag=1&numero=+33...
+    if (req.query && req.query.diag) {
+      const numero = req.query.numero;
+      const liste = await twilio("/IncomingPhoneNumbers.json", { PhoneNumber: numero, PageSize: "5" }, "GET");
+      const num = (liste.data.incoming_phone_numbers || [])[0];
+      const appels = await twilio("/Calls.json", { To: numero, PageSize: "10" }, "GET");
+      return res.status(200).json({
+        numero_config: num ? { sid: num.sid, voice_url: num.voice_url, voice_method: num.voice_method, status_callback: num.status_callback, sms_url: num.sms_url } : null,
+        derniers_appels: (appels.data.calls || []).map((c) => ({ sid: c.sid, from: c.from, to: c.to, status: c.status, duration: c.duration, start_time: c.start_time, direction: c.direction })),
+      });
+    }
+
     // 1) Cherche un numéro français disponible
     const recherche = await twilio("/AvailablePhoneNumbers/FR/Local.json", { PageSize: "5" }, "GET");
     if (!recherche.ok) return res.status(502).json({ etape: "recherche", erreur: recherche.data });

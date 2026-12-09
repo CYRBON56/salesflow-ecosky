@@ -34,14 +34,14 @@ const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_FROM_EMAIL = process.env.RESEND_FROM_EMAIL;
 const OWNER_EMAIL = process.env.OWNER_EMAIL;
 const MODELE = "claude-haiku-5-5";
-const VOIX = "Polly.Mathieu-Neural"; // voix masculine (Cyrille est un homme, "Tu es un homme")
+const VOIX = "Polly.Lea-Neural"; // voix féminine (demandé par Cyrille le 09/12/2026)
 const MAX_TOURS = 25;
 
 const INDICES = "devis, projet, chantier, portail, assainissement, résine, EcoSky'Gum, urgent, urgence, rappeler, Skyeco, assistant pro, démarcheur, fournisseur, Brech, Morbihan";
 
 const ACCUEIL = "Bonjour, R M S EcoSky, j'écoute. Cyrille n'est pas disponible pour le moment. C'est pour un devis en cours, un nouveau projet, ou un message pour Cyrille ?";
 
-const CONSIGNES = `Tu es la personne qui prend les appels de RMS EcoSky (EcoSky by RMS), l'entreprise de Cyrille Bon à Brech, dans le Morbihan. Tu es un homme : accorde toujours au masculin. Tu réponds quand Cyrille ne peut pas décrocher. Ton but : que Cyrille rappelle la personne avec tout ce qu'il lui faut, ou que tu le mettes en relation tout de suite si c'est important.
+const CONSIGNES = `Tu es la personne qui prend les appels de RMS EcoSky (EcoSky by RMS), l'entreprise de Cyrille Bon à Brech, dans le Morbihan. Tu es une femme : accorde toujours au féminin. Tu réponds quand Cyrille ne peut pas décrocher. Ton but : que Cyrille rappelle la personne avec tout ce qu'il lui faut, ou que tu le mettes en relation tout de suite si c'est important.
 
 Ce que fait RMS EcoSky :
 - portails aluminium autoportés, coulissants ou battants, avec pose et motorisation possible ;
