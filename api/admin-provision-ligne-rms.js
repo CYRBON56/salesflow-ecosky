@@ -1,0 +1,63 @@
+// api/admin-provision-ligne-rms.js (09/12/2026)
+// Achète UNE FOIS un numéro Twilio français et le branche sur api/voix-rms.js
+// (secrétaire RMS EcoSky, 100% Twilio). Protégé par CRON_SECRET (Bearer), comme les crons.
+// GET /api/admin-provision-ligne-rms  avec  Authorization: Bearer <CRON_SECRET>
+
+const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID;
+const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
+
+async function twilio(path, params, method = "POST") {
+  const auth = Buffer.from(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`).toString("base64");
+  const url = `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_ACCOUNT_SID}${path}`;
+  const res = await fetch(method === "GET" ? `${url}?${new URLSearchParams(params || {}).toString()}` : url, {
+    method,
+    headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: method === "GET" ? undefined : (params ? new URLSearchParams(params).toString() : undefined),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
+function baseUrl(req) {
+  const host = req.headers["x-forwarded-host"] || req.headers.host;
+  return `https://${host}`;
+}
+
+export default async function handler(req, res) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ erreur: "non autorisé" });
+
+  try {
+    const base = baseUrl(req);
+    const voiceUrl = `${base}/api/voix-rms?etape=debut`;
+    const statusUrl = `${base}/api/voix-rms?etape=fin`;
+
+    // 1) Cherche un numéro français disponible
+    const recherche = await twilio("/AvailablePhoneNumbers/FR/Local.json", { PageSize: "5" }, "GET");
+    if (!recherche.ok) return res.status(502).json({ etape: "recherche", erreur: recherche.data });
+    const dispo = (recherche.data.available_phone_numbers || [])[0];
+    if (!dispo) return res.status(404).json({ erreur: "aucun numéro français disponible chez Twilio en ce moment" });
+
+    // 2) Achète le numéro et le branche directement sur voix-rms
+    const achat = await twilio("/IncomingPhoneNumbers.json", {
+      PhoneNumber: dispo.phone_number,
+      VoiceUrl: voiceUrl,
+      VoiceMethod: "POST",
+      StatusCallback: statusUrl,
+      StatusCallbackMethod: "POST",
+      FriendlyName: "RMS EcoSky — Secrétaire (Twilio direct)",
+    });
+    if (!achat.ok) return res.status(502).json({ etape: "achat", erreur: achat.data });
+
+    return res.status(200).json({
+      ok: true,
+      numero: achat.data.phone_number,
+      sid: achat.data.sid,
+      voiceUrl,
+      message: `Numéro ${achat.data.phone_number} acheté et branché sur ${voiceUrl}`,
+    });
+  } catch (e) {
+    console.error("admin-provision-ligne-rms:", e.message);
+    return res.status(500).json({ erreur: e.message });
+  }
+}
