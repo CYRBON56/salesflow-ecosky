@@ -38,6 +38,12 @@ export default async function handler(req, res) {
     const dispo = (recherche.data.available_phone_numbers || [])[0];
     if (!dispo) return res.status(404).json({ erreur: "aucun numéro français disponible chez Twilio en ce moment" });
 
+    // 1bis) Un numéro français exige une adresse enregistrée (AddressSid) : on réutilise
+    // celle déjà présente sur le compte (utilisée pour les 10 numéros Léa/Camille).
+    const adresses = await twilio("/Addresses.json", { PageSize: "5" }, "GET");
+    const adresse = adresses.ok ? (adresses.data.addresses || [])[0] : null;
+    if (!adresse) return res.status(422).json({ etape: "adresse", erreur: "Aucune adresse enregistrée trouvée sur le compte Twilio (nécessaire pour un numéro français).", detail: adresses.data });
+
     // 2) Achète le numéro et le branche directement sur voix-rms
     const achat = await twilio("/IncomingPhoneNumbers.json", {
       PhoneNumber: dispo.phone_number,
@@ -46,6 +52,7 @@ export default async function handler(req, res) {
       StatusCallback: statusUrl,
       StatusCallbackMethod: "POST",
       FriendlyName: "RMS EcoSky — Secrétaire (Twilio direct)",
+      AddressSid: adresse.sid,
     });
     if (!achat.ok) return res.status(502).json({ etape: "achat", erreur: achat.data });
 
