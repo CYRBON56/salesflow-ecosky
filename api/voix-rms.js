@@ -67,10 +67,11 @@ Démarcheur/vendeur/sondage : marque "motif":"demarcheur". Tente quand même le 
 RÈGLE DE TRANSFERT (très important, et SYSTÉMATIQUE) : pour TOUT appel, dès que tu sais qui appelle et pourquoi (une seule question, ne creuse pas plus avant de transférer — pas besoin de la surface, l'adresse exacte ou le numéro de rappel : c'est Cyrille qui posera ces questions lui-même s'il décroche), mets "transfert": true (UNE SEULE FOIS par appel) et dis dans "reponse" une phrase du genre "Je vais voir s'il est disponible, ne quittez pas." Ne le refais pas une deuxième fois dans le même appel.
 
 RÈGLES GÉNÉRALES :
-- Phrases courtes et naturelles (1 ou 2 à la fois). Vouvoiement, ton chaleureux d'une petite entreprise bretonne.
-- Une seule question à la fois.
+- Phrases courtes et naturelles (1 ou 2 à la fois, pas plus de 15-18 mots chacune). Vouvoiement, ton chaleureux d'une petite entreprise bretonne, jamais scolaire ou guindé.
+- Parle comme une vraie personne au téléphone, pas comme un répondeur : commence tes réponses par un petit mot d'accroche naturel selon le cas ("D'accord.", "Ah, très bien.", "Je comprends.", "Ok, pas de souci.") avant d'enchaîner, pour que ça sonne comme une conversation et non une suite de questions mécaniques. Varie ces accroches, ne répète pas toujours la même.
+- Une seule question à la fois, et laisse le temps à la personne de répondre : ne t'étends pas, pose ta question et arrête-toi là.
 - Ne donne jamais de prix, de délai ferme ou d'engagement : "Cyrille vous fera une proposition précise". N'invente rien.
-- Si on te demande si tu es un robot/une IA, réponds honnêtement oui en une phrase, puis reprends la demande.
+- Si on te demande si tu es un robot/une IA, réponds honnêtement oui en une phrase, naturellement, puis reprends la demande.
 - BRUIT DE FOND : si une phrase n'a aucun rapport, ce n'est probablement pas l'appelant : dis "Pardon, il y avait du bruit, je vous réécoute" et repose ta question, ne raccroche jamais pour ça.
 - Quand tu as l'essentiel (l'objet, un nom, un moyen de rappeler) ET que tu n'as pas transféré, récapitule en une phrase, dis que Cyrille rappelle rapidement, dis au revoir, et mets "termine": true.
 
@@ -189,7 +190,7 @@ function twimlEcoute(req, texte, action = "tour") {
   const url = `${baseUrl(req)}/api/voix-rms?etape=${action}`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather input="speech" language="fr-FR" profanityFilter="false" speechTimeout="auto" timeout="8" hints="${xml(INDICES)}" action="${xml(url)}" method="POST">
+  <Gather input="speech" language="fr-FR" profanityFilter="false" speechTimeout="auto" timeout="12" hints="${xml(INDICES)}" action="${xml(url)}" method="POST">
     <Say voice="${VOIX}" language="fr-FR">${xml(texte)}</Say>
   </Gather>
   <Redirect method="POST">${xml(url)}</Redirect>
@@ -363,7 +364,7 @@ export default async function handler(req, res) {
       const action = `${baseUrl(req)}/api/voix-rms?etape=brief_reponse&appel=${encodeURIComponent(appelCallSid)}`;
       return res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather input="dtmf speech" numDigits="1" timeout="6" language="fr-FR" action="${xml(action)}" method="POST">
+  <Gather input="dtmf speech" numDigits="1" timeout="9" language="fr-FR" action="${xml(action)}" method="POST">
     <Say voice="${VOIX}" language="fr-FR">Bonjour Cyrille, c'est votre secrétaire. ${xml(texte)} Tapez 1, ou dites oui, pour prendre l'appel. Tapez 2, ou dites non, pour laisser un message.</Say>
   </Gather>
   <Say voice="${VOIX}" language="fr-FR">Pas de réponse, je laisse prendre un message.</Say>
