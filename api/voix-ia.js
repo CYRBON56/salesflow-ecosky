@@ -18,6 +18,7 @@
 
 import crypto from "crypto";
 import { logSms } from "./_sms-log.js";
+import { chercherPerso, twimlMessageriePerso, twimlMerciPerso } from "./_perso.js";
 import demoHandler from "./voix-demo.js";
 import freelanceHandler, { LIGNE_FREELANCE } from "./voix-freelance.js";
 
@@ -422,26 +423,34 @@ export default async function handler(req, res) {
 
     // Début d'appel
     if (etape === "debut") {
-      // Proche connu (famille, amis) ? → accueil personnel, sans questions professionnelles
-      let proche = null;
-      try {
-        const de = toE164(p.From);
-        const r = de ? await sb(`contacts_perso?telephone=eq.${encodeURIComponent(de)}&select=prenom`) : [];
-        proche = r && r[0] ? r[0].prenom : null;
-      } catch (e) {
-        console.error("voix-ia contacts_perso:", e.message);
+      // 09/12/2026 : famille / amis (table contacts_perso) → PAS d'assistant IA,
+      // simple messagerie : la personne laisse son message, Cyrille le reçoit par SMS.
+      const proche = await chercherPerso(p.From);
+      if (proche) {
+        await enregistrerAppel({ call_sid: callSid, appelant: p.From || null, historique: [], fiche: { perso: true, nom: proche.nom } });
+        const host = req.headers["x-forwarded-host"] || req.headers.host;
+        return res.status(200).send(twimlMessageriePerso(`https://${host}/api/voix-ia?etape=perso_msg`, proche.prenomAccueil, VOIX));
       }
-      const fiche0 = proche ? { perso: true, nom: proche } : {};
-      const accueil = proche
-        ? `Bonjour ${proche} ! Cyrille ne peut pas répondre pour le moment. Vous voulez que je lui laisse un message ?`
-        : "Bonjour, R M S EcoSky, j'écoute. Cyrille n'est pas disponible pour le moment. C'est pour un devis en cours, un nouveau projet, ou un message pour Cyrille ?";
+      const accueil = "Bonjour, R M S EcoSky, j'écoute. Cyrille n'est pas disponible pour le moment. C'est pour un devis en cours, un nouveau projet, ou un message pour Cyrille ?";
       await enregistrerAppel({
         call_sid: callSid,
         appelant: p.From || null,
-        historique: [{ role: "assistant", content: JSON.stringify({ reponse: accueil, termine: false, fiche: fiche0 }) }],
-        fiche: fiche0,
+        historique: [{ role: "assistant", content: JSON.stringify({ reponse: accueil, termine: false, fiche: {} }) }],
+        fiche: {},
       });
       return res.status(200).send(twimlEcoute(req, accueil));
+    }
+
+    // Message laissé par un proche (messagerie simple, sans IA)
+    if (etape === "perso_msg") {
+      const appel = (await lireAppel(callSid)) || { call_sid: callSid, appelant: p.From || null, historique: [], fiche: { perso: true } };
+      const message = String(p.SpeechResult || "").trim();
+      if (message) {
+        appel.fiche = { ...(appel.fiche || {}), perso: true, message };
+        appel.historique = [...(appel.historique || []), { role: "user", content: message }];
+      }
+      await cloturer(appel);
+      return res.status(200).send(twimlMerciPerso(VOIX));
     }
 
     // Tour de conversation

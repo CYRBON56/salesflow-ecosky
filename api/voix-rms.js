@@ -22,6 +22,7 @@
 // RESEND_API_KEY, RESEND_FROM_EMAIL, OWNER_EMAIL
 
 import crypto from "crypto";
+import { chercherPerso, twimlMessageriePerso, twimlMerciPerso } from "./_perso.js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -226,6 +227,19 @@ async function cloturer(appel) {
   const f = appel.fiche || {};
   const aParle = (appel.historique || []).some((m) => m.role === "user");
   const qui = f.nom || "Appelant";
+  // 09/12/2026 : proche (famille/amis) passé par la messagerie simple, sans IA
+  if (f.perso) {
+    const txt = f.message
+      ? `Message perso de ${qui} (${appel.appelant || "?"}) : ${f.message}`
+      : `Appel perso manqué de ${qui} (${appel.appelant || "?"})`;
+    await envoyerSms(TWILIO_TO_NUMBER, txt.slice(0, 600));
+    await sb(`appels_rms?call_sid=eq.${encodeURIComponent(appel.call_sid)}`, {
+      method: "PATCH", prefer: "return=minimal",
+      body: JSON.stringify({ notifie: true, termine: true, fiche: f, updated_at: new Date().toISOString() }),
+    });
+    appel.notifie = true;
+    return;
+  }
   const resume = aParle
     ? [
         `RMS EcoSky (ligne test Twilio) — ${qui}`,
@@ -296,6 +310,12 @@ export default async function handler(req, res) {
     // ================= Appel entrant (l'appelant client) =================
     if (etape === "debut") {
       const callSid = p.CallSid;
+      // 09/12/2026 : famille / amis (table contacts_perso) → pas d'assistante IA, simple messagerie
+      const proche = await chercherPerso(p.From);
+      if (proche) {
+        await enregistrerAppel({ call_sid: callSid, appelant: p.From || null, numero_appele: p.To || null, historique: [], fiche: { perso: true, nom: proche.nom } });
+        return res.status(200).send(twimlMessageriePerso(`${baseUrl(req)}/api/voix-rms?etape=perso_msg`, proche.prenomAccueil, VOIX));
+      }
       await enregistrerAppel({
         call_sid: callSid, appelant: p.From || null, numero_appele: p.To || null,
         historique: [{ role: "assistant", content: JSON.stringify({ reponse: ACCUEIL, termine: false, transfert: false, fiche: {} }) }],
@@ -354,6 +374,16 @@ export default async function handler(req, res) {
       await enregistrerAppel(appel);
       if (fini) { await cloturer(appel); return res.status(200).send(twimlFin(ia.reponse || "Merci et bonne journée.")); }
       return res.status(200).send(twimlEcoute(req, ia.reponse));
+    }
+
+    // Message laissé par un proche (messagerie simple, sans IA)
+    if (etape === "perso_msg") {
+      const callSid = p.CallSid;
+      const appel = (await lireAppel(callSid)) || { call_sid: callSid, appelant: p.From || null, historique: [], fiche: { perso: true } };
+      const message = String(p.SpeechResult || "").trim();
+      appel.fiche = { ...(appel.fiche || {}), perso: true, ...(message ? { message } : {}) };
+      await cloturer(appel);
+      return res.status(200).send(twimlMerciPerso(VOIX));
     }
 
     // ================= Côté Cyrille (appel de brief) =================
