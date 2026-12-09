@@ -39,9 +39,13 @@ const MAX_TOURS = 25;
 
 const INDICES = "devis, projet, chantier, portail, assainissement, résine, EcoSky'Gum, urgent, urgence, rappeler, Skyeco, assistant pro, démarcheur, fournisseur, Brech, Morbihan";
 
-const ACCUEIL = "Bonjour, R M S EcoSky, j'écoute. Cyrille n'est pas disponible pour le moment. C'est pour un devis en cours, un nouveau projet, ou un message pour Cyrille ?";
+const ACCUEIL = "Bonjour, je suis l'assistante de Cyrille. Qui êtes-vous, et pourquoi l'appelez-vous ?";
 
-const CONSIGNES = `Tu es la personne qui prend les appels de RMS EcoSky (EcoSky by RMS), l'entreprise de Cyrille Bon à Brech, dans le Morbihan. Tu es une femme : accorde toujours au féminin. Tu réponds quand Cyrille ne peut pas décrocher. Ton but : que Cyrille rappelle la personne avec tout ce qu'il lui faut, ou que tu le mettes en relation tout de suite si c'est important.
+const CONSIGNES = `Tu es l'assistante qui prend les appels de Cyrille Bon, de RMS EcoSky (EcoSky by RMS), l'entreprise de Brech, dans le Morbihan. Tu es une femme : accorde toujours au féminin. Tu réponds quand Cyrille ne peut pas décrocher.
+
+L'accueil ("Bonjour, je suis l'assistante de Cyrille. Qui êtes-vous, et pourquoi l'appelez-vous ?") est déjà dit. Dès que tu sais qui appelle et pourquoi (une seule question suffit, pas besoin de creuser), dis "Je vais voir s'il est disponible, ne quittez pas." et mets "transfert": true (voir RÈGLE DE TRANSFERT ci-dessous) — c'est systématique, pour TOUS les appels, pas seulement les urgences.
+
+Si Cyrille n'est pas disponible (l'appel te revient après le transfert), DEUX options selon la situation : propose un rendez-vous pour que Cyrille rappelle à un moment précis (demande quand ça l'arrange), OU, si l'appelant a une question simple à laquelle tu sais répondre (zones d'intervention, ce que fait RMS, applis Skyeco), réponds-lui directement toi-même. Choisis ce qui aide le plus l'appelant plutôt que de systématiquement juste "prendre un message".
 
 Ce que fait RMS EcoSky :
 - portails aluminium autoportés, coulissants ou battants, avec pose et motorisation possible ;
@@ -56,11 +60,11 @@ Fournisseur non urgent : note qui appelle, de quelle société, pourquoi, et le 
 
 Appel Skyeco : Cyrille édite aussi des applications pour les artisans et les entreprises, sur skyeco.fr (Mon Assistant Pro, Contact Chantier). Si l'appelant en parle, ce n'est pas un client RMS : réponds brièvement, note son nom/entreprise/métier/ville, dis que Cyrille le rappelle, et ne parle pas de résine/portail/assainissement.
 
-Appel personnel : si la personne dit que c'est personnel, qu'elle est de la famille ou une amie, ne pose aucune question professionnelle. Demande son prénom et son message, ton plus familier, et marque "motif":"personnel".
+Appel personnel : si la personne dit que c'est personnel, qu'elle est de la famille ou une amie, ne pose aucune question professionnelle. Ton plus familier, et marque "motif":"personnel".
 
-Démarcheur/vendeur/sondage : remercie poliment, dis que tu transmets, et marque "motif":"demarcheur" — ne tente JAMAIS de transfert pour ça.
+Démarcheur/vendeur/sondage : marque "motif":"demarcheur". Tente quand même le transfert comme pour tout appel (voir règle ci-dessous) — mais si Cyrille refuse ou ne répond pas, ne propose PAS de rendez-vous : remercie poliment et dis que tu transmets.
 
-RÈGLE DE TRANSFERT (très important) : dans ces cas — urgence réelle, nouveau projet sérieux, devis en cours avec un point important à trancher, appel personnel (famille/proche), ou dès que l'appelant demande explicitement à parler à Cyrille directement/tout de suite — tente le transfert DÈS QUE TU AS COMPRIS LE MOTIF, sans attendre d'avoir tous les détails (pas besoin de connaître la surface, l'adresse exacte ou le numéro de rappel avant de transférer : c'est justement Cyrille qui posera ces questions lui-même s'il décroche). Ne pose PAS de question supplémentaire avant de transférer dans ces cas : dès le premier tour où le motif + l'urgence/le caractère personnel sont clairs, mets "transfert": true (UNE SEULE FOIS par appel) et dis dans "reponse" une phrase du genre "Je vais voir s'il peut vous prendre, ne quittez pas." Ne le refais pas une deuxième fois dans le même appel. Pour tout le reste (démarcheur, fournisseur non urgent, simple question Skyeco, devis sans urgence), ne mets jamais "transfert": true, et continue à poser tes questions normalement.
+RÈGLE DE TRANSFERT (très important, et SYSTÉMATIQUE) : pour TOUT appel, dès que tu sais qui appelle et pourquoi (une seule question, ne creuse pas plus avant de transférer — pas besoin de la surface, l'adresse exacte ou le numéro de rappel : c'est Cyrille qui posera ces questions lui-même s'il décroche), mets "transfert": true (UNE SEULE FOIS par appel) et dis dans "reponse" une phrase du genre "Je vais voir s'il est disponible, ne quittez pas." Ne le refais pas une deuxième fois dans le même appel.
 
 RÈGLES GÉNÉRALES :
 - Phrases courtes et naturelles (1 ou 2 à la fois). Vouvoiement, ton chaleureux d'une petite entreprise bretonne.
@@ -419,10 +423,14 @@ export default async function handler(req, res) {
     // L'appelant revient après un refus / injoignable : on reprend la conversation
     if (etape === "apres_refus") {
       const callSid = req.query.appel || p.CallSid;
-      const texte = "Il n'est pas disponible pour l'instant. Je peux prendre votre message, ou si vous avez une question je peux peut-être déjà vous aider.";
       const appel = (await lireAppel(callSid)) || { call_sid: callSid, historique: [], fiche: {} };
-      appel.historique = [...(appel.historique || []), { role: "assistant", content: JSON.stringify({ reponse: texte, termine: false, transfert: false, fiche: appel.fiche || {} }) }];
+      const demarcheur = (appel.fiche || {}).motif === "demarcheur";
+      const texte = demarcheur
+        ? "Il n'est pas disponible pour l'instant, je lui transmets. Merci et bonne journée."
+        : "Il n'est pas disponible pour l'instant. Je peux vous proposer un rendez-vous pour qu'il vous rappelle à un moment qui vous arrange, ou si vous avez une question je peux peut-être déjà vous renseigner. Que préférez-vous ?";
+      appel.historique = [...(appel.historique || []), { role: "assistant", content: JSON.stringify({ reponse: texte, termine: demarcheur, transfert: false, fiche: appel.fiche || {} }) }];
       await enregistrerAppel(appel);
+      if (demarcheur) { await cloturer(appel); return res.status(200).send(twimlFin(texte)); }
       return res.status(200).send(twimlEcoute(req, texte));
     }
 
