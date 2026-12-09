@@ -18,6 +18,19 @@ async function twilio(path, params, method = "POST") {
   return { ok: res.ok, status: res.status, data };
 }
 
+// Conformité réglementaire (Bundles) : API séparée (numbers.twilio.com), pas sous /Accounts/{Sid}
+async function twilioNumbers(path, params, method = "GET") {
+  const auth = Buffer.from(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`).toString("base64");
+  const url = `https://numbers.twilio.com${path}`;
+  const res = await fetch(method === "GET" ? `${url}?${new URLSearchParams(params || {}).toString()}` : url, {
+    method,
+    headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: method === "GET" ? undefined : (params ? new URLSearchParams(params).toString() : undefined),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
 function baseUrl(req) {
   const host = req.headers["x-forwarded-host"] || req.headers.host;
   return `https://${host}`;
@@ -44,6 +57,13 @@ export default async function handler(req, res) {
     const adresse = adresses.ok ? (adresses.data.addresses || [])[0] : null;
     if (!adresse) return res.status(422).json({ etape: "adresse", erreur: "Aucune adresse enregistrée trouvée sur le compte Twilio (nécessaire pour un numéro français).", detail: adresses.data });
 
+    // 1ter) Un numéro local français exige aussi un "Bundle" réglementaire approuvé
+    // (dossier KYC déjà déposé pour les 10 numéros Léa/Camille) : on le réutilise.
+    const bundles = await twilioNumbers("/v2/RegulatoryCompliance/Bundles", { Status: "twilio-approved", PageSize: "10" });
+    const bundlesFr = bundles.ok ? (bundles.data.results || []).filter((b) => (b.iso_country || "").toUpperCase() === "FR") : [];
+    const bundle = bundlesFr[0] || (bundles.ok ? (bundles.data.results || [])[0] : null);
+    if (!bundle) return res.status(422).json({ etape: "bundle", erreur: "Aucun dossier réglementaire (Bundle) approuvé trouvé sur le compte Twilio pour la France.", detail: bundles.data });
+
     // 2) Achète le numéro et le branche directement sur voix-rms
     const achat = await twilio("/IncomingPhoneNumbers.json", {
       PhoneNumber: dispo.phone_number,
@@ -53,8 +73,9 @@ export default async function handler(req, res) {
       StatusCallbackMethod: "POST",
       FriendlyName: "RMS EcoSky — Secrétaire (Twilio direct)",
       AddressSid: adresse.sid,
+      BundleSid: bundle.sid,
     });
-    if (!achat.ok) return res.status(502).json({ etape: "achat", erreur: achat.data });
+    if (!achat.ok) return res.status(502).json({ etape: "achat", erreur: achat.data, bundle_utilise: bundle.sid, adresse_utilisee: adresse.sid });
 
     return res.status(200).json({
       ok: true,
