@@ -219,7 +219,7 @@ function twimlAttente(req, texte, callSid) {
 // 10/12/2026 : musique jouée directement dans l'appel de l'appelant (plus de file d'attente
 // Twilio ni de waitUrl, source possible du message en anglais). La bascule se fait par
 // une Conference quand Cyrille tape 1.
-const MUSIQUE = "https://com.twilio.music.hold.s3.amazonaws.com/BusyStrings.mp3";
+const MUSIQUE = "http://com.twilio.music.classical.s3.amazonaws.com/BusyStrings.mp3";
 function twimlConference(sid) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
@@ -229,7 +229,7 @@ function twimlConference(sid) {
 function twimlMusiqueAttente() {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Play>https://com.twilio.music.hold.s3.amazonaws.com/BusyStrings.mp3</Play>
+  <Play>http://com.twilio.music.classical.s3.amazonaws.com/BusyStrings.mp3</Play>
   <Say voice="${VOIX}" language="fr-FR">J'essaie de le joindre, merci de patienter encore un instant.</Say>
 </Response>`;
 }
