@@ -7,7 +7,7 @@
 // ou 2 (il refuse) ; en cas de refus/injoignable, l'appelant (resté en attente) revient
 // automatiquement à la conversation.
 //
-// Mécanique du transfert à chaud (Twilio Enqueue/Dial<Queue>, pas de Conference) :
+// Mécanique du transfert à chaud (depuis le 10/12/2026 : musique dans l'appel + Conference) :
 //   1. L'appelant est mis en musique d'attente dans une Queue nommée "attente-{CallSid}".
 //   2. On lance en parallèle un appel sortant vers Cyrille (TWILIO_TO_NUMBER) qui le briefe
 //      et lui demande de taper 1 (prendre) ou 2 (refuser), ou de répondre oui/non à l'oral.
@@ -210,9 +210,20 @@ function twimlAttente(req, texte, callSid) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Say voice="${VOIX}" language="fr-FR"><prosody rate="108%">${xml(texte)}</prosody></Say>
-  <Enqueue waitUrl="${xml(base)}/api/voix-rms?etape=musique" waitUrlMethod="POST">attente-${xml(callSid)}</Enqueue>
-  <Say voice="${VOIX}" language="fr-FR">Je reprends votre appel.</Say>
+  <Play>${MUSIQUE}</Play>
+  <Say voice="${VOIX}" language="fr-FR">J'essaie de le joindre, merci de patienter encore un instant.</Say>
+  <Play loop="3">${MUSIQUE}</Play>
   <Redirect method="POST">${xml(base)}/api/voix-rms?etape=apres_refus&amp;appel=${xml(callSid)}</Redirect>
+</Response>`;
+}
+// 10/12/2026 : musique jouée directement dans l'appel de l'appelant (plus de file d'attente
+// Twilio ni de waitUrl, source possible du message en anglais). La bascule se fait par
+// une Conference quand Cyrille tape 1.
+const MUSIQUE = "https://com.twilio.music.hold.s3.amazonaws.com/BusyStrings.mp3";
+function twimlConference(sid) {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Dial><Conference beep="false" startConferenceOnEnter="true" endConferenceOnExit="true" waitUrl="">attente-${xml(sid)}</Conference></Dial>
 </Response>`;
 }
 function twimlMusiqueAttente() {
@@ -437,10 +448,11 @@ export default async function handler(req, res) {
           method: "PATCH", prefer: "return=minimal",
           body: JSON.stringify({ transfert_resultat: "accepte", updated_at: new Date().toISOString() }),
         });
+        await twilioApi(`/Calls/${appelCallSid}.json`, { Twiml: twimlConference(appelCallSid) }, "POST");
         return res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Say voice="${VOIX}" language="fr-FR">Je vous passe l'appel.</Say>
-  <Dial><Queue>attente-${xml(appelCallSid)}</Queue></Dial>
+  <Dial><Conference beep="false" startConferenceOnEnter="true" endConferenceOnExit="true" waitUrl="">attente-${xml(appelCallSid)}</Conference></Dial>
 </Response>`);
       }
       await sb(`appels_rms?call_sid=eq.${encodeURIComponent(appelCallSid)}`, {
