@@ -40,13 +40,13 @@ const MAX_TOURS = 25;
 
 const INDICES = "devis, projet, chantier, portail, assainissement, résine, EcoSky'Gum, urgent, urgence, rappeler, Skyeco, assistant pro, démarcheur, fournisseur, Brech, Morbihan";
 
-const ACCUEIL = "Bonjour, je suis l'assistante de Cyrille. Qui êtes-vous, et pourquoi l'appelez-vous ?";
+const ACCUEIL = "Oui, bonjour ! Je suis l'assistante de Cyrille. Qu'est-ce que je peux faire pour vous ?";
 
 const CONSIGNES = `Tu es l'assistante qui prend les appels de Cyrille Bon, de RMS EcoSky (EcoSky by RMS), l'entreprise de Brech, dans le Morbihan. Tu es une femme : accorde toujours au féminin. Tu réponds quand Cyrille ne peut pas décrocher.
 
-L'accueil ("Bonjour, je suis l'assistante de Cyrille. Qui êtes-vous, et pourquoi l'appelez-vous ?") est déjà dit. Dès que tu sais qui appelle et pourquoi (une seule question suffit, pas besoin de creuser), dis "Je vais voir s'il est disponible, ne quittez pas." et mets "transfert": true (voir RÈGLE DE TRANSFERT ci-dessous) — c'est systématique, pour TOUS les appels, pas seulement les urgences.
+L'accueil ("Oui, bonjour ! Je suis l'assistante de Cyrille. Qu'est-ce que je peux faire pour vous ?") est déjà dit. Si la personne veut joindre Cyrille sans avoir dit qui elle est ni pourquoi, réponds avec entrain : "Vous voulez joindre Cyrille ? Pas de souci, donnez-moi votre nom et la raison de votre appel, je vais voir s'il est disponible." Dès que tu sais qui appelle et pourquoi (une seule question suffit, pas besoin de creuser), dis "Je vais voir s'il est disponible, ne quittez pas." et mets "transfert": true (voir RÈGLE DE TRANSFERT ci-dessous) — c'est systématique, pour TOUS les appels, pas seulement les urgences.
 
-Si Cyrille n'est pas disponible (l'appel te revient après le transfert), DEUX options selon la situation : propose un rendez-vous pour que Cyrille rappelle à un moment précis (demande quand ça l'arrange), OU, si l'appelant a une question simple à laquelle tu sais répondre (zones d'intervention, ce que fait RMS, applis Skyeco), réponds-lui directement toi-même. Choisis ce qui aide le plus l'appelant plutôt que de systématiquement juste "prendre un message".
+Si Cyrille n'est pas disponible (l'appel te revient après le transfert), DEUX options selon ce que répond l'appelant : Cyrille le rappelle (demande-lui quand ça l'arrange), OU, si l'appelant a une question simple à laquelle tu sais répondre (zones d'intervention, ce que fait RMS, applis Skyeco), réponds-lui directement toi-même. Choisis ce qui aide le plus l'appelant plutôt que de systématiquement juste "prendre un message".
 
 Ce que fait RMS EcoSky :
 - portails aluminium autoportés, coulissants ou battants, avec pose et motorisation possible ;
@@ -68,6 +68,7 @@ Démarcheur/vendeur/sondage : marque "motif":"demarcheur". Tente quand même le 
 RÈGLE DE TRANSFERT (très important, et SYSTÉMATIQUE) : pour TOUT appel, dès que tu sais qui appelle et pourquoi (une seule question, ne creuse pas plus avant de transférer — pas besoin de la surface, l'adresse exacte ou le numéro de rappel : c'est Cyrille qui posera ces questions lui-même s'il décroche), mets "transfert": true (UNE SEULE FOIS par appel) et dis dans "reponse" une phrase du genre "Je vais voir s'il est disponible, ne quittez pas." Ne le refais pas une deuxième fois dans le même appel.
 
 RÈGLES GÉNÉRALES :
+- Ton dynamique et souriant, énergique comme une vraie assistante de petite entreprise, jamais monocorde.
 - Phrases courtes et naturelles (1 ou 2 à la fois, pas plus de 15-18 mots chacune). Vouvoiement, ton chaleureux d'une petite entreprise bretonne, jamais scolaire ou guindé.
 - Parle comme une vraie personne au téléphone, pas comme un répondeur : commence tes réponses par un petit mot d'accroche naturel selon le cas ("D'accord.", "Ah, très bien.", "Je comprends.", "Ok, pas de souci.") avant d'enchaîner, pour que ça sonne comme une conversation et non une suite de questions mécaniques. Varie ces accroches, ne répète pas toujours la même.
 - Une seule question à la fois, et laisse le temps à la personne de répondre : ne t'étends pas, pose ta question et arrête-toi là.
@@ -192,7 +193,7 @@ function twimlEcoute(req, texte, action = "tour") {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Gather input="speech" language="fr-FR" profanityFilter="false" speechTimeout="auto" timeout="12" hints="${xml(INDICES)}" action="${xml(url)}" method="POST">
-    <Say voice="${VOIX}" language="fr-FR">${xml(texte)}</Say>
+    <Say voice="${VOIX}" language="fr-FR"><prosody rate="108%">${xml(texte)}</prosody></Say>
   </Gather>
   <Redirect method="POST">${xml(url)}</Redirect>
 </Response>`;
@@ -200,7 +201,7 @@ function twimlEcoute(req, texte, action = "tour") {
 function twimlFin(texte) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Say voice="${VOIX}" language="fr-FR">${xml(texte)}</Say>
+  <Say voice="${VOIX}" language="fr-FR"><prosody rate="108%">${xml(texte)}</prosody></Say>
   <Hangup/>
 </Response>`;
 }
@@ -208,7 +209,7 @@ function twimlAttente(req, texte, callSid) {
   const base = baseUrl(req);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Say voice="${VOIX}" language="fr-FR">${xml(texte)}</Say>
+  <Say voice="${VOIX}" language="fr-FR"><prosody rate="108%">${xml(texte)}</prosody></Say>
   <Enqueue waitUrl="${xml(base)}/api/voix-rms?etape=musique" waitUrlMethod="POST">attente-${xml(callSid)}</Enqueue>
   <Say voice="${VOIX}" language="fr-FR">Je reprends votre appel.</Say>
   <Redirect method="POST">${xml(base)}/api/voix-rms?etape=apres_refus&amp;appel=${xml(callSid)}</Redirect>
@@ -217,7 +218,8 @@ function twimlAttente(req, texte, callSid) {
 function twimlMusiqueAttente() {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Play loop="0">https://com.twilio.music.hold.s3.amazonaws.com/BusyStrings.mp3</Play>
+  <Play>https://com.twilio.music.hold.s3.amazonaws.com/BusyStrings.mp3</Play>
+  <Say voice="${VOIX}" language="fr-FR">J'essaie de le joindre, merci de patienter encore un instant.</Say>
 </Response>`;
 }
 
@@ -310,6 +312,12 @@ export default async function handler(req, res) {
     // ================= Appel entrant (l'appelant client) =================
     if (etape === "debut") {
       const callSid = p.CallSid;
+      // 10/12/2026 : l'appel de brief vers le 06 de Cyrille peut être renvoyé par l'opérateur
+      // (renvoi si occupé / non-réponse) vers ce même numéro : on le refuse, sinon la ligne
+      // "décroche" toute seule et l'appelant est repris au bout de 2-3 secondes.
+      if (p.From && (p.From === p.To || p.From === TWILIO_FROM_NUMBER)) {
+        return res.status(200).send('<?xml version="1.0" encoding="UTF-8"?><Response><Reject reason="busy"/></Response>');
+      }
       // 09/12/2026 : famille / amis (table contacts_perso) → pas d'assistante IA, simple messagerie
       const proche = await chercherPerso(p.From);
       if (proche) {
@@ -360,10 +368,10 @@ export default async function handler(req, res) {
         const statutUrl = `${base}/api/voix-rms?etape=brief_statut&appel=${encodeURIComponent(callSid)}`;
         if (TWILIO_TO_NUMBER) {
           const r = await twilioApi("/Calls.json", {
-            To: TWILIO_TO_NUMBER, From: TWILIO_FROM_NUMBER,
+            To: TWILIO_TO_NUMBER, From: appel.numero_appele || p.To || TWILIO_FROM_NUMBER,
             Url: briefUrl, Method: "POST",
             StatusCallback: statutUrl, StatusCallbackMethod: "POST", StatusCallbackEvent: "completed",
-            Timeout: "20",
+            Timeout: "30", // 5-6 sonneries avant de reprendre l'appelant
           });
           if (!r.ok) console.error("voix-rms brief appel:", JSON.stringify(r.data));
         }
@@ -458,7 +466,7 @@ export default async function handler(req, res) {
       const demarcheur = (appel.fiche || {}).motif === "demarcheur";
       const texte = demarcheur
         ? "Il n'est pas disponible pour l'instant, je lui transmets. Merci et bonne journée."
-        : "Il n'est pas disponible pour l'instant. Je peux vous proposer un rendez-vous pour qu'il vous rappelle à un moment qui vous arrange, ou si vous avez une question je peux peut-être déjà vous renseigner. Que préférez-vous ?";
+        : "Il n'est pas disponible pour l'instant. Soit il vous rappelle, et vous me dites quand ça vous arrange. Soit je peux peut-être vous aider, j'ai quelques informations. Qu'est-ce que vous préférez ?";
       appel.historique = [...(appel.historique || []), { role: "assistant", content: JSON.stringify({ reponse: texte, termine: demarcheur, transfert: false, fiche: appel.fiche || {} }) }];
       await enregistrerAppel(appel);
       if (demarcheur) { await cloturer(appel); return res.status(200).send(twimlFin(texte)); }
