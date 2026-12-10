@@ -415,6 +415,23 @@ export default async function handler(req, res) {
       const digits = String(p.Digits || "").trim();
       const parole = String(p.SpeechResult || "").toLowerCase();
       const accepte = digits === "1" || /\boui\b|d'accord|je prends|je le prends/.test(parole);
+      const refuse = digits === "2" || /\bnon\b|pas dispo|rappeler|message/.test(parole);
+      // 10/12/2026 : une autre voix (filtrage d'appels de l'iPhone, messagerie) ne doit pas
+      // compter comme un refus : on repose la question une fois, sinon "injoignable".
+      if (!accepte && !refuse) {
+        const essai = Number(req.query.essai || 1);
+        if (essai < 2) {
+          const action2 = `${baseUrl(req)}/api/voix-rms?etape=brief_reponse&appel=${encodeURIComponent(appelCallSid)}&essai=2`;
+          return res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Gather input="dtmf speech" numDigits="1" timeout="8" language="fr-FR" action="${xml(action2)}" method="POST">
+    <Say voice="${VOIX}" language="fr-FR">Cyrille, un appel vous attend. Tapez 1 pour le prendre, ou 2 pour laisser un message.</Say>
+  </Gather>
+  <Hangup/>
+</Response>`);
+        }
+        return res.status(200).send("<Response><Hangup/></Response>"); // le callback de statut reprend l'appelant
+      }
       if (accepte) {
         await sb(`appels_rms?call_sid=eq.${encodeURIComponent(appelCallSid)}`, {
           method: "PATCH", prefer: "return=minimal",
