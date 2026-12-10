@@ -1,11 +1,11 @@
 // api/_sms-skyeco-meta.js (08/12/2026)
-// SMS aux prospects Meta « Skyeco Assistant Pro » (artisans) : vidéo de démo + essai 7 jours.
+// SMS aux prospects Meta « Skyeco Assistant Pro » (artisans) : page « Comment ça marche » (skyeco.fr/decouvrir) + essai 7 jours (10/12/2026).
 // Appelé par le cron lanceur-appels (toutes les 2 min) : une seule fois par prospect
 // (leads.lien_envoye_at), de 9 h à 19 h 30 heure de Paris, hors dimanche, jamais aux numéros en opposition.
 import { sb, envoyerSms, estMobile } from "./_appels-lib.js";
 import { dansLaPlage } from "./_rattrapage-sms-video.js";
 
-const texte = (prenom) => `Bonjour${prenom ? " " + prenom : ""}, merci pour votre demande sur Skyeco l'Assistant Pro ! Voyez en 40 s comment il fait vos devis à votre image, signés par SMS : https://www.skyeco.fr/essai-devis/\nEssayez-le 7 jours gratuitement. Cyrille - Skyeco - 06 45 68 83 94`;
+const texte = (prenom) => `Bonjour${prenom ? " " + prenom : ""}, suite à votre demande après notre publicité Skyeco l'assistant pro : voici comment tout fonctionne, pas à pas, et votre essai gratuit 7 jours : https://www.skyeco.fr/decouvrir\nCyrille - Skyeco - 06 45 68 83 94`;
 
 export async function smsSkyecoMeta() {
   if (!dansLaPlage()) return { envoyes: 0, raison: "hors horaires" };
