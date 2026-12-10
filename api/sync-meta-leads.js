@@ -16,6 +16,7 @@
 
 import { logSms } from "./_sms-log.js";
 import { envoyerLien, rafraichirStatutsLiens } from "./_lien-estimation.js";
+import { smsSkyecoMeta } from "./_sms-skyeco-meta.js";
 // Envoi automatique du lien d'estimation aux nouveaux prospects Meta
 // (activé par la variable Vercel META_AUTO_LIEN=1)
 const AUTO_LIEN = process.env.META_AUTO_LIEN === "1";
@@ -268,6 +269,12 @@ export default async function handler(req, res) {
   }
   }
   if (rapport.pages.every((x) => !x.ok)) return res.status(500).json({ ...rapport, ok: false });
+  // 10/12/2026 : SMS « Comment ça marche » aux prospects Skyeco tout de suite, à toute heure
+  try {
+    rapport.sms_skyeco = await smsSkyecoMeta();
+  } catch (e) {
+    rapport.erreurs.push(`sms skyeco: ${e.message}`);
+  }
   try {
     await rafraichirStatutsLiens();
   } catch (e) {
