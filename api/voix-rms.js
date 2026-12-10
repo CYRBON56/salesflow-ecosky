@@ -413,8 +413,8 @@ export default async function handler(req, res) {
       const action = `${baseUrl(req)}/api/voix-rms?etape=brief_reponse&appel=${encodeURIComponent(appelCallSid)}`;
       return res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather input="dtmf speech" numDigits="1" timeout="9" language="fr-FR" action="${xml(action)}" method="POST">
-    <Say voice="${VOIX}" language="fr-FR">Bonjour Cyrille, c'est votre secrétaire. ${xml(texte)} Tapez 1, ou dites oui, pour prendre l'appel. Tapez 2, ou dites non, pour laisser un message.</Say>
+  <Gather input="dtmf" numDigits="1" timeout="9" language="fr-FR" action="${xml(action)}" method="POST">
+    <Say voice="${VOIX}" language="fr-FR">Bonjour Cyrille, c'est votre secrétaire. ${xml(texte)} Tapez 1 pour prendre l'appel. Tapez 2 pour laisser un message.</Say>
   </Gather>
   <Say voice="${VOIX}" language="fr-FR">Pas de réponse, je laisse prendre un message.</Say>
   <Hangup/>
@@ -425,8 +425,10 @@ export default async function handler(req, res) {
       const appelCallSid = req.query.appel;
       const digits = String(p.Digits || "").trim();
       const parole = String(p.SpeechResult || "").toLowerCase();
-      const accepte = digits === "1" || /\boui\b|d'accord|je prends|je le prends/.test(parole);
-      const refuse = digits === "2" || /\bnon\b|pas dispo|rappeler|message/.test(parole);
+      // 10/12/2026 : uniquement les touches. Le filtrage d'appels de l'iPhone (voix anglaise)
+      // décrochait et sa voix était prise pour un "oui" : l'appelant était mis en relation avec le robot.
+      const accepte = digits === "1";
+      const refuse = digits === "2";
       // 10/12/2026 : une autre voix (filtrage d'appels de l'iPhone, messagerie) ne doit pas
       // compter comme un refus : on repose la question une fois, sinon "injoignable".
       if (!accepte && !refuse) {
@@ -435,7 +437,7 @@ export default async function handler(req, res) {
           const action2 = `${baseUrl(req)}/api/voix-rms?etape=brief_reponse&appel=${encodeURIComponent(appelCallSid)}&essai=2`;
           return res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather input="dtmf speech" numDigits="1" timeout="8" language="fr-FR" action="${xml(action2)}" method="POST">
+  <Gather input="dtmf" numDigits="1" timeout="8" language="fr-FR" action="${xml(action2)}" method="POST">
     <Say voice="${VOIX}" language="fr-FR">Cyrille, un appel vous attend. Tapez 1 pour le prendre, ou 2 pour laisser un message.</Say>
   </Gather>
   <Hangup/>
