@@ -3,14 +3,15 @@
 // Appelé à chaque synchronisation Meta (toutes les 2 min, sync-meta-leads) et par le cron lanceur-appels :
 // une seule fois par prospect (leads.lien_envoye_at), À TOUTE HEURE (choix de Cyrille, 10/12/2026 :
 // le prospect doit le recevoir pendant qu'il est « chaud »), jamais aux numéros en opposition.
-// Seuls les prospects arrivés depuis moins de 2 jours reçoivent le SMS (pas de rattrapage d'historique).
+// Seuls les prospects arrivés depuis moins de 2 jours reçoivent le SMS, sauf ceux marqués lien_sms_statut = « à renvoyer »
+// (avec lien_envoye_at vidé) pour un envoi manuel en lot.
 import { sb, envoyerSms, estMobile } from "./_appels-lib.js";
 
 const texte = (prenom) => `Bonjour${prenom ? " " + prenom : ""}, suite à votre demande après notre publicité Skyeco l'assistant pro : voici comment tout fonctionne, pas à pas, et votre essai gratuit 7 jours : https://www.skyeco.fr/decouvrir\nCyrille - Skyeco - 06 45 68 83 94`;
 
 export async function smsSkyecoMeta() {
   const depuis = new Date(Date.now() - 2 * 86400000).toISOString();
-  const cibles = (await sb(`leads?select=id,prenom,nom,telephone&source=eq.Formulaire%20Meta%20Skyeco&lien_envoye_at=is.null&telephone=not.is.null&created_at=gte.${encodeURIComponent(depuis)}&order=created_at.asc&limit=10`)) || [];
+  const cibles = (await sb(`leads?select=id,prenom,nom,telephone&source=eq.Formulaire%20Meta%20Skyeco&lien_envoye_at=is.null&telephone=not.is.null&or=(created_at.gte.${encodeURIComponent(depuis)},lien_sms_statut.eq.${encodeURIComponent("à renvoyer")})&order=created_at.asc&limit=10`)) || [];
   if (!cibles.length) return { envoyes: 0 };
   const opp = new Set(((await sb("appels_opposition?select=telephone")) || []).map((o) => o.telephone));
   let envoyes = 0;
