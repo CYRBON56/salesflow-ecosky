@@ -19,8 +19,9 @@ export const APPLIS = {
 const ANGLES = [
   "le temps perdu le soir et le week-end sur la paperasse (devis, factures, mails)",
   "les devis faits à la voix depuis le chantier, envoyés le jour même",
-  // 11/12/2026 : angles « relances » et « réseaux sociaux » retirés, ces
-  // fonctions sont encore marquées « bientôt » sur la page. À remettre à leur sortie.
+  // 11/12/2026 : angle « relances » retiré (encore « bientôt » sur la page, à remettre à sa sortie).
+  // Angle réseaux sociaux remis : les publications préparées sont disponibles (forfait Pro).
+  "les publications réseaux sociaux préparées à partir des photos de chantier (l'artisan publie en 2 clics)",
   "les appels manqués pendant qu'on est sur le chantier (secrétaire téléphonique)",
   "le prix comparé à une secrétaire à mi-temps",
   "le test réel chez RMS EcoSky (devis signés en ligne, certains le jour même)",
@@ -68,7 +69,7 @@ Règles :
 - Diapo 2 : le problème, vécu, concret (soir, week-end, chantier, téléphone qui sonne).
 - Diapo 3 : la solution : ce que fait ${a.nom}, en clair.
 - Diapo 4 : une preuve ou un chiffre tiré UNIQUEMENT de la page (prix, test chez RMS EcoSky, 15 minutes…). N'invente rien.
-- Ne présente JAMAIS comme disponible une fonction que la page marque « bientôt » (relances, publications sur les réseaux sociaux, campagnes pub…).
+- Ne présente JAMAIS comme disponible une fonction que la page marque « bientôt » (relances, publication automatique sur les réseaux, campagnes pub…).
 - Diapo 5 : l'appel à l'action : « ${a.cta} » et le lien ${a.lien}.
 - Chaque diapo : un "titre" de 9 mots maximum et un "texte" de 25 mots maximum (peut être vide sur la diapo 1). Vouvoiement. Ton direct, d'artisan à artisan, sans jargon marketing ni anglicismes. Pas d'emoji dans les titres ; 1 emoji maximum dans un texte.
 - "legende" : la légende TikTok, 2 à 3 phrases, qui finit par le lien ${a.lien}.
