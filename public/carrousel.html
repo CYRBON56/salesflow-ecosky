@@ -86,7 +86,13 @@ let actuel = null;
 const deja = (() => { try { return JSON.parse(localStorage.getItem("carrousel_deja") || "[]"); } catch (e) { return []; } })();
 
 function lignes(ctx, texte, largeur) {
-  const mots = String(texte || "").split(/\s+/).filter(Boolean);
+  // Ponctuation française (« ? », « ! », « : », « ; », « » ») collée au mot
+  // d'avant par une espace insécable, pour qu'elle ne parte jamais seule à la
+  // ligne. On coupe ensuite seulement sur les espaces normales.
+  const propre = String(texte || "")
+    .replace(/\s+([?!:;»])/g, " $1")
+    .replace(/«\s+/g, "« ");
+  const mots = propre.split(/[ \t\n\r]+/).filter(Boolean);
   const out = []; let l = "";
   for (const m of mots) {
     const essai = l ? l + " " + m : m;
@@ -175,7 +181,8 @@ function dessiner(canvas, s, i, total, d) {
   // pied
   ctx.font = "700 38px -apple-system, system-ui, Arial, sans-serif";
   ctx.fillStyle = "rgba(255,255,255,0.8)";
-  ctx.fillText("Skyeco · " + d.appli, marge, H - 200);
+  // Pas de « Skyeco · Skyeco l'Assistant Pro » : le préfixe seulement si le nom ne commence pas déjà par Skyeco.
+  ctx.fillText(/^skyeco/i.test(d.appli) ? d.appli : "Skyeco · " + d.appli, marge, H - 200);
 }
 
 function afficher(d) {
