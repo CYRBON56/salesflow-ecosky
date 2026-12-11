@@ -29,6 +29,15 @@
   textarea { width:100%; font-size:15px; padding:10px; border-radius:10px; border:1px solid #cbd5e1; min-height:110px; font-family:inherit; }
   .petit { font-size:13px; color:#64748b; margin:6px 0 0; }
   .erreur { background:#fef2f2; color:#991b1b; border:1px solid #fecaca; border-radius:10px; padding:10px; font-size:14px; }
+  input[type=text],input[type=url]{ width:100%; font-size:16px; padding:10px; border-radius:10px; border:1px solid #cbd5e1; font-family:inherit; }
+  .ligne { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .ed { border-top:1px solid #e2e8f0; padding-top:10px; margin-top:10px; }
+  .ed b { font-size:13px; color:#475569; }
+  .ed input, .ed textarea { margin-top:4px; margin-bottom:6px; }
+  .ed textarea { min-height:64px; }
+  .miniatures { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .miniatures img { width:52px; height:52px; object-fit:cover; border-radius:8px; }
+  input[type=color]{ width:100%; height:44px; border:1px solid #cbd5e1; border-radius:10px; padding:2px; background:#fff; }
   .angle { font-size:13px; color:#475569; margin:0 0 4px; }
 </style>
 </head>
@@ -40,10 +49,26 @@
 </header>
 <main>
   <div class="carte">
-    <label for="appli">Appli à promouvoir</label>
+    <label for="appli">Que voulez-vous promouvoir ?</label>
     <select id="appli">
       <option value="mon-assistant-pro">🤖 Skyeco l'Assistant Pro</option>
+      <option value="libre">🌐 Une autre page ou activité…</option>
     </select>
+    <div id="libre" style="display:none;margin-top:10px">
+      <label for="url">Adresse de la page (site, fiche, annonce)</label>
+      <input type="url" id="url" placeholder="https://www.mon-entreprise.fr">
+      <div style="height:8px"></div>
+      <label for="desc">Ou décrivez l'activité en une ou deux phrases</label>
+      <textarea id="desc" style="min-height:70px" placeholder="Ex. : Terrasses en résine drainante dans le Morbihan, pose en 2 jours, devis gratuit."></textarea>
+    </div>
+    <div style="height:10px"></div>
+    <label for="photos">Vos photos de chantier (jusqu'à 5, elles servent de fond aux diapos)</label>
+    <input type="file" id="photos" accept="image/*" multiple>
+    <div class="miniatures" id="mini"></div>
+    <div class="ligne" style="margin-top:10px">
+      <div><label for="logo">Votre logo (facultatif)</label><input type="file" id="logo" accept="image/*"></div>
+      <div><label for="couleur">Votre couleur</label><input type="color" id="couleur" value="#ffc72c"></div>
+    </div>
     <div style="height:10px"></div>
     <button id="generer" class="principal">✨ Créer un carrousel</button>
     <p class="petit">Environ 20 secondes. Chaque nouveau carrousel prend un autre angle.</p>
@@ -57,6 +82,11 @@
       <div class="apercu"><canvas id="grand" width="1080" height="1920"></canvas></div>
       <div class="grille" id="grille"></div>
       <p class="petit">Touche une diapo pour l'agrandir.</p>
+    </div>
+    <div class="carte">
+      <p style="margin:0;font-weight:700">✏️ Modifier le texte</p>
+      <p class="petit">Chaque changement s'affiche tout de suite sur les diapos.</p>
+      <div id="edition"></div>
     </div>
     <div class="carte boutons">
       <button id="enregistrer" class="jaune">📲 Enregistrer les 5 images</button>
@@ -83,6 +113,20 @@
 <script>
 const W = 1080, H = 1920;
 let actuel = null;
+let photos = [], logo = null, grandIdx = 0;
+function luminance(hex) {
+  const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function chargerImage(f) {
+  return new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = URL.createObjectURL(f); });
+}
+function redessiner() {
+  if (!actuel) return;
+  const cs = [...document.querySelectorAll("#grille canvas")];
+  actuel.slides.forEach((s, i) => { if (cs[i]) dessiner(cs[i], s, i, actuel.slides.length, actuel); });
+  dessiner(document.getElementById("grand"), actuel.slides[grandIdx], grandIdx, actuel.slides.length, actuel);
+}
 const deja = (() => { try { return JSON.parse(localStorage.getItem("carrousel_deja") || "[]"); } catch (e) { return []; } })();
 
 function lignes(ctx, texte, largeur) {
@@ -116,9 +160,26 @@ function dessiner(canvas, s, i, total, d) {
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, "#0f2a4a"); g.addColorStop(1, i === total - 1 ? "#1e6f4c" : "#173d5c");
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // cercle décoratif
-  ctx.fillStyle = "rgba(255,255,255,0.05)";
-  ctx.beginPath(); ctx.arc(W - 120, 260, 380, 0, Math.PI * 2); ctx.fill();
+  const ph = photos.length ? photos[i % photos.length] : null;
+  if (ph) {
+    // photo plein cadre (recadrée), assombrie pour que le texte reste lisible
+    const k = Math.max(W / ph.naturalWidth, H / ph.naturalHeight);
+    const pw = ph.naturalWidth * k, phh = ph.naturalHeight * k;
+    ctx.drawImage(ph, (W - pw) / 2, (H - phh) / 2, pw, phh);
+    const v = ctx.createLinearGradient(0, 0, 0, H);
+    v.addColorStop(0, "rgba(8,20,36,0.80)"); v.addColorStop(0.5, "rgba(8,20,36,0.72)"); v.addColorStop(1, "rgba(8,20,36,0.88)");
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  } else {
+    // cercle décoratif
+    ctx.fillStyle = "rgba(255,255,255,0.05)";
+    ctx.beginPath(); ctx.arc(W - 120, 260, 380, 0, Math.PI * 2); ctx.fill();
+  }
+  const accent = document.getElementById("couleur").value || "#ffc72c";
+  const encre = luminance(accent) > 0.5 ? "#0f172a" : "#ffffff";
+  if (logo) {
+    const lw0 = Math.min(300, logo.naturalWidth * 120 / logo.naturalHeight), lh0 = lw0 * logo.naturalHeight / logo.naturalWidth;
+    ctx.drawImage(logo, W - 96 - lw0, 190 - lh0 / 2, lw0, lh0);
+  }
 
   const marge = 96, largeur = W - marge * 2;
   // en-tête : compteur
@@ -146,9 +207,9 @@ function dessiner(canvas, s, i, total, d) {
   for (const l of lt) {
     if (premier) { // surlignage jaune façon marqueur
       const w = ctx.measureText(l).width;
-      ctx.fillStyle = "#ffc72c";
+      ctx.fillStyle = accent;
       ctx.fillRect(marge - 14, y - tailleT * 0.82, w + 28, tailleT * 1.02);
-      ctx.fillStyle = "#0f172a";
+      ctx.fillStyle = encre;
     } else ctx.fillStyle = "#ffffff";
     ctx.fillText(l, marge, y);
     y += hl;
@@ -165,12 +226,13 @@ function dessiner(canvas, s, i, total, d) {
   // dernière diapo : bouton d'appel à l'action
   if (i === total - 1) {
     const by = y + 40, bh = 150;
-    ctx.fillStyle = "#ffc72c";
+    ctx.fillStyle = accent;
     ctx.beginPath(); ctx.roundRect(marge, by, largeur, bh, 34); ctx.fill();
-    ctx.fillStyle = "#0f172a"; ctx.textAlign = "center";
-    const tl = ajuster(ctx, d.lien, largeur - 60, 58, 36, 800, 1);
+    ctx.fillStyle = encre; ctx.textAlign = "center";
+    const bouton = d.lien || "Contactez-nous";
+    const tl = ajuster(ctx, bouton, largeur - 60, 58, 36, 800, 1);
     ctx.font = `800 ${tl}px -apple-system, system-ui, Arial, sans-serif`;
-    ctx.fillText(d.lien, W / 2, by + bh / 2 + tl * 0.35);
+    ctx.fillText(bouton, W / 2, by + bh / 2 + tl * 0.35);
     ctx.textAlign = "left";
   } else if (i === 0) {
     ctx.font = "700 44px -apple-system, system-ui, Arial, sans-serif";
@@ -182,7 +244,7 @@ function dessiner(canvas, s, i, total, d) {
   ctx.font = "700 38px -apple-system, system-ui, Arial, sans-serif";
   ctx.fillStyle = "rgba(255,255,255,0.8)";
   // Pas de « Skyeco · Skyeco l'Assistant Pro » : le préfixe seulement si le nom ne commence pas déjà par Skyeco.
-  ctx.fillText(/^skyeco/i.test(d.appli) ? d.appli : "Skyeco · " + d.appli, marge, H - 200);
+  ctx.fillText(d.libre || /^skyeco/i.test(d.appli) ? d.appli : "Skyeco · " + d.appli, marge, H - 200);
 }
 
 function afficher(d) {
@@ -193,10 +255,20 @@ function afficher(d) {
   d.slides.forEach((s, i) => {
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     dessiner(c, s, i, d.slides.length, d);
-    c.onclick = () => dessiner(document.getElementById("grand"), s, i, d.slides.length, d);
+    c.onclick = () => { grandIdx = i; dessiner(document.getElementById("grand"), s, i, d.slides.length, d); };
     grille.appendChild(c);
   });
+  grandIdx = 0;
   dessiner(document.getElementById("grand"), d.slides[0], 0, d.slides.length, d);
+  const ed = document.getElementById("edition"); ed.innerHTML = "";
+  d.slides.forEach((s, i) => {
+    const bloc = document.createElement("div"); bloc.className = "ed";
+    bloc.innerHTML = `<b>Diapo ${i + 1}</b><input type="text"><textarea></textarea>`;
+    const ti = bloc.querySelector("input"), tx = bloc.querySelector("textarea");
+    ti.value = s.titre || ""; tx.value = s.texte || "";
+    ti.oninput = tx.oninput = () => { s.titre = ti.value; s.texte = tx.value; grandIdx = i; redessiner(); };
+    ed.appendChild(bloc);
+  });
   document.getElementById("legende").value = d.legende + "\n\n" + (d.hashtags || []).map((h) => "#" + String(h).replace(/^#/, "").replace(/\s+/g, "")).join(" ");
   document.getElementById("resultat").style.display = "block";
 }
@@ -207,7 +279,7 @@ async function generer() {
   try {
     const r = await fetch("/api/carrousel", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ appli: document.getElementById("appli").value, deja }),
+      body: JSON.stringify({ appli: document.getElementById("appli").value, url: document.getElementById("url").value, description: document.getElementById("desc").value, deja }),
     });
     const d = await r.json().catch(() => ({ error: "Session expirée : recharge la page." }));
     if (!r.ok || d.error) throw new Error(d.error || "Erreur");
@@ -236,6 +308,15 @@ async function enregistrer() {
   }
 }
 
+document.getElementById("appli").onchange = (e) => { document.getElementById("libre").style.display = e.target.value === "libre" ? "block" : "none"; };
+document.getElementById("couleur").oninput = redessiner;
+document.getElementById("photos").onchange = async (e) => {
+  photos = (await Promise.all([...e.target.files].slice(0, 5).map(chargerImage))).filter(Boolean);
+  const m = document.getElementById("mini"); m.innerHTML = "";
+  photos.forEach((im) => { const x = document.createElement("img"); x.src = im.src; m.appendChild(x); });
+  redessiner();
+};
+document.getElementById("logo").onchange = async (e) => { logo = e.target.files[0] ? await chargerImage(e.target.files[0]) : null; redessiner(); };
 document.getElementById("generer").onclick = generer;
 document.getElementById("autre").onclick = generer;
 document.getElementById("enregistrer").onclick = enregistrer;
