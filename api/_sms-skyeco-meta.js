@@ -1,5 +1,9 @@
-// api/_sms-skyeco-meta.js (08/12/2026)
-// SMS aux prospects Meta « Skyeco Assistant Pro » (artisans) : page « Comment ça marche » (skyeco.fr/decouvrir) + essai 7 jours (10/12/2026).
+// api/_sms-skyeco-meta.js (13/12/2026)
+// SMS aux prospects Meta « Skyeco Assistant Pro » (artisans) : lien direct
+// d'inscription (skyeco.fr/mon-assistant-pro/inscription/) + essai 7 jours.
+// Avant le 13/12/2026 le lien pointait vers la page « Comment ça marche »
+// (skyeco.fr/decouvrir) — changé sur demande de Cyrille pour aller droit à
+// l'inscription, avec ?src=sms-meta pour tracer l'origine.
 // Appelé à chaque synchronisation Meta (toutes les 2 min, sync-meta-leads) et par le cron lanceur-appels :
 // une seule fois par prospect (leads.lien_envoye_at), À TOUTE HEURE (choix de Cyrille, 10/12/2026 :
 // le prospect doit le recevoir pendant qu'il est « chaud »), jamais aux numéros en opposition.
@@ -7,7 +11,7 @@
 // (avec lien_envoye_at vidé) pour un envoi manuel en lot.
 import { sb, envoyerSms, estMobile } from "./_appels-lib.js";
 
-const texte = (prenom) => `Bonjour${prenom ? " " + prenom : ""}, suite à votre demande après notre publicité Skyeco l'assistant pro : voici comment tout fonctionne, pas à pas, et votre essai gratuit 7 jours : https://www.skyeco.fr/decouvrir\nCyrille - Skyeco - 06 45 68 83 94`;
+const texte = (prenom) => `Bonjour${prenom ? " " + prenom : ""}, suite à votre demande après notre publicité Skyeco l'assistant pro : voici le lien d'inscription pour démarrer votre essai gratuit de 7 jours : https://www.skyeco.fr/mon-assistant-pro/inscription/?src=sms-meta\nCyrille - Skyeco - 06 45 68 83 94`;
 
 export async function smsSkyecoMeta() {
   const depuis = new Date(Date.now() - 2 * 86400000).toISOString();
