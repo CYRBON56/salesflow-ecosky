@@ -320,6 +320,28 @@ function Onglet({ actif, onClick, children }) {
   );
 }
 
+// Profil du prospect Meta (15/12/2026) : réponse à « Vous êtes : Artisan /
+// Chef d'entreprise / Salarié / Particulier » + entreprise / métier si demandés.
+function profilMeta(l) {
+  const lignes = String(l.notes || "").split("\n");
+  const rep = (re) => { const x = lignes.find((t) => re.test(t.split(":")[0] || "")); return x ? x.split(":").slice(1).join(":").trim() : null; };
+  const vous = rep(/vous [eê]tes|profil|statut|êtes-vous|etes-vous/i);
+  return { vous, entreprise: rep(/entreprise|soci[eé]t[eé]/i), metier: rep(/m[eé]tier|activit[eé]/i) };
+}
+function BadgeProfil({ l }) {
+  const { vous, entreprise, metier } = profilMeta(l);
+  if (!vous && !entreprise && !metier) {
+    if (String(l.type_projet || "").includes("assistant")) return <Badge c="#94a3b8">Pro ? (non demandé)</Badge>;
+    return null;
+  }
+  const v = String(vous || "").toLowerCase();
+  const pro = /artisan|chef|entreprise|g[eé]rant|auto/.test(v) || (!vous && entreprise);
+  const lib = [vous, entreprise, metier].filter(Boolean).join(" · ");
+  if (/particulier/.test(v)) return <Badge c="#dc2626">🔴 {lib}</Badge>;
+  if (/salari/.test(v)) return <Badge c="#ea580c">🟠 {lib}</Badge>;
+  return <Badge c={pro ? "#16a34a" : "#64748b"}>{pro ? "🟢 " : ""}{lib}</Badge>;
+}
+
 // Essai gratuit 7 jours de l'Assistant Pro (15/12/2026)
 function BadgeEssai({ l }) {
   if (l.essai) {
@@ -348,6 +370,7 @@ function Carte({ lead: l, nbDevis, ouvrir, archiver, appeler }) {
         {details && <div style={{ fontSize: 13, color: "#64748b", marginTop: 2 }}>{details}</div>}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
           <Badge c={coul}>{src}</Badge>
+          <BadgeProfil l={l} />
           <BadgeEssai l={l} />
           <BadgeAppels appels={l.appels} />
           {aReponduSms(l) && <Badge c="#2563eb">💬 a répondu</Badge>}
