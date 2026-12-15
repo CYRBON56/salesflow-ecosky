@@ -46,7 +46,7 @@ export async function autresDemandes() {
     sb("appels_ia?select=call_sid,appelant,fiche,historique,lead_id,created_at&lead_id=is.null&order=created_at.desc&limit=200"),
     sb("map_rappels?select=*&order=created_at.desc&limit=200"),
     sb("appels_demo?select=call_sid,appelant,fiche,created_at,numero_appele&order=created_at.desc&limit=200"),
-    sb("map_comptes?select=siret,nom,email,etat,cree_le&order=cree_le.desc&limit=200"),
+    sb("map_comptes?select=siret,nom,email,etat,cree_le,essai_fin,forfait,abonnement_statut,abonne_le,offert,arrete&order=cree_le.desc&limit=200"),
     sb("cc_comptes?select=id,nom,entreprise,tel,email,formule,essai_fin,abonne_jusqu_au,created_at&order=created_at.desc&limit=200"),
     sb("avis_pro_inscriptions?select=*&order=created_at.desc&limit=200"),
     sb("kit_pro_commandes?select=*&order=created_at.desc&limit=200"),
@@ -109,11 +109,43 @@ export async function autresDemandes() {
       lignes: [["Forfait conseillé", f.forfait_conseille], ["Appels / semaine", f.appels_semaine], ["Questions", f.questions], ["Suite", f.suite], ["Rappeler", f.quand_rappeler]].filter(([, v]) => v), liens: [],
     });
   }
+  // Essais gratuits de 7 jours de l'Assistant Pro (15/12/2026) : chaque
+  // inscription apparaît avec ses coordonnées, le début / la fin de l'essai,
+  // les jours restants et l'état (en cours, terminé, abonné).
+  const FORFAITS = { 1: "Starter", 2: "Pro", 3: "Premium" };
+  const fr = (d) => d && new Date(d).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
   for (const c of mapComptes) {
+    const e = c.etat || {};
+    const co = e.co || {};
+    if (c.offert || String(c.siret || "").startsWith("939997870") || moi(co.tel)) continue; // compte RMS / tests de Cyrille
+    const debut = e.started || c.cree_le;
+    const fin = c.essai_fin || (debut ? new Date(new Date(debut).getTime() + 7 * 86400000).toISOString() : null);
+    const reste = fin ? Math.ceil((new Date(fin) - Date.now()) / 86400000) : null;
+    const abonne = c.abonnement_statut === "active" || (c.abonnement_statut === "trialing" && c.abonne_le);
+    let etat;
+    if (c.arrete) etat = "arrêté";
+    else if (abonne) etat = "abonné ✅";
+    else if (reste == null) etat = "essai";
+    else if (reste > 0) etat = `essai en cours · J-${reste}`;
+    else etat = "essai terminé, pas payé";
+    const contact = [co.first, co.last].filter(Boolean).join(" ");
     add({
-      cle: `map_comptes:${c.siret}`, famille: "skyeco", source: "Skyeco l'Assistant Pro", couleur: "#2563eb",
-      nom: c.nom || c.siret, email: c.email, quand: c.cree_le, objet: "Inscription à l'Assistant Pro" + (c.etat ? ` (${c.etat})` : ""),
-      lignes: [["SIRET", c.siret]], liens: [],
+      cle: `map_comptes:${c.siret}`, famille: "skyeco", source: "Essai 7 jours · Assistant Pro", couleur: "#2563eb",
+      nom: contact || co.name || c.nom || c.siret, sous_titre: co.name || c.nom || null,
+      telephone: co.tel || null, email: co.mail || c.email, quand: debut,
+      objet: `Essai gratuit 7 jours · ${etat}`,
+      lignes: [
+        ["Début de l'essai", fr(debut)],
+        ["Fin de l'essai", fr(fin)],
+        ["État", etat],
+        ["Forfait", c.forfait || FORFAITS[e.tier] || null],
+        ["Métier", txt(e.metier)],
+        ["SIRET", c.siret],
+        ["Adresse", txt(co.addr)],
+        ["Numéro secrétaire", e.telNum],
+        ["Devis créés", Array.isArray(e.quotes) ? String(e.quotes.length) : null],
+      ].filter(([, v]) => v),
+      liens: [],
     });
   }
   for (const c of ccComptes) {
