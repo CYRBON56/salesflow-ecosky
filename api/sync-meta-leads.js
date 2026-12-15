@@ -17,6 +17,7 @@
 import { logSms } from "./_sms-log.js";
 import { envoyerLien, rafraichirStatutsLiens } from "./_lien-estimation.js";
 import { smsSkyecoMeta } from "./_sms-skyeco-meta.js";
+import { smsSkyecoRdv } from "./_sms-skyeco-rdv.js";
 // Envoi automatique du lien d'estimation aux nouveaux prospects Meta
 // (activé par la variable Vercel META_AUTO_LIEN=1)
 const AUTO_LIEN = process.env.META_AUTO_LIEN === "1";
@@ -274,6 +275,12 @@ export default async function handler(req, res) {
     rapport.sms_skyeco = await smsSkyecoMeta();
   } catch (e) {
     rapport.erreurs.push(`sms skyeco: ${e.message}`);
+  }
+  // 15/12/2026 : invitations RDV (skyeco.fr/rdv/) — uniquement les leads marqués « à envoyer »
+  try {
+    rapport.sms_skyeco_rdv = await smsSkyecoRdv();
+  } catch (e) {
+    rapport.erreurs.push(`sms skyeco rdv: ${e.message}`);
   }
   try {
     await rafraichirStatutsLiens();
