@@ -8,7 +8,7 @@
 // Jamais aux fixes ni aux numéros en opposition.
 import { sb, envoyerSms, estMobile } from "./_appels-lib.js";
 
-const texte = (prenom, id) => `Bonjour${prenom ? " " + prenom : ""}, vous vous étiez intéressé à Skyeco l'assistant pro. Je vous propose un rendez-vous téléphonique gratuit de 20 min pour vous montrer ce qu'il peut faire pour votre entreprise et, si vous le souhaitez, vous aider à le mettre en route. Choisissez votre créneau ici : https://skyeco.fr/rdv/?l=${id}\nCyrille - Skyeco - 06 45 68 83 94`;
+const texte = (prenom, id) => `Bonjour${prenom ? " " + prenom : ""}, vous vous étiez intéressé à Skyeco l'assistant pro. Je vous propose un rendez-vous téléphonique gratuit de 20 min pour vous montrer ce qu'il peut faire pour votre entreprise et, si vous le souhaitez, vous aider à le mettre en route. Choisissez votre créneau ici : https://www.skyeco.fr/rdv/?l=${id}\nCyrille - Skyeco - 06 45 68 83 94`;
 
 function heureOk() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hourCycle: "h23", weekday: "short", hour: "2-digit", minute: "2-digit" })
