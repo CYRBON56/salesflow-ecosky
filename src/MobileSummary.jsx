@@ -342,6 +342,60 @@ function BadgeProfil({ l }) {
   return <Badge c={pro ? "#16a34a" : "#64748b"}>{pro ? "🟢 " : ""}{lib}</Badge>;
 }
 
+// SMS envoyés et RDV (15/12/2026)
+const jourHeure = (d) => { try { return new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).format(new Date(d)); } catch (e) { return ""; } };
+function BadgesSms({ l }) {
+  const out = [];
+  const st1 = String(l.lien_sms_statut || "");
+  if (l.lien_envoye_at && st1) {
+    if (st1 === "envoyé") out.push(<Badge key="i" c="#0d9488">📩 SMS inscription · {jourHeure(l.lien_envoye_at)}</Badge>);
+    else out.push(<Badge key="i" c="#dc2626">📩 SMS inscription : {st1}</Badge>);
+  }
+  const st2 = String(l.rdv_sms_statut || "");
+  if (st2 === "invitation envoyée") out.push(<Badge key="r" c="#0d9488">📩 SMS RDV · {jourHeure(l.rdv_sms_envoye_at)}</Badge>);
+  else if (st2 === "à envoyer" || st2 === "envoi en cours") out.push(<Badge key="r" c="#ca8a04">📩 SMS RDV en attente</Badge>);
+  else if (st2 && !/inscrit/.test(st2)) out.push(<Badge key="r" c="#dc2626">📩 SMS RDV : {st2}</Badge>);
+  return out;
+}
+function rdvDe(l) {
+  if (l.rdv_skyeco && l.rdv_skyeco.debut) return { debut: l.rdv_skyeco.debut, message: l.rdv_skyeco.message };
+  if (l.rdv_date) return { debut: l.rdv_date };
+  return null;
+}
+function lienAgenda(l, debut) {
+  const f = (d) => new Date(d).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const fin = new Date(new Date(debut).getTime() + 20 * 60000);
+  const p = new URLSearchParams({ action: "TEMPLATE", text: `RDV ${nomComplet(l)}`, dates: `${f(debut)}/${f(fin)}`, details: `Tél : ${telAffiche(l.telephone) || ""}` });
+  return `https://calendar.google.com/calendar/render?${p}`;
+}
+function CalendrierRdv({ l }) {
+  const [ouvert, setOuvert] = useState(false);
+  const r = rdvDe(l);
+  if (!r) return null;
+  const d = new Date(r.debut);
+  const passe = d < new Date();
+  const mois = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "Europe/Paris" }).format(d).replace(".", "");
+  const jour = new Intl.DateTimeFormat("fr-FR", { day: "numeric", timeZone: "Europe/Paris" }).format(d);
+  const long = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).format(d);
+  return (
+    <div onClick={(e) => { e.stopPropagation(); setOuvert(!ouvert); }} style={{ marginTop: 8, display: "flex", gap: 10, alignItems: "center", cursor: "pointer" }}>
+      <div style={{ width: 46, borderRadius: 8, overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,.15)", textAlign: "center", flex: "0 0 auto", opacity: passe ? .5 : 1 }}>
+        <div style={{ background: "#7c3aed", color: "#fff", fontSize: 11, fontWeight: 700, textTransform: "uppercase", padding: "2px 0" }}>{mois}</div>
+        <div style={{ background: "#fff", color: "#0f172a", fontSize: 20, fontWeight: 800, padding: "2px 0" }}>{jour}</div>
+      </div>
+      <div style={{ fontSize: 13, color: "#5b21b6" }}>
+        {ouvert ? (
+          <>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>📅 RDV {passe ? "passé" : ""} : {long}</div>
+            {r.message && <div style={{ color: "#475569", marginTop: 2 }}>« {r.message} »</div>}
+            {!passe && <a href={lienAgenda(l, r.debut)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: "#7c3aed", fontWeight: 600 }}>+ Ajouter à mon agenda</a>}
+          </>
+        ) : <span style={{ fontWeight: 600 }}>Rendez-vous {passe ? "passé" : "prévu"} · appuyez pour voir</span>}
+      </div>
+    </div>
+  );
+}
+
 // Essai gratuit 7 jours de l'Assistant Pro (15/12/2026)
 function BadgeEssai({ l }) {
   if (l.essai) {
@@ -375,11 +429,12 @@ function Carte({ lead: l, nbDevis, ouvrir, archiver, appeler }) {
           <BadgeAppels appels={l.appels} />
           {aReponduSms(l) && <Badge c="#2563eb">💬 a répondu</Badge>}
           {l.callback_demande && <Badge c="#dc2626">📞 Veut être rappelé</Badge>}
-          {l.rdv_date && <Badge c="#7c3aed">📅 {dateFr(l.rdv_date)}</Badge>}
+          <BadgesSms l={l} />
           {l.estimation_pdf_url && <Badge c="#0d9488">Estimation</Badge>}
           {nbDevis > 0 && <Badge c="#b45309">{nbDevis} devis</Badge>}
           {l.statut && l.statut !== "nouveau" && <Badge c="#64748b">{l.statut}</Badge>}
         </div>
+        <CalendrierRdv l={l} />
       </div>
       <div style={{ display: "flex", borderTop: "1px solid #f1f5f9" }}>
         {telValide(l.telephone) ? (
@@ -629,10 +684,16 @@ function Fiche({ lead: l, devis, retour, modifier, appeler, noterAppel }) {
             📞 A demandé à être rappelé {ilYa(l.callback_demande_le)}
           </div>
         )}
-        {l.rdv_date && (
-          <div style={{ marginTop: 10, padding: 10, background: "#f5f3ff", color: "#5b21b6", borderRadius: 10, fontSize: 14 }}>
-            📅 Rendez-vous : {dateFr(l.rdv_date)}
+        {rdvDe(l) && (
+          <div style={{ marginTop: 10, padding: 10, background: "#f5f3ff", borderRadius: 10 }}>
+            <CalendrierRdv l={l} />
           </div>
+        )}
+        {(l.lien_envoye_at || l.rdv_sms_statut) && (
+          <Bloc titre="SMS envoyés">
+            <Ligne k="SMS d'inscription" v={l.lien_envoye_at ? `${l.lien_sms_statut || ""} · ${dateFr(l.lien_envoye_at)}` : null} />
+            <Ligne k="SMS rendez-vous" v={l.rdv_sms_statut ? `${l.rdv_sms_statut}${l.rdv_sms_envoye_at ? " · " + dateFr(l.rdv_sms_envoye_at) : ""}` : null} />
+          </Bloc>
         )}
 
         {Array.isArray(l.reponses_sms) && l.reponses_sms.length > 0 && (

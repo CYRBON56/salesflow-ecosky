@@ -80,7 +80,17 @@ export default async function handler(req, res) {
         if (n9(co.tel).length === 9) parTel[n9(co.tel)] = info;
         for (const m of [co.mail, c.email]) if (m) parMail[String(m).toLowerCase().trim()] = info;
       }
+      // 15/12/2026 : RDV pris par le prospect sur skyeco.fr/rdv (table skyeco_rdv)
+      const rdvs = await safe(sb("skyeco_rdv?select=lead_id,telephone,debut,statut,message&order=debut.asc&limit=500"));
+      const rdvParLead = {}, rdvParTel = {};
+      for (const r of rdvs || []) {
+        if (/annul/i.test(r.statut || "")) continue;
+        if (r.lead_id) rdvParLead[r.lead_id] = r;
+        if (n9(r.telephone).length === 9) rdvParTel[n9(r.telephone)] = r;
+      }
       for (const l of leads) {
+        const rv = rdvParLead[l.id] || (n9(l.telephone).length === 9 && rdvParTel[n9(l.telephone)]);
+        if (rv) l.rdv_skyeco = { debut: rv.debut, statut: rv.statut, message: rv.message };
         const e = (n9(l.telephone).length === 9 && parTel[n9(l.telephone)]) || (l.email && parMail[String(l.email).toLowerCase().trim()]);
         if (e) l.essai = e;
       }
