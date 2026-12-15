@@ -320,6 +320,19 @@ function Onglet({ actif, onClick, children }) {
   );
 }
 
+// Essai gratuit 7 jours de l'Assistant Pro (15/12/2026)
+function BadgeEssai({ l }) {
+  if (l.essai) {
+    if (l.essai.abonne) return <Badge c="#16a34a">✅ Abonné Assistant Pro</Badge>;
+    const reste = l.essai.fin ? Math.ceil((new Date(l.essai.fin) - Date.now()) / 86400000) : null;
+    if (reste != null && reste <= 0) return <Badge c="#dc2626">⏰ Essai 7 j terminé</Badge>;
+    return <Badge c="#16a34a">🎁 Essai 7 j démarré{reste != null ? ` · J-${reste}` : ""}</Badge>;
+  }
+  const quoi = [l.source, l.type_projet, l.campagne, l.produit].filter(Boolean).join(" ").toLowerCase();
+  if (quoi.includes("assistant")) return <Badge c="#94a3b8">Essai pas démarré</Badge>;
+  return null;
+}
+
 function Carte({ lead: l, nbDevis, ouvrir, archiver, appeler }) {
   const [src, coul] = couleurSource(l);
   const details = [l.type_projet, l.surface_m2 ? `${l.surface_m2} m²` : null, l.code_postal].filter(Boolean).join(" · ");
@@ -335,6 +348,7 @@ function Carte({ lead: l, nbDevis, ouvrir, archiver, appeler }) {
         {details && <div style={{ fontSize: 13, color: "#64748b", marginTop: 2 }}>{details}</div>}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
           <Badge c={coul}>{src}</Badge>
+          <BadgeEssai l={l} />
           <BadgeAppels appels={l.appels} />
           {aReponduSms(l) && <Badge c="#2563eb">💬 a répondu</Badge>}
           {l.callback_demande && <Badge c="#dc2626">📞 Veut être rappelé</Badge>}

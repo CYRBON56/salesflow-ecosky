@@ -63,6 +63,27 @@ export default async function handler(req, res) {
         // Toutes les autres applis (25/11/2026) : skyeco.fr, secrétaire, MAP, Contact Chantier…
         autresDemandes().catch(() => []),
       ]);
+      // 15/12/2026 : on marque les prospects (Meta « assistant-pro »…) qui ont
+      // démarré leur essai gratuit de 7 jours (jointure téléphone ou mail).
+      const comptes = await safe(sb("map_comptes?select=siret,email,etat,cree_le,essai_fin,abonnement_statut,offert"));
+      const n9 = (t) => String(t || "").replace(/\D/g, "").slice(-9);
+      const parTel = {}, parMail = {};
+      for (const c of comptes || []) {
+        if (c.offert) continue;
+        const co = (c.etat && c.etat.co) || {};
+        const debut = (c.etat && c.etat.started) || c.cree_le;
+        const info = {
+          debut,
+          fin: c.essai_fin || (debut ? new Date(new Date(debut).getTime() + 7 * 86400000).toISOString() : null),
+          abonne: c.abonnement_statut === "active",
+        };
+        if (n9(co.tel).length === 9) parTel[n9(co.tel)] = info;
+        for (const m of [co.mail, c.email]) if (m) parMail[String(m).toLowerCase().trim()] = info;
+      }
+      for (const l of leads) {
+        const e = (n9(l.telephone).length === 9 && parTel[n9(l.telephone)]) || (l.email && parMail[String(l.email).toLowerCase().trim()]);
+        if (e) l.essai = e;
+      }
       return res.status(200).json({ leads, devis, autres });
     }
 
