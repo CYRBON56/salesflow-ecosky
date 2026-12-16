@@ -1,0 +1,125 @@
+// api/_google-ads.js
+// Client minimal de l'API Google Ads (REST) pour les campagnes gérées par RMS.
+// Variables Vercel attendues :
+//   GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_REFRESH_TOKEN
+//   GOOGLE_ADS_LOGIN_CUSTOMER_ID  (compte gestionnaire Skyeco, sans tirets : 9300891056)
+//   GOOGLE_ADS_DEVELOPER_TOKEN    (facultatif : l'accès est désormais géré par le projet Google Cloud)
+//   GOOGLE_ADS_API_VERSION        (facultatif, ex. v22)
+
+const V = process.env.GOOGLE_ADS_API_VERSION || "v22";
+let jeton = null, expire = 0;
+
+export function googleAdsConfigure() {
+  return !!(process.env.GOOGLE_ADS_CLIENT_ID && process.env.GOOGLE_ADS_CLIENT_SECRET && process.env.GOOGLE_ADS_REFRESH_TOKEN);
+}
+
+async function accessToken() {
+  if (jeton && Date.now() < expire - 60000) return jeton;
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: process.env.GOOGLE_ADS_CLIENT_ID,
+      client_secret: process.env.GOOGLE_ADS_CLIENT_SECRET,
+      refresh_token: process.env.GOOGLE_ADS_REFRESH_TOKEN,
+      grant_type: "refresh_token",
+    }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error("OAuth Google : " + JSON.stringify(j));
+  jeton = j.access_token;
+  expire = Date.now() + (j.expires_in || 3600) * 1000;
+  return jeton;
+}
+
+const idPropre = (id) => String(id || "").replace(/\D/g, "");
+
+async function appel(customerId, chemin, corps) {
+  const headers = {
+    Authorization: `Bearer ${await accessToken()}`,
+    "Content-Type": "application/json",
+  };
+  if (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID) headers["login-customer-id"] = idPropre(process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
+  if (process.env.GOOGLE_ADS_DEVELOPER_TOKEN) headers["developer-token"] = process.env.GOOGLE_ADS_DEVELOPER_TOKEN;
+  const r = await fetch(`https://googleads.googleapis.com/${V}/customers/${idPropre(customerId)}/${chemin}`, {
+    method: "POST", headers, body: JSON.stringify(corps),
+  });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`Google Ads ${r.status} : ${t.slice(0, 800)}`);
+  return t ? JSON.parse(t) : {};
+}
+
+// Requête GAQL ; renvoie toutes les lignes
+export async function gaql(customerId, query) {
+  const lignes = [];
+  let pageToken;
+  do {
+    const j = await appel(customerId, "googleAds:search", { query, pageToken });
+    lignes.push(...(j.results || []));
+    pageToken = j.nextPageToken;
+  } while (pageToken);
+  return lignes;
+}
+
+// Statistiques par jour sur une période (dates au format AAAA-MM-JJ)
+export async function statsParJour(customerId, du, au) {
+  const rows = await gaql(customerId, `
+    SELECT segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros,
+           metrics.conversions, metrics.phone_calls
+    FROM customer
+    WHERE segments.date BETWEEN '${du}' AND '${au}'`);
+  return rows.map((r) => ({
+    jour: r.segments.date,
+    impressions: Number(r.metrics.impressions || 0),
+    clics: Number(r.metrics.clicks || 0),
+    cout: Math.round(Number(r.metrics.costMicros || 0) / 10000) / 100,
+    conversions: Number(r.metrics.conversions || 0),
+    appels: Number(r.metrics.phoneCalls || 0),
+  }));
+}
+
+// Mots-clés avec leurs résultats sur 30 jours (pour l'optimisation par l'IA)
+export async function motsClesPerf(customerId) {
+  const rows = await gaql(customerId, `
+    SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text,
+           ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group.id,
+           metrics.clicks, metrics.cost_micros, metrics.conversions
+    FROM keyword_view
+    WHERE segments.date DURING LAST_30_DAYS AND ad_group_criterion.status != 'REMOVED'`);
+  return rows.map((r) => ({
+    adGroupId: r.adGroup.id,
+    criterionId: r.adGroupCriterion.criterionId,
+    texte: r.adGroupCriterion.keyword?.text,
+    type: r.adGroupCriterion.keyword?.matchType,
+    statut: r.adGroupCriterion.status,
+    clics: Number(r.metrics.clicks || 0),
+    cout: Math.round(Number(r.metrics.costMicros || 0) / 10000) / 100,
+    conversions: Number(r.metrics.conversions || 0),
+  }));
+}
+
+// Met en pause (ou relance) toutes les campagnes actives d'un compte
+export async function statutCampagnes(customerId, statut /* 'PAUSED' | 'ENABLED' */) {
+  const rows = await gaql(customerId, `
+    SELECT campaign.resource_name, campaign.status FROM campaign
+    WHERE campaign.status ${statut === "PAUSED" ? "= 'ENABLED'" : "= 'PAUSED'"}`);
+  if (!rows.length) return 0;
+  await appel(customerId, "campaigns:mutate", {
+    operations: rows.map((r) => ({ update: { resourceName: r.campaign.resourceName, status: statut }, updateMask: "status" })),
+  });
+  return rows.length;
+}
+
+// Ajoute des mots-clés négatifs au niveau des campagnes actives
+export async function ajouterNegatifs(customerId, mots) {
+  const liste = mots.map((m) => m.trim()).filter(Boolean);
+  if (!liste.length) return 0;
+  const camps = await gaql(customerId, `SELECT campaign.resource_name FROM campaign WHERE campaign.status = 'ENABLED'`);
+  const operations = [];
+  for (const c of camps)
+    for (const m of liste)
+      operations.push({ create: { campaign: c.campaign.resourceName, negative: true, keyword: { text: m, matchType: "PHRASE" } } });
+  if (!operations.length) return 0;
+  await appel(customerId, "campaignCriteria:mutate", { operations, partialFailure: true });
+  return operations.length;
+}

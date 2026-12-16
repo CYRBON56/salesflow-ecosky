@@ -78,6 +78,15 @@
       <div class="chiffre"><b id="kCout">–</b><span>coût moyen par contact</span></div>
     </div>
     <div class="card">
+      <h2>Vos annonces Google (30 derniers jours)</h2>
+      <div class="chiffres">
+        <div class="chiffre" style="background:#f7f6f2"><b id="kVues">0</b><span>affichages</span></div>
+        <div class="chiffre" style="background:#f7f6f2"><b id="kClics">0</b><span>clics</span></div>
+        <div class="chiffre" style="background:#f7f6f2"><b id="kAppels">0</b><span>appels depuis l'annonce</span></div>
+        <div class="chiffre" style="background:#f7f6f2"><b id="kDep">0 €</b><span>dépensé</span></div>
+      </div>
+    </div>
+    <div class="card">
       <h2>Approvisionner</h2>
       <label>Montant (€)<input id="montant" type="number" min="50" step="10" value="300"></label>
       <button class="big" id="btnAppro" style="margin-top:12px">Approvisionner</button>
@@ -198,6 +207,11 @@ function afficher() {
   // Solde
   var s = d.solde;
   $("kSolde").textContent = euro(s.solde);
+  var p = d.pub || {};
+  $("kVues").textContent = (p.impressions || 0).toLocaleString("fr-FR");
+  $("kClics").textContent = (p.clics || 0).toLocaleString("fr-FR");
+  $("kAppels").textContent = (p.appels || 0).toLocaleString("fr-FR");
+  $("kDep").textContent = euro(p.cout);
   $("kCout").textContent = d.contacts.length && s.depense ? euro(s.depense / d.contacts.length) : "–";
   $("historique").innerHTML = d.mouvements.length ? d.mouvements.map(function (m) {
     var lib = m.type === "approvisionnement" ? "Crédit publicité"
