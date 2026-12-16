@@ -420,6 +420,7 @@ export default async function handler(req, res) {
 
     const { code_acces, fond, coach, logo, ...infos } = artisan;
     infos.a_un_logo = !!logo;
+    infos.logo = logo || null; // affiché en haut à gauche de l'appli
     infos.abonnement = await etatAbonnement(artisan);
     infos.a_un_fond = !!fond;
     return res.json({ ok: true, artisan: infos, contacts, mouvements: mouvementsAffiches(mouvements), solde: soldeAffiche(solde),

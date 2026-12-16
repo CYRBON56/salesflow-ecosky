@@ -17,6 +17,8 @@
   header{background:var(--n);color:#fff;padding:16px 18px calc(16px);position:sticky;top:0;z-index:5}
   header b{color:var(--j)}
   header small{display:block;color:#b8bbbf;font-size:13px}
+  header .hLigne{display:flex;align-items:center;gap:12px}
+  header #logoEnt{height:44px;width:auto;max-width:90px;object-fit:contain;display:block}
   main{max-width:760px;margin:0 auto;padding:16px 14px 96px}
   .card{background:var(--b);border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
   h2{font-size:18px;margin-bottom:10px}
@@ -83,7 +85,7 @@
 </head>
 <body>
 <div id="fond"></div>
-<header><div>Mon espace <b>contacts</b></div><small id="sousTitre">Connexion</small></header>
+<header><div class="hLigne"><img id="logoEnt" alt="" hidden><div><div>Mon espace <b>contacts</b></div><small id="sousTitre">Connexion</small></div></div></header>
 
 <main>
   <div id="installer"><span>📲 Installez l'appli sur votre téléphone</span><button id="btnInstaller" type="button">Installer</button></div>
@@ -394,6 +396,7 @@ function voir(v) {
 function afficher() {
   var d = S.data, a = d.artisan;
   $("sousTitre").textContent = a.entreprise;
+  majLogoEntete(a.logo);
   // Contacts
   $("kNb").textContent = d.contacts.length;
   $("kNouveaux").textContent = d.contacts.filter(function (c) { return c.statut === "nouveau"; }).length;
@@ -435,7 +438,8 @@ function afficher() {
   $("rAdresse").value = a.adresse || ""; $("rSiret").value = a.siret || ""; $("rTva").value = a.tva_intra || ""; $("rAssurance").value = a.assurance || "";
   $("rForme").value = a.forme_juridique || ""; $("rRcs").value = a.rcs || ""; $("rIban").value = a.iban || ""; $("rBic").value = a.bic || ""; $("rConditions").value = a.conditions_paiement || "";
   afficherAbo(a.abonnement);
-  if (a.a_un_logo && !$("apercuLogo").style.backgroundImage) $("apercuLogo").textContent = "✅ Logo enregistré";
+  if (a.logo && !$("apercuLogo").style.backgroundImage) { $("apercuLogo").style.backgroundImage = "url('" + a.logo + "')"; $("apercuLogo").textContent = ""; }
+  else if (a.a_un_logo && !$("apercuLogo").style.backgroundImage) $("apercuLogo").textContent = "✅ Logo enregistré";
 }
 
 // ---------- Fiche client ----------
@@ -856,6 +860,7 @@ async function sAbonner() {
 }
 $("btnAbo").onclick = sAbonner;
 // ---------- Logo ----------
+function majLogoEntete(src) { var i = $("logoEnt"); if (src) { i.src = src; i.hidden = false; } else { i.removeAttribute("src"); i.hidden = true; } }
 function afficherLogo(slugV) { /* aperçu servi par l'appli seulement après envoi */ }
 $("fichierLogo").onchange = async function () {
   var f = this.files && this.files[0]; if (!f) return;
@@ -870,14 +875,14 @@ $("fichierLogo").onchange = async function () {
     });
     var j = await api("logo", { image: data });
     if (!j.ok) throw new Error(j.erreur);
-    $("apercuLogo").style.backgroundImage = "url('" + data + "')"; $("apercuLogo").textContent = "";
+    $("apercuLogo").style.backgroundImage = "url('" + data + "')"; $("apercuLogo").textContent = ""; majLogoEntete(data);
     $("msgLogo").className = "ok"; $("msgLogo").textContent = "Logo enregistré : il apparaîtra sur vos devis.";
   } catch (e) { $("msgLogo").className = "err"; $("msgLogo").textContent = (e && e.message) || "Envoi impossible."; }
   this.value = "";
 };
 $("btnSansLogo").onclick = async function () {
   var j = await api("logo", { image: "" });
-  if (j.ok) { $("apercuLogo").style.backgroundImage = ""; $("apercuLogo").textContent = "Aucun logo"; $("msgLogo").className = "ok"; $("msgLogo").textContent = "Logo retiré."; }
+  if (j.ok) { $("apercuLogo").style.backgroundImage = ""; $("apercuLogo").textContent = "Aucun logo"; majLogoEntete(""); $("msgLogo").className = "ok"; $("msgLogo").textContent = "Logo retiré."; }
 };
 
 // ---------- Dictée et chiffrage IA ----------
