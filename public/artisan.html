@@ -679,6 +679,7 @@ function afficherCoach(j) {
         return "<tr><td>" + esc(k.texte) + "</td><td>" + (k.recherches || "< 10") + "</td><td>" + p + "</td></tr>";
       }).join("") + '</table><p class="detail" style="margin-top:6px">Prix payé par les concurrents pour apparaître en haut de Google (fourchette basse – haute).</p>';
   }
+  if (!c.prix) h += '<p class="detail" style="margin-top:12px">Prix du clic : bientôt disponible (en attente d\'autorisation Google).</p>';
   if ((c.conseils || []).length) h += '<h3 style="font-size:16px;margin:16px 0 6px">Les conseils du coach</h3><ul style="padding-left:18px;font-size:15px">' + c.conseils.map(function (x) { return "<li style='margin-bottom:6px'>" + esc(x) + "</li>"; }).join("") + "</ul>";
   if (c.date) h += '<p class="detail" style="margin-top:8px">Analyse du ' + new Date(c.date).toLocaleDateString("fr-FR") + (j.prochaine && new Date(j.prochaine) <= new Date() ? ' · <a href="#" id="coachMaj">actualiser</a>' : " · prochaine mise à jour possible le " + new Date(j.prochaine).toLocaleDateString("fr-FR")) + "</p>";
   $("coach").innerHTML = h;
