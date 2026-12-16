@@ -4,9 +4,9 @@
 //   GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET (le jeton durable est enregistré par /api/google-ads-oauth)
 //   GOOGLE_ADS_LOGIN_CUSTOMER_ID  (compte gestionnaire Skyeco, sans tirets : 9300891056)
 //   GOOGLE_ADS_DEVELOPER_TOKEN    (facultatif : l'accès est désormais géré par le projet Google Cloud)
-//   GOOGLE_ADS_API_VERSION        (facultatif, ex. v22)
+//   GOOGLE_ADS_API_VERSION        (facultatif, ex. v26)
 
-const V = process.env.GOOGLE_ADS_API_VERSION || "v22";
+const V = process.env.GOOGLE_ADS_API_VERSION || "v26";
 let jeton = null, expire = 0;
 
 export function googleAdsConfigure() {
