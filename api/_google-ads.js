@@ -271,3 +271,42 @@ export async function creerCampagneRecherche(customerId, spec) {
   const campagne = (r.mutateOperationResponses || []).map((x) => x.campaignResult?.resourceName).find(Boolean);
   return { campagne, operations: ops.length };
 }
+
+// Recherches par mois et prix du clic (enchères haut de page) pour une liste de mots-clés,
+// dans le département de l'artisan (planificateur de mots-clés Google).
+const DEPTS = { "22": "Côtes-d'Armor", "29": "Finistère", "35": "Ille-et-Vilaine", "56": "Morbihan", "44": "Loire-Atlantique", "50": "Manche", "53": "Mayenne" };
+export async function prixMotsCles(compte, motsCles, zone) {
+  const c = norm(compte);
+  const dep = String(zone || "").match(/\b(\d{2})\d{3}\b/)?.[1];
+  let geo = "geoTargetConstants/2250", lieu = "France"; // France par défaut
+  if (dep && DEPTS[dep]) {
+    try {
+      const headers = { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" };
+      const r = await fetch(`https://googleads.googleapis.com/${V}/geoTargetConstants:suggest`, {
+        method: "POST", headers, body: JSON.stringify({ locale: "fr", countryCode: "FR", locationNames: { names: [DEPTS[dep]] } }) });
+      const j = await r.json();
+      const g = (j.geoTargetConstantSuggestions || []).map((s) => s.geoTargetConstant)
+        .find((g) => g?.countryCode === "FR" && /department|county|region/i.test(g?.targetType || ""));
+      if (g?.resourceName) { geo = g.resourceName; lieu = DEPTS[dep]; }
+    } catch (e) { /* France */ }
+  }
+  const headers = { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" };
+  const login = c.login || process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID;
+  if (login) headers["login-customer-id"] = idPropre(login);
+  if (process.env.GOOGLE_ADS_DEVELOPER_TOKEN) headers["developer-token"] = process.env.GOOGLE_ADS_DEVELOPER_TOKEN;
+  const rep = await fetch(`https://googleads.googleapis.com/${V}/customers/${c.id}:generateKeywordIdeas`, {
+    method: "POST", headers, body: JSON.stringify({
+      language: "languageConstants/1002", geoTargetConstants: [geo], keywordPlanNetwork: "GOOGLE_SEARCH",
+      keywordSeed: { keywords: motsCles.slice(0, 20) }, pageSize: 40 }) });
+  const t = await rep.text();
+  if (!rep.ok) throw new Error(`Planificateur Google ${rep.status} : ${t.slice(0, 300)}`);
+  const j = JSON.parse(t || "{}");
+  const eur = (m) => (m ? Math.round(Number(m) / 10000) / 100 : null);
+  return { lieu, idees: (j.results || []).map((x) => ({
+    texte: x.text,
+    recherches: Number(x.keywordIdeaMetrics?.avgMonthlySearches || 0),
+    concurrence: x.keywordIdeaMetrics?.competition || null,
+    cpcBas: eur(x.keywordIdeaMetrics?.lowTopOfPageBidMicros),
+    cpcHaut: eur(x.keywordIdeaMetrics?.highTopOfPageBidMicros),
+  })).sort((a, b) => b.recherches - a.recherches) };
+}

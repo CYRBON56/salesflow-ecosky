@@ -216,6 +216,12 @@
   <!-- Compte rendu -->
   <section id="vRapport" class="hidden">
     <div class="card">
+      <h2>🧭 Mon coach : mes concurrents</h2>
+      <p class="detail" style="font-size:14px;margin-bottom:12px">Le coach cherche les entreprises qui font le même métier près de chez vous, leurs avis Google, et combien coûte un clic sur vos mots-clés.</p>
+      <button class="big" id="btnCoach">Voir mes concurrents</button>
+      <div id="coach" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
       <h2>Compte rendu de vos résultats</h2>
       <p class="detail" style="font-size:14px;margin-bottom:12px">Notre IA analyse vos contacts et votre budget, et vous dit quoi améliorer.</p>
       <button class="big" id="btnRapport">Générer mon compte rendu</button>
@@ -654,6 +660,37 @@ $("annEnregistrer").onclick = async function () {
   if (j.ok) { $("annMsg").className = "ok"; $("annMsg").textContent = "Annonce modifiée. Google la revérifie (quelques heures)."; S.pubCharge = false; setTimeout(function () { $("dlgAnnonce").close(); chargerPub(); }, 1200); }
   else { $("annMsg").className = "err"; $("annMsg").textContent = j.erreur || "Erreur, réessayez."; this.disabled = false; }
 };
+
+// ---------- Coach concurrents ----------
+function afficherCoach(j) {
+  var c = j.coach || {}, h = "";
+  if ((c.concurrents || []).length) {
+    h += '<h3 style="font-size:16px;margin:4px 0 6px">Qui sont-ils ?</h3>' + c.concurrents.map(function (x) {
+      var note = x.note ? "⭐ " + String(x.note).replace(".", ",") + (x.avis ? " (" + x.avis + " avis)" : "") : '<span class="detail">note non trouvée</span>';
+      return '<div class="ligne" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.nom) + '</b><span>' + note + '</span></div>' +
+        '<div class="detail">' + esc(x.commune || "") + (x.site ? ' · <a href="' + esc(x.site) + '" target="_blank" rel="noopener">site web</a>' : "") + '</div>' +
+        (x.atouts ? '<div style="font-size:14px;margin-top:2px">' + esc(x.atouts) + '</div>' : "") + '</div>';
+    }).join("");
+  } else h += '<p class="detail">Aucun concurrent trouvé pour le moment.</p>';
+  if (c.prix && (c.prix.idees || []).length) {
+    h += '<h3 style="font-size:16px;margin:16px 0 6px">Prix du clic sur Google (' + esc(c.prix.lieu) + ')</h3><table><tr><th>Recherche</th><th>Par mois</th><th>Prix du clic</th></tr>' +
+      c.prix.idees.slice(0, 15).map(function (k) {
+        var p = k.cpcBas != null && k.cpcHaut != null ? euro(k.cpcBas) + " – " + euro(k.cpcHaut) : k.cpcHaut != null ? "≈ " + euro(k.cpcHaut) : "–";
+        return "<tr><td>" + esc(k.texte) + "</td><td>" + (k.recherches || "< 10") + "</td><td>" + p + "</td></tr>";
+      }).join("") + '</table><p class="detail" style="margin-top:6px">Prix payé par les concurrents pour apparaître en haut de Google (fourchette basse – haute).</p>';
+  }
+  if ((c.conseils || []).length) h += '<h3 style="font-size:16px;margin:16px 0 6px">Les conseils du coach</h3><ul style="padding-left:18px;font-size:15px">' + c.conseils.map(function (x) { return "<li style='margin-bottom:6px'>" + esc(x) + "</li>"; }).join("") + "</ul>";
+  if (c.date) h += '<p class="detail" style="margin-top:8px">Analyse du ' + new Date(c.date).toLocaleDateString("fr-FR") + (j.prochaine && new Date(j.prochaine) <= new Date() ? ' · <a href="#" id="coachMaj">actualiser</a>' : " · prochaine mise à jour possible le " + new Date(j.prochaine).toLocaleDateString("fr-FR")) + "</p>";
+  $("coach").innerHTML = h;
+  var m = $("coachMaj"); if (m) m.onclick = function (e) { e.preventDefault(); lancerCoach(true); };
+}
+async function lancerCoach(actualiser) {
+  $("btnCoach").disabled = true; $("coach").innerHTML = '<p class="detail">Le coach cherche vos concurrents… (jusqu\'à 1 minute)</p>';
+  try { var j = await api("coach", { actualiser: !!actualiser }); if (!j.ok) throw 0; afficherCoach(j); $("btnCoach").textContent = "Revoir mes concurrents"; }
+  catch (e) { $("coach").innerHTML = '<p class="err">Analyse impossible pour le moment, réessayez plus tard.</p>'; }
+  $("btnCoach").disabled = false;
+}
+$("btnCoach").onclick = function () { lancerCoach(false); };
 
 (function init() {
   var p = new URLSearchParams(location.search);
