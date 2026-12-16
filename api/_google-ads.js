@@ -162,3 +162,46 @@ export async function ajouterNegatifs(customerId, mots) {
   await appel(customerId, "campaignCriteria:mutate", { operations, partialFailure: true });
   return operations.length;
 }
+
+// Crée en une fois une campagne Réseau de recherche complète (atomique : tout ou rien).
+// spec = { nom, budgetJour, cpcMax, lat, lng, rayonKm, negatifs[], groupes: [{ nom, motsCles[], titres[], descriptions[], url, path1, path2 }] }
+// La campagne est créée EN PAUSE : on l'active ensuite volontairement.
+export async function creerCampagneRecherche(customerId, spec) {
+  const c = idPropre(customerId);
+  const ops = [];
+  const B = `customers/${c}/campaignBudgets/-1`, C = `customers/${c}/campaigns/-2`;
+  ops.push({ campaignBudgetOperation: { create: {
+    resourceName: B, name: `${spec.nom} – budget ${Date.now()}`, amountMicros: String(Math.round(spec.budgetJour * 1e6)),
+    deliveryMethod: "STANDARD", explicitlyShared: false } } });
+  ops.push({ campaignOperation: { create: {
+    resourceName: C, name: spec.nom, status: "PAUSED", advertisingChannelType: "SEARCH", campaignBudget: B,
+    targetSpend: { cpcBidCeilingMicros: String(Math.round((spec.cpcMax || 3) * 1e6)) },
+    networkSettings: { targetGoogleSearch: true, targetSearchNetwork: false, targetContentNetwork: false, targetPartnerSearchNetwork: false },
+    geoTargetTypeSetting: { positiveGeoTargetType: "PRESENCE", negativeGeoTargetType: "PRESENCE" },
+    containsEuPoliticalAdvertising: "DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING",
+  } } });
+  ops.push({ campaignCriterionOperation: { create: { campaign: C, proximity: {
+    geoPoint: { latitudeInMicroDegrees: Math.round(spec.lat * 1e6), longitudeInMicroDegrees: Math.round(spec.lng * 1e6) },
+    radius: spec.rayonKm, radiusUnits: "KILOMETERS" } } } });
+  ops.push({ campaignCriterionOperation: { create: { campaign: C, language: { languageConstant: "languageConstants/1002" } } } });
+  for (const n of spec.negatifs || []) {
+    ops.push({ campaignCriterionOperation: { create: { campaign: C, negative: true, keyword: { text: n, matchType: "PHRASE" } } } });
+  }
+  spec.groupes.forEach((g, i) => {
+    const G = `customers/${c}/adGroups/-${10 + i}`;
+    ops.push({ adGroupOperation: { create: { resourceName: G, campaign: C, name: g.nom, status: "ENABLED", type: "SEARCH_STANDARD",
+      cpcBidMicros: String(Math.round((spec.cpcMax || 3) * 1e6)) } } });
+    for (const k of g.motsCles) {
+      ops.push({ adGroupCriterionOperation: { create: { adGroup: G, status: "ENABLED", keyword: { text: k, matchType: "PHRASE" } } } });
+    }
+    ops.push({ adGroupAdOperation: { create: { adGroup: G, status: "ENABLED", ad: {
+      finalUrls: [g.url],
+      responsiveSearchAd: {
+        headlines: g.titres.map((text) => ({ text })), descriptions: g.descriptions.map((text) => ({ text })),
+        path1: g.path1 || undefined, path2: g.path2 || undefined,
+      } } } } });
+  });
+  const r = await appel(c, "googleAds:mutate", { mutateOperations: ops });
+  const campagne = (r.mutateOperationResponses || []).map((x) => x.campaignResult?.resourceName).find(Boolean);
+  return { campagne, operations: ops.length };
+}
