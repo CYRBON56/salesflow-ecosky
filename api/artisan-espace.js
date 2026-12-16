@@ -3,7 +3,7 @@
 import { sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
-import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds } from "./_google-ads.js";
+import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
@@ -151,6 +151,29 @@ export default async function handler(req, res) {
           .map((texte) => ({ texte, impressions: null, clics: null, cout: null }));
       }
       return res.json({ ok: true, direct, erreur, annonces, motsCles });
+    }
+
+    if (b.action === "annonce_modifier") {
+      if (!artisan.google_customer_id || !googleAdsConfigure() || (artisan.google_compte_partage && !artisan.google_campaign)) {
+        return res.status(400).json({ ok: false, erreur: "Votre annonce n'est pas encore en ligne." });
+      }
+      const v = verifierTextesAnnonce(b.titres, b.descriptions);
+      if (v.erreurs.length) return res.status(400).json({ ok: false, erreur: v.erreurs.join("\n") });
+      const compte = compteAds(artisan);
+      // Sécurité : l'annonce doit appartenir à la campagne de cet artisan
+      const siennes = await annoncesActives(compte);
+      const avant = siennes.find((x) => x.id === b.annonce_id);
+      if (!avant) return res.status(404).json({ ok: false, erreur: "Annonce introuvable." });
+      try { await modifierAnnonce(compte, avant.id, v.titres, v.descriptions); }
+      catch (e) {
+        console.error("annonce_modifier:", e.message);
+        return res.status(502).json({ ok: false, erreur: "Google a refusé la modification. Évitez les majuscules partout, les numéros de téléphone et les promesses exagérées." });
+      }
+      await envoyerMail({ to: EMAIL_RMS, subject: `[${artisan.entreprise}] Annonce modifiée (${avant.groupe})`,
+        html: `<p><b>${esc(artisan.entreprise)}</b> a modifié son annonce « ${esc(avant.groupe)} ».</p>
+<p><b>Avant</b><br>${avant.titres.map(esc).join("<br>")}<br><i>${avant.descriptions.map(esc).join("<br>")}</i></p>
+<p><b>Après</b><br>${v.titres.map(esc).join("<br>")}<br><i>${v.descriptions.map(esc).join("<br>")}</i></p>` });
+      return res.json({ ok: true });
     }
 
     if (b.action === "devis_creer") {

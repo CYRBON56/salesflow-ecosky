@@ -116,50 +116,91 @@ export async function statsParJour(customerId, du, au) {
   return [...parJour.values()].map((j) => ({ ...j, cout: Math.round(j.cout * 100) / 100 }));
 }
 
-// Mots-clés avec leurs résultats sur 30 jours (pour l'optimisation par l'IA)
+// Mots-clés (tous, même sans clic) avec leurs résultats sur 30 jours
 export async function motsClesPerf(customerId) {
-  const rows = await gaql(customerId, `
-    SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text,
-           ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group.id,
-           metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions
-    FROM keyword_view
-    WHERE segments.date DURING LAST_30_DAYS AND ad_group_criterion.status != 'REMOVED'${filtre(customerId)}`);
-  return rows.map((r) => ({
-    adGroupId: r.adGroup.id,
-    criterionId: r.adGroupCriterion.criterionId,
-    texte: r.adGroupCriterion.keyword?.text,
-    type: r.adGroupCriterion.keyword?.matchType,
-    statut: r.adGroupCriterion.status,
-    impressions: Number(r.metrics.impressions || 0),
-    clics: Number(r.metrics.clicks || 0),
-    cout: Math.round(Number(r.metrics.costMicros || 0) / 10000) / 100,
-    conversions: Number(r.metrics.conversions || 0),
-  }));
+  const f = filtre(customerId);
+  const [liste, stats] = await Promise.all([
+    gaql(customerId, `
+      SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text,
+             ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group.id
+      FROM keyword_view
+      WHERE ad_group_criterion.status != 'REMOVED' AND ad_group_criterion.negative = FALSE${f}`),
+    gaql(customerId, `
+      SELECT ad_group_criterion.criterion_id, ad_group.id,
+             metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions
+      FROM keyword_view
+      WHERE segments.date DURING LAST_30_DAYS AND ad_group_criterion.status != 'REMOVED'${f}`),
+  ]);
+  const m = new Map(stats.map((r) => [`${r.adGroup.id}~${r.adGroupCriterion.criterionId}`, r.metrics || {}]));
+  return liste.map((r) => {
+    const x = m.get(`${r.adGroup.id}~${r.adGroupCriterion.criterionId}`) || {};
+    return {
+      adGroupId: r.adGroup.id,
+      criterionId: r.adGroupCriterion.criterionId,
+      texte: r.adGroupCriterion.keyword?.text,
+      type: r.adGroupCriterion.keyword?.matchType,
+      statut: r.adGroupCriterion.status,
+      impressions: Number(x.impressions || 0),
+      clics: Number(x.clicks || 0),
+      cout: Math.round(Number(x.costMicros || 0) / 10000) / 100,
+      conversions: Number(x.conversions || 0),
+    };
+  });
 }
 
-// Annonces (textes) en ligne, avec leurs résultats sur 30 jours
+// Annonces (toutes, même sans affichage) avec leurs résultats sur 30 jours
 export async function annoncesActives(customerId) {
-  const rows = await gaql(customerId, `
-    SELECT campaign.name, ad_group_ad.status, ad_group_ad.ad.final_urls,
-           ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions,
-           metrics.impressions, metrics.clicks
-    FROM ad_group_ad
-    WHERE segments.date DURING LAST_30_DAYS AND ad_group_ad.status != 'REMOVED'${filtre(customerId)}`);
-  const parAnnonce = new Map();
-  for (const r of rows) {
-    const ad = r.adGroupAd?.ad || {};
-    const rsa = ad.responsiveSearchAd || {};
-    const cle = JSON.stringify([r.campaign?.name, (rsa.headlines || []).map((h) => h.text)]);
-    const a = parAnnonce.get(cle) || {
-      campagne: r.campaign?.name, statut: r.adGroupAd?.status,
-      titres: (rsa.headlines || []).map((h) => h.text), descriptions: (rsa.descriptions || []).map((d) => d.text),
-      lien: (ad.finalUrls || [])[0] || "", impressions: 0, clics: 0,
-    };
-    a.impressions += Number(r.metrics?.impressions || 0);
-    a.clics += Number(r.metrics?.clicks || 0);
-    parAnnonce.set(cle, a);
+  const f = filtre(customerId);
+  const [liste, stats] = await Promise.all([
+    gaql(customerId, `
+      SELECT campaign.name, campaign.status, ad_group.name, ad_group_ad.status, ad_group_ad.policy_summary.approval_status,
+             ad_group_ad.ad.resource_name, ad_group_ad.ad.final_urls,
+             ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions
+      FROM ad_group_ad
+      WHERE ad_group_ad.status != 'REMOVED' AND ad_group_ad.ad.type = 'RESPONSIVE_SEARCH_AD'${f}`),
+    gaql(customerId, `
+      SELECT ad_group_ad.ad.resource_name, metrics.impressions, metrics.clicks
+      FROM ad_group_ad
+      WHERE segments.date DURING LAST_30_DAYS AND ad_group_ad.status != 'REMOVED'${f}`),
+  ]);
+  const m = new Map();
+  for (const r of stats) {
+    const k = r.adGroupAd?.ad?.resourceName, x = m.get(k) || { impressions: 0, clics: 0 };
+    x.impressions += Number(r.metrics?.impressions || 0); x.clics += Number(r.metrics?.clicks || 0); m.set(k, x);
   }
-  return [...parAnnonce.values()];
+  return liste.map((r) => {
+    const ad = r.adGroupAd?.ad || {}, rsa = ad.responsiveSearchAd || {};
+    const x = m.get(ad.resourceName) || { impressions: 0, clics: 0 };
+    return {
+      id: ad.resourceName, groupe: r.adGroup?.name, campagne: r.campaign?.name,
+      statut: r.campaign?.status === "PAUSED" ? "PAUSED" : r.adGroupAd?.status,
+      validation: r.adGroupAd?.policySummary?.approvalStatus || null,
+      titres: (rsa.headlines || []).map((h) => h.text), descriptions: (rsa.descriptions || []).map((d) => d.text),
+      lien: (ad.finalUrls || [])[0] || "", impressions: x.impressions, clics: x.clics,
+    };
+  });
+}
+
+// Vérifie et nettoie les textes d'une annonce (règles Google)
+export function verifierTextesAnnonce(titres, descriptions) {
+  const T = (titres || []).map((t) => String(t).replace(/\s+/g, " ").trim()).filter(Boolean);
+  const D = (descriptions || []).map((t) => String(t).replace(/\s+/g, " ").trim()).filter(Boolean);
+  const err = [];
+  if (T.length < 3 || T.length > 15) err.push("Il faut entre 3 et 15 titres.");
+  if (D.length < 2 || D.length > 4) err.push("Il faut entre 2 et 4 textes.");
+  T.forEach((t) => { if ([...t].length > 30) err.push(`Titre trop long (30 caractères max) : « ${t} »`); if (t.includes("!")) err.push(`Pas de « ! » dans un titre : « ${t} »`); });
+  D.forEach((d) => { if ([...d].length > 90) err.push(`Texte trop long (90 caractères max) : « ${d} »`); });
+  if (new Set(T.map((t) => t.toLowerCase())).size !== T.length) err.push("Deux titres sont identiques.");
+  return { titres: T, descriptions: D, erreurs: err };
+}
+
+// Modifie les titres et textes d'une annonce (Google la revérifie ensuite)
+export async function modifierAnnonce(customerId, adResourceName, titres, descriptions) {
+  await appel(customerId, "ads:mutate", { operations: [{
+    update: { resourceName: adResourceName, responsiveSearchAd: {
+      headlines: titres.map((text) => ({ text })), descriptions: descriptions.map((text) => ({ text })) } },
+    updateMask: "responsive_search_ad.headlines,responsive_search_ad.descriptions",
+  }] });
 }
 
 // Met en pause (ou relance) toutes les campagnes actives d'un compte
