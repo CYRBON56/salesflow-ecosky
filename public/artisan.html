@@ -78,10 +78,17 @@
       <div class="chiffre"><b id="kCout">–</b><span>coût moyen par contact</span></div>
     </div>
     <div class="card">
+      <h2>Vos annonces Google (30 derniers jours)</h2>
+      <div class="chiffres">
+        <div class="chiffre" style="background:#f7f6f2"><b id="kVues">0</b><span>affichages</span></div>
+        <div class="chiffre" style="background:#f7f6f2"><b id="kClics">0</b><span>clics</span></div>
+        <div class="chiffre" style="background:#f7f6f2"><b id="kAppels">0</b><span>appels depuis l'annonce</span></div>
+        <div class="chiffre" style="background:#f7f6f2"><b id="kDep">0 €</b><span>dépensé</span></div>
+      </div>
+    </div>
+    <div class="card">
       <h2>Approvisionner</h2>
-      <p class="detail" style="font-size:14px;margin-bottom:12px">Sur chaque versement, <b>70 %</b> partent en publicité pour vous trouver des contacts, <b>30 %</b> couvrent la gestion et l'optimisation de vos campagnes. Tous les contacts générés sont pour vous seul.</p>
       <label>Montant (€)<input id="montant" type="number" min="50" step="10" value="300"></label>
-      <div class="detail" id="repartition"></div>
       <button class="big" id="btnAppro" style="margin-top:12px">Approvisionner</button>
       <div id="msgAppro"></div>
     </div>
@@ -200,24 +207,24 @@ function afficher() {
   // Solde
   var s = d.solde;
   $("kSolde").textContent = euro(s.solde);
+  var p = d.pub || {};
+  $("kVues").textContent = (p.impressions || 0).toLocaleString("fr-FR");
+  $("kClics").textContent = (p.clics || 0).toLocaleString("fr-FR");
+  $("kAppels").textContent = (p.appels || 0).toLocaleString("fr-FR");
+  $("kDep").textContent = euro(p.cout);
   $("kCout").textContent = d.contacts.length && s.depense ? euro(s.depense / d.contacts.length) : "–";
   $("historique").innerHTML = d.mouvements.length ? d.mouvements.map(function (m) {
-    var lib = m.type === "approvisionnement" ? "Versement " + euro(m.montant) + " (pub " + euro(m.part_pub) + ", gestion " + euro(m.part_rms) + ")"
+    var lib = m.type === "approvisionnement" ? "Crédit publicité"
       : m.type === "depense_pub" ? "Dépense pub" + (m.libelle ? " – " + esc(m.libelle) : "") : "Ajustement" + (m.libelle ? " – " + esc(m.libelle) : "");
     var val = m.type === "depense_pub" ? "−" + euro(m.montant) : "+" + euro(m.type === "approvisionnement" ? m.part_pub : m.montant);
     return '<div class="ligne"><span>' + lib + '<div class="detail">' + new Date(m.created_at).toLocaleDateString("fr-FR") + '</div></span><b>' + val + '</b></div>';
   }).join("") : '<div class="vide">Aucun mouvement pour le moment.</div>';
-  majRepartition();
   // Réglages
   $("rMetiers").value = (a.metiers || []).join(", ");
   $("rZone").value = a.zone || ""; $("rRayon").value = a.rayon_km || 30; $("rBudget").value = a.budget_jour || 10;
   $("rHoraires").value = a.horaires || ""; $("rPlus").value = a.mots_cles_plus || ""; $("rMoins").value = a.mots_cles_moins || "";
 }
 
-function majRepartition() {
-  var m = Number($("montant").value) || 0;
-  $("repartition").textContent = "Publicité : " + euro(m * 0.7) + " · Gestion : " + euro(m * 0.3);
-}
 
 document.addEventListener("click", async function (e) {
   var t = e.target.closest("[data-sms]");
@@ -247,7 +254,6 @@ document.addEventListener("change", async function (e) {
 
 $("btnConnexion").onclick = connexion;
 $("code").addEventListener("keydown", function (e) { if (e.key === "Enter") connexion(); });
-$("montant").oninput = majRepartition;
 $("smsAnnuler").onclick = function () { $("dlgSms").close(); };
 $("smsEnvoyer").onclick = async function () {
   this.disabled = true;
