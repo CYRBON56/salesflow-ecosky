@@ -13,7 +13,7 @@ async function charger(t) {
   const d = rows?.[0];
   if (!d) return null;
   const [a, c] = await Promise.all([
-    sb(`artisans_clients?id=eq.${d.artisan_id}&select=id,slug,entreprise,adresse,telephone,email,siret,tva_intra,assurance`),
+    sb(`artisans_clients?id=eq.${d.artisan_id}&select=id,slug,entreprise,adresse,telephone,email,siret,tva_intra,assurance,logo,iban,bic,forme_juridique,rcs,conditions_paiement`),
     d.contact_id ? sb(`artisan_contacts?id=eq.${d.contact_id}&select=id,nom,commune,telephone,email`) : [null],
   ]);
   return { devis: d, artisan: a?.[0] || {}, contact: c?.[0] || null };
@@ -32,7 +32,8 @@ export default async function handler(req, res) {
         return res.send(buf);
       }
       const { signature_png, signe_ip, token, ...devis } = x.devis;
-      return res.json({ ok: true, devis, artisan: x.artisan, contact: x.contact ? { nom: x.contact.nom } : null });
+      const { logo, iban, bic, ...artisanPublic } = x.artisan;
+      return res.json({ ok: true, devis, artisan: { ...artisanPublic, a_un_logo: !!logo }, contact: x.contact ? { nom: x.contact.nom } : null });
     }
 
     if (req.method !== "POST") return res.status(405).json({ ok: false });
