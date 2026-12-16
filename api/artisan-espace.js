@@ -112,6 +112,17 @@ export default async function handler(req, res) {
       return res.json({ ok });
     }
 
+    if (b.action === "fond") {
+      // Image de fond personnalisée (déjà réduite par le téléphone) ; vide = supprimer
+      const img = String(b.image || "");
+      if (img && (!/^data:image\/(jpeg|png|webp);base64,/.test(img) || img.length > 900000)) {
+        return res.status(400).json({ ok: false, erreur: "Image trop lourde ou format non accepté." });
+      }
+      await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal",
+        body: JSON.stringify({ fond: img || null, fond_maj: new Date().toISOString() }) });
+      return res.json({ ok: true });
+    }
+
     if (b.action === "fiche") {
       const cid = encodeURIComponent(b.contact_id || "");
       const [c, messages, devis] = await Promise.all([
@@ -222,7 +233,8 @@ export default async function handler(req, res) {
       return res.json({ ok: true, texte: texte || "Compte rendu indisponible pour le moment." });
     }
 
-    const { code_acces, ...infos } = artisan;
+    const { code_acces, fond, ...infos } = artisan;
+    infos.a_un_fond = !!fond;
     return res.json({ ok: true, artisan: infos, contacts, mouvements, solde, pub, devis, statuts: STATUTS });
   } catch (e) {
     console.error("artisan-espace:", e);

@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Mon espace contacts</title>
+<meta name="theme-color" content="#16181b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mes contacts">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" id="manifest" href="/api/artisan-manifest">
 <style>
   :root{--j:#f2b705;--jf:#d99e00;--n:#16181b;--g:#5d636b;--f:#f4f2ed;--b:#fff;--ok:#1d7a3a;--err:#a11d1d}
   *{box-sizing:border-box;margin:0;padding:0}
@@ -66,12 +71,21 @@
   .lgn textarea{min-height:54px}
   .tot{display:flex;justify-content:space-between;font-size:16px;padding:4px 0}
   .tot.b{font-weight:800;font-size:19px}
+  #fond{position:fixed;inset:0;z-index:-1;background:center/cover no-repeat;display:none}
+  #fond::after{content:"";position:absolute;inset:0;background:rgba(244,242,237,.45)}
+  body.avecFond{background:transparent}
+  body.avecFond #fond{display:block}
+  #installer{display:none;align-items:center;gap:10px;background:var(--j);color:var(--n);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:700}
+  #installer button{margin-left:auto;background:var(--n);color:#fff;padding:9px 12px}
+  .apercuFond{height:120px;border-radius:10px;background:#e9e7e1 center/cover no-repeat;margin-bottom:10px;display:flex;align-items:center;justify-content:center;color:var(--g);font-size:14px}
 </style>
 </head>
 <body>
+<div id="fond"></div>
 <header><div>Mon espace <b>contacts</b></div><small id="sousTitre">Connexion</small></header>
 
 <main>
+  <div id="installer"><span>📲 Installez l'appli sur votre téléphone</span><button id="btnInstaller" type="button">Installer</button></div>
   <!-- Connexion -->
   <section id="vConnexion" class="card">
     <h2>Connexion</h2>
@@ -181,6 +195,13 @@
       <label>Jours et horaires de diffusion<input id="rHoraires" placeholder="Ex. : lundi-vendredi 7h-19h"></label>
       <label>Mots-clés à ajouter<textarea id="rPlus" placeholder="Ex. : raccordement tout à l'égout, drainage maison"></textarea></label>
       <label>Mots-clés à exclure<textarea id="rMoins" placeholder="Ex. : vidange, location, emploi"></textarea></label>
+      <h2 style="margin-top:18px">Image de fond de l'appli</h2>
+      <div class="apercuFond" id="apercuFond">Aucune image</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label class="btn" style="margin:0;font-size:15px">📷 Choisir une photo<input type="file" id="fichierFond" accept="image/*" hidden></label>
+        <button class="sec" type="button" id="btnSansFond" style="font-size:15px">Retirer</button>
+      </div>
+      <div id="msgFond"></div>
       <h2 style="margin-top:18px">Mes informations sur les devis</h2>
       <label>Adresse de l'entreprise<input id="rAdresse"></label>
       <label>SIRET<input id="rSiret" inputmode="numeric"></label>
@@ -210,6 +231,12 @@
   <button data-v="vReglages"><span>⚙️</span>Réglages</button>
   <button data-v="vRapport"><span>📊</span>Rapport</button>
 </nav>
+
+<dialog id="dlgIos">
+  <h2>Installer l'appli sur iPhone</h2>
+  <p style="margin:10px 0;font-size:16px;line-height:1.6">1. Touchez le bouton <b>Partager</b> ⬆️ en bas de Safari<br>2. Choisissez <b>« Sur l'écran d'accueil »</b><br>3. Touchez <b>Ajouter</b></p>
+  <button class="big" id="iosOk">J'ai compris</button>
+</dialog>
 
 <dialog id="dlgSms">
   <h2>SMS à <span id="smsNom"></span></h2>
@@ -250,6 +277,7 @@ async function connexion() {
     if (!j.ok) throw new Error(j.erreur || "Erreur");
     memo("artisan_slug", S.slug); memo("artisan_code", S.code);
     S.data = j; afficher(); afficherChoix();
+    if (j.artisan.a_un_fond) appliquerFond(S.slug, j.artisan.fond_maj || "1");
     $("vConnexion").classList.add("hidden"); $("nav").classList.remove("hidden"); voir("vContacts");
   } catch (e) {
     $("errConnexion").textContent = e.message === "401" ? "Identifiant ou code incorrect." : "Connexion impossible, réessayez.";
@@ -522,9 +550,74 @@ $("btnRapport").onclick = async function () {
   this.disabled = false;
 };
 
+// ---------- Image de fond ----------
+function appliquerFond(slug, version) {
+  if (!slug) return;
+  var url = "/api/artisan-fond?a=" + encodeURIComponent(slug) + "&v=" + encodeURIComponent(version || "1");
+  var img = new Image();
+  img.onload = function () {
+    $("fond").style.backgroundImage = "url('" + url + "')"; document.body.classList.add("avecFond");
+    $("apercuFond").style.backgroundImage = "url('" + url + "')"; $("apercuFond").textContent = "";
+  };
+  img.onerror = function () {
+    document.body.classList.remove("avecFond"); $("apercuFond").style.backgroundImage = ""; $("apercuFond").textContent = "Aucune image";
+  };
+  img.src = url;
+}
+function reduireImage(fichier) {
+  return new Promise(function (ok, ko) {
+    var lecteur = new FileReader();
+    lecteur.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var max = 1400, r = Math.min(1, max / Math.max(img.width, img.height));
+        var c = document.createElement("canvas"); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        var q = 0.8, data = c.toDataURL("image/jpeg", q);
+        while (data.length > 850000 && q > 0.4) { q -= 0.1; data = c.toDataURL("image/jpeg", q); }
+        ok(data);
+      };
+      img.onerror = ko; img.src = lecteur.result;
+    };
+    lecteur.onerror = ko; lecteur.readAsDataURL(fichier);
+  });
+}
+$("fichierFond").onchange = async function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  $("msgFond").className = ""; $("msgFond").textContent = "Envoi de la photo…";
+  try {
+    var data = await reduireImage(f);
+    var j = await api("fond", { image: data });
+    if (!j.ok) throw new Error(j.erreur);
+    $("msgFond").className = "ok"; $("msgFond").textContent = "Image de fond enregistrée.";
+    appliquerFond(S.slug, Date.now());
+  } catch (e) { $("msgFond").className = "err"; $("msgFond").textContent = (e && e.message) || "Envoi impossible."; }
+  this.value = "";
+};
+$("btnSansFond").onclick = async function () {
+  var j = await api("fond", { image: "" });
+  if (j.ok) { document.body.classList.remove("avecFond"); $("apercuFond").style.backgroundImage = ""; $("apercuFond").textContent = "Aucune image"; $("msgFond").className = "ok"; $("msgFond").textContent = "Image retirée."; }
+};
+
+// ---------- Installer l'appli (PWA) ----------
+var promptInstall = null;
+var dejaInstallee = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+var estIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); promptInstall = e; if (!dejaInstallee) $("installer").style.display = "flex"; });
+window.addEventListener("appinstalled", function () { $("installer").style.display = "none"; });
+if (estIos && !dejaInstallee) $("installer").style.display = "flex";
+$("btnInstaller").onclick = async function () {
+  if (promptInstall) { promptInstall.prompt(); await promptInstall.userChoice; promptInstall = null; $("installer").style.display = "none"; }
+  else if (estIos) $("dlgIos").showModal();
+  else alert("Dans le menu de votre navigateur (⋮), choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil ».");
+};
+$("iosOk").onclick = function () { $("dlgIos").close(); };
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});
+
 (function init() {
   var p = new URLSearchParams(location.search);
   $("slug").value = p.get("a") || memo("artisan_slug") || "";
+  if ($("slug").value) { $("manifest").href = "/api/artisan-manifest?a=" + encodeURIComponent($("slug").value); appliquerFond($("slug").value, "1"); }
   var code = memo("artisan_code");
   if ($("slug").value && code) { $("code").value = code; connexion(); }
 })();
