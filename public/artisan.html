@@ -238,6 +238,17 @@
   <button class="big" id="iosOk">J'ai compris</button>
 </dialog>
 
+<dialog id="dlgAnnonce" style="width:min(96vw,520px)">
+  <h2>Modifier l'annonce « <span id="annGroupe"></span> »</h2>
+  <label>Titres (un par ligne, 3 à 15, 30 caractères max)<textarea id="annTitres" style="min-height:220px;font-size:15px"></textarea></label>
+  <div id="annTitresInfo" class="detail" style="margin:-6px 0 10px"></div>
+  <label>Textes (un par ligne, 2 à 4, 90 caractères max)<textarea id="annDesc" style="min-height:130px;font-size:15px"></textarea></label>
+  <div id="annDescInfo" class="detail" style="margin:-6px 0 10px"></div>
+  <p class="detail" style="margin-bottom:10px">Google mélange vos titres et textes pour trouver les meilleures combinaisons. Après modification, Google revérifie l'annonce (quelques heures).</p>
+  <div style="display:flex;gap:8px"><button id="annEnregistrer" class="big">Enregistrer</button><button class="sec big" id="annAnnuler" type="button">Annuler</button></div>
+  <div id="annMsg" style="white-space:pre-wrap"></div>
+</dialog>
+
 <dialog id="dlgSms">
   <h2>SMS à <span id="smsNom"></span></h2>
   <label>Message<textarea id="smsTexte"></textarea></label>
@@ -442,15 +453,19 @@ async function chargerPub() {
     $("annonces").innerHTML = (j.erreur ? '<p class="err">' + esc(j.erreur) + '</p>' : "") + (j.annonces.length ? j.annonces.map(function (a) {
       var titres = (a.titres || []).slice(0, 3).join(" | "), desc = (a.descriptions || []).slice(0, 2).join(" ");
       var etat = a.statut === "ENABLED" ? "🟢 en ligne" : a.statut === "PAUSED" ? "⏸️ en pause" : "";
+      if (a.validation === "DISAPPROVED") etat += " · ❌ refusée par Google";
       return '<div style="border:1px solid #e3e1db;border-radius:10px;padding:12px;margin-bottom:10px">' +
+        (a.groupe ? '<div style="font-weight:700;margin-bottom:4px">' + esc(a.groupe) + '</div>' : "") +
         '<div class="detail" style="margin:0 0 4px">Sponsorisé ' + (etat ? "· " + etat : "") + '</div>' +
         '<div class="titreAnnonce">' + esc(titres) + '</div>' +
         (a.lien ? '<div class="lienAnnonce">' + esc(a.lien.replace(/^https?:\/\//, "").split("?")[0]) + '</div>' : "") +
         '<div style="font-size:14px">' + esc(desc) + '</div>' +
         (a.impressions != null && a.clics != null ? '<div class="detail" style="margin-top:8px">' + a.impressions.toLocaleString("fr-FR") + ' affichages · ' + a.clics.toLocaleString("fr-FR") + ' clics</div>' : "") +
         ((a.titres || []).length > 3 ? '<details style="margin-top:8px"><summary class="detail">Tous les titres et textes testés</summary><div class="detail">' + a.titres.map(esc).join("<br>") + "<br><br>" + (a.descriptions || []).map(esc).join("<br>") + '</div></details>' : "") +
+        (a.id ? '<button class="sec" data-modif-annonce="' + esc(a.id) + '" style="margin-top:10px;width:100%">✏️ Modifier cette annonce</button>' : "") +
         '</div>';
     }).join("") : '<div class="vide">Votre annonce est en cours de préparation. Elle apparaîtra ici dès sa mise en ligne.</div>');
+    S.annonces = j.annonces;
     $("motsCles").innerHTML = j.motsCles.length ? '<table><tr><th>Mot-clé</th><th>Affich.</th><th>Clics</th><th>Coût</th></tr>' + j.motsCles.map(function (k) {
       var n = function (v) { return v == null ? "–" : Number(v).toLocaleString("fr-FR"); };
       return "<tr><td>" + esc(k.texte) + "</td><td>" + n(k.impressions) + "</td><td>" + n(k.clics) + "</td><td>" + (k.cout == null ? "–" : euro(k.cout)) + "</td></tr>";
@@ -613,6 +628,32 @@ $("btnInstaller").onclick = async function () {
 };
 $("iosOk").onclick = function () { $("dlgIos").close(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});
+
+// ---------- Modifier une annonce ----------
+function compterAnnonce() {
+  var t = $("annTitres").value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+  var d = $("annDesc").value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+  var tl = t.filter(function (x) { return [...x].length > 30; }), dl = d.filter(function (x) { return [...x].length > 90; });
+  $("annTitresInfo").innerHTML = t.length + " titre(s)" + (tl.length ? ' · <b style="color:var(--err)">trop long : ' + esc(tl[0]) + " (" + [...tl[0]].length + "/30)</b>" : "");
+  $("annDescInfo").innerHTML = d.length + " texte(s)" + (dl.length ? ' · <b style="color:var(--err)">trop long : ' + esc(dl[0].slice(0, 40)) + "… (" + [...dl[0]].length + "/90)</b>" : "");
+  return { titres: t, descriptions: d };
+}
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-modif-annonce]");
+  if (!b) return;
+  var a = (S.annonces || []).find(function (x) { return x.id === b.dataset.modifAnnonce; }); if (!a) return;
+  S.annonceEnCours = a; $("annGroupe").textContent = a.groupe || "";
+  $("annTitres").value = (a.titres || []).join("\n"); $("annDesc").value = (a.descriptions || []).join("\n");
+  $("annMsg").textContent = ""; $("annEnregistrer").disabled = false; compterAnnonce(); $("dlgAnnonce").showModal();
+});
+$("annTitres").addEventListener("input", compterAnnonce); $("annDesc").addEventListener("input", compterAnnonce);
+$("annAnnuler").onclick = function () { $("dlgAnnonce").close(); };
+$("annEnregistrer").onclick = async function () {
+  var v = compterAnnonce(); this.disabled = true; $("annMsg").className = ""; $("annMsg").textContent = "Envoi à Google…";
+  var j = await api("annonce_modifier", { annonce_id: S.annonceEnCours.id, titres: v.titres, descriptions: v.descriptions });
+  if (j.ok) { $("annMsg").className = "ok"; $("annMsg").textContent = "Annonce modifiée. Google la revérifie (quelques heures)."; S.pubCharge = false; setTimeout(function () { $("dlgAnnonce").close(); chargerPub(); }, 1200); }
+  else { $("annMsg").className = "err"; $("annMsg").textContent = j.erreur || "Erreur, réessayez."; this.disabled = false; }
+};
 
 (function init() {
   var p = new URLSearchParams(location.search);
