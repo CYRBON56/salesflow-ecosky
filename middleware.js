@@ -99,6 +99,7 @@ ${erreur ? `<p class="err">${esc(erreur)}</p>` : ""}
 <label for="p">Mot de passe</label>
 <div class="mdp"><input id="p" name="password" type="password" autocomplete="current-password" required><button type="button" class="oeil" id="oeil" aria-label="Afficher le mot de passe">👁️</button></div>
 <button type="submit">Se connecter</button>
+<p style="text-align:center;margin:18px 0 0"><a href="/api/mot-de-passe-oublie?next=${encodeURIComponent(next)}" style="color:#2e7d32;font-size:15px">Mot de passe oublié ?</a></p>
 </form>
 <script>
 document.getElementById("oeil").addEventListener("click",function(){var p=document.getElementById("p");var v=p.type==="password";p.type=v?"text":"password";this.textContent=v?"🙈":"👁️";this.setAttribute("aria-label",v?"Masquer le mot de passe":"Afficher le mot de passe");});
