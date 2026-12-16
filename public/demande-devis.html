@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Devis gratuit travaux – artisans de votre secteur</title>
+<meta name="description" content="Décrivez vos travaux et recevez gratuitement le devis d'un artisan qualifié près de chez vous.">
+<style>
+  :root{--j:#f2b705;--jf:#d99e00;--n:#16181b;--g:#5d636b;--f:#f6f4ef}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--f);color:var(--n);line-height:1.5}
+  .top{background:var(--n);color:#fff;padding:14px 20px;font-weight:800;letter-spacing:.3px}
+  .top span{color:var(--j)}
+  .wrap{max-width:980px;margin:0 auto;padding:36px 20px;display:grid;grid-template-columns:1fr 1.05fr;gap:40px;align-items:start}
+  h1{font-size:clamp(28px,4.5vw,42px);line-height:1.1;margin-bottom:14px}
+  .intro p{color:var(--g);font-size:17px}
+  ul{list-style:none;margin:22px 0}
+  li{padding:8px 0 8px 30px;position:relative;font-weight:500}
+  li::before{content:"✓";position:absolute;left:0;top:7px;width:22px;height:22px;border-radius:50%;background:var(--j);text-align:center;font-weight:800;font-size:13px;line-height:22px}
+  form{background:#fff;border-radius:12px;padding:26px;display:grid;gap:13px;box-shadow:0 14px 34px -18px rgba(0,0,0,.35)}
+  form h2{font-size:21px}
+  .ligne{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  label{font-size:14px;font-weight:600;display:grid;gap:5px}
+  input,select,textarea{font:inherit;padding:12px;border:1.5px solid #cfd2d6;border-radius:7px;background:#fff}
+  textarea{min-height:100px}
+  .consent{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:13px;color:#333}
+  .consent input{margin-top:3px;width:18px;height:18px;flex:0 0 18px}
+  .piege{position:absolute;left:-9999px}
+  button{background:var(--j);border:0;padding:16px;border-radius:7px;font-weight:800;font-size:17px;cursor:pointer}
+  button:hover{background:var(--jf)}
+  button[disabled]{opacity:.6}
+  .msg{padding:13px;border-radius:7px;font-weight:600;display:none}
+  .msg.ok{display:block;background:#e7f6e9;color:#1d6b2a}
+  .msg.err{display:block;background:#fdecec;color:#9b1c1c}
+  .rgpd{font-size:12px;color:var(--g)}
+  footer{text-align:center;font-size:12px;color:var(--g);padding:20px}
+  @media(max-width:820px){.wrap{grid-template-columns:1fr;gap:22px;padding-top:24px}.ligne{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="top">Devis <span>Travaux</span> Bretagne</div>
+<div class="wrap">
+  <div class="intro">
+    <h1 id="titre">Vos travaux chiffrés gratuitement par un artisan de votre secteur</h1>
+    <p id="sousTitre">Décrivez votre projet en une minute. Un artisan qualifié, installé près de chez vous, vous rappelle pour fixer une visite et vous remettre son devis.</p>
+    <ul>
+      <li>Gratuit et sans engagement</li>
+      <li>Artisans locaux, assurés et expérimentés</li>
+      <li>Rappel rapide, souvent dans la journée</li>
+    </ul>
+  </div>
+  <form id="f" novalidate>
+    <h2>Décrivez votre projet</h2>
+    <label>Type de travaux
+      <select name="travaux" id="travaux">
+        <option>Raccordement tout-à-l'égout</option>
+        <option>Tranchée / canalisation</option>
+        <option>Assainissement individuel (fosse, filtre, micro-station)</option>
+        <option>Drainage</option>
+        <option>Terrassement</option>
+        <option>Autre</option>
+      </select>
+    </label>
+    <div class="ligne">
+      <label>Nom *<input name="nom" required autocomplete="name"></label>
+      <label>Téléphone *<input name="telephone" type="tel" required autocomplete="tel"></label>
+    </div>
+    <div class="ligne">
+      <label>E-mail<input name="email" type="email" autocomplete="email"></label>
+      <label>Commune du chantier *<input name="commune" required></label>
+    </div>
+    <label>Votre projet<textarea name="message" placeholder="Ex. : maison de 1985, raccordement au réseau, environ 20 m de tranchée…"></textarea></label>
+    <label class="consent"><input type="checkbox" name="consentement" required>
+      <span>J'accepte que mes coordonnées soient transmises à un artisan partenaire de mon secteur, afin qu'il me contacte au sujet de ma demande de devis.</span></label>
+    <input class="piege" name="site_web" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button type="submit">Recevoir mon devis gratuit</button>
+    <div class="msg" id="msg" role="status"></div>
+    <p class="rgpd">Responsable du traitement : RESINE MARBRE SOL (RMS), 23 route de Corn er Hoet, 56400 Brech. Vos données servent uniquement à traiter votre demande et sont transmises au seul artisan qui vous recontacte. Vous pouvez demander leur suppression à infos@ecosky.fr. <a href="/confidentialite.html">Confidentialité</a></p>
+  </form>
+</div>
+<footer>Service de mise en relation édité par RMS – Brech (56)</footer>
+<script>
+var p = new URLSearchParams(location.search);
+var artisan = p.get("a") || "";
+var t = p.get("t");
+if (t) { var sel = document.getElementById("travaux"); [].forEach.call(sel.options, function (o) { if (o.text.toLowerCase().indexOf(t.toLowerCase()) === 0) sel.value = o.text; }); }
+document.getElementById("f").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  var f = e.target, msg = document.getElementById("msg"), btn = f.querySelector("button");
+  var d = Object.fromEntries(new FormData(f));
+  d.consentement = f.consentement.checked; d.artisan = artisan; d.source = p.get("utm_source") || "page-pub";
+  if (!d.nom.trim() || !d.telephone.trim() || !d.commune.trim()) { msg.className = "msg err"; msg.textContent = "Merci d'indiquer votre nom, votre téléphone et la commune."; return; }
+  if (!d.consentement) { msg.className = "msg err"; msg.textContent = "Merci de cocher la case pour qu'un artisan puisse vous recontacter."; return; }
+  btn.disabled = true; btn.textContent = "Envoi…";
+  try {
+    var r = await fetch("/api/lead-artisan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
+    var j = await r.json(); if (!j.ok) throw new Error();
+    f.reset(); msg.className = "msg ok"; msg.textContent = "Merci ! Votre demande est transmise, un artisan vous rappelle rapidement.";
+    if (window.gtag) gtag("event", "generate_lead");
+  } catch (err) { msg.className = "msg err"; msg.textContent = "L'envoi n'a pas fonctionné, merci de réessayer."; }
+  btn.disabled = false; btn.textContent = "Recevoir mon devis gratuit";
+});
+</script>
+</body>
+</html>

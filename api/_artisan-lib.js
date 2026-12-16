@@ -1,0 +1,93 @@
+// api/_artisan-lib.js
+// Outils partagés de l'espace artisan (vente de contacts générés par la pub RMS).
+import crypto from "crypto";
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
+const RESEND_API_KEY = process.env.RESEND_API_KEY;
+const RESEND_FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "estimation@ecoskybyrms.fr";
+
+export const EMAIL_RMS = "infos@ecosky.fr";
+export const PART_RMS = 0.3; // 30 % de gestion, 70 % de pub
+
+export async function sb(path, options = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_SERVICE_KEY,
+      Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+      "Content-Type": "application/json",
+      Prefer: options.prefer || "return=representation",
+      ...(options.headers || {}),
+    },
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${text}`);
+  return text ? JSON.parse(text) : null;
+}
+
+// Le code d'accès n'est jamais stocké en clair.
+export function hashCode(slug, code) {
+  return crypto.createHash("sha256").update(`${slug}:${String(code).trim()}`).digest("hex");
+}
+
+export function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+    .slice(0, 3000);
+}
+
+export async function envoyerMail({ to, subject, html, replyTo, nomExpediteur = "Contacts chantier" }) {
+  if (!RESEND_API_KEY || !to || (Array.isArray(to) && !to.length)) return false;
+  const payload = {
+    from: `${nomExpediteur} <${RESEND_FROM_EMAIL}>`,
+    to: Array.isArray(to) ? to : [to],
+    subject,
+    html,
+  };
+  if (replyTo) payload.reply_to = replyTo;
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) console.error("Resend:", await r.text());
+  return r.ok;
+}
+
+// Numéro français → format international pour Twilio
+export function telInter(t) {
+  const d = String(t || "").replace(/[^\d+]/g, "");
+  if (d.startsWith("+")) return d;
+  if (d.startsWith("0") && d.length === 10) return "+33" + d.slice(1);
+  return d;
+}
+
+export async function artisanParIdentifiants(slug, code) {
+  if (!slug || !code) return null;
+  const rows = await sb(
+    `artisans_clients?slug=eq.${encodeURIComponent(slug)}&actif=eq.true&select=*`
+  );
+  const a = rows && rows[0];
+  if (!a || a.code_acces !== hashCode(slug, code)) return null;
+  return a;
+}
+
+export function soldeDepuis(mouvements) {
+  let credit = 0, depense = 0, verse = 0, gestion = 0;
+  for (const m of mouvements || []) {
+    if (m.type === "approvisionnement") {
+      verse += Number(m.montant) || 0;
+      credit += Number(m.part_pub) || 0;
+      gestion += Number(m.part_rms) || 0;
+    } else if (m.type === "depense_pub") depense += Number(m.montant) || 0;
+    else if (m.type === "ajustement") credit += Number(m.montant) || 0;
+  }
+  return {
+    verse: +verse.toFixed(2),
+    gestion: +gestion.toFixed(2),
+    budget_pub: +credit.toFixed(2),
+    depense: +depense.toFixed(2),
+    solde: +(credit - depense).toFixed(2),
+  };
+}
