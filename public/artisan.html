@@ -161,6 +161,7 @@
     </div>
     <div class="card">
       <h2>Approvisionner</h2>
+      <div id="choixMontants" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px"></div>
       <label>Montant HT (€)<input id="montant" type="number" min="50" step="10" value="150"></label>
       <div id="montantTtc" style="font-size:17px;margin-top:-4px"></div>
       <button class="big" id="btnAppro" style="margin-top:12px">Approvisionner</button>
@@ -248,7 +249,7 @@ async function connexion() {
     var j = await api("donnees");
     if (!j.ok) throw new Error(j.erreur || "Erreur");
     memo("artisan_slug", S.slug); memo("artisan_code", S.code);
-    S.data = j; afficher();
+    S.data = j; afficher(); afficherChoix();
     $("vConnexion").classList.add("hidden"); $("nav").classList.remove("hidden"); voir("vContacts");
   } catch (e) {
     $("errConnexion").textContent = e.message === "401" ? "Identifiant ou code incorrect." : "Connexion impossible, réessayez.";
@@ -485,11 +486,27 @@ function majTtc() {
   var ht = Number($("montant").value) || 0;
   $("montantTtc").innerHTML = ht > 0 ? "Soit <b>" + euro(ht * 1.2) + " TTC</b> à payer <span class=\"detail\">(TVA 20 % : " + euro(ht * 0.2) + ")</span>" : "";
 }
-$("montant").addEventListener("input", majTtc); majTtc();
+$("montant").addEventListener("input", function () { majTtc(); marquerChoix(); }); majTtc();
+function marquerChoix() {
+  document.querySelectorAll("[data-montant]").forEach(function (b) { b.style.boxShadow = b.dataset.montant === String(Number($("montant").value)) ? "inset 0 0 0 3px #16181b" : "none"; });
+}
+function afficherChoix() {
+  var liens = (S.data && S.data.artisan && S.data.artisan.liens_paiement) || {};
+  var montants = Object.keys(liens).map(Number).sort(function (a, b) { return a - b; });
+  $("choixMontants").innerHTML = montants.map(function (m) {
+    return '<button type="button" class="sec" data-montant="' + m + '" style="padding:10px 4px"><b style="font-size:17px">' + m + ' € HT</b><div class="detail" style="margin:2px 0 0">' + euro(m * 1.2) + ' TTC</div></button>';
+  }).join("");
+  if (montants.length && montants.indexOf(Number($("montant").value)) < 0) $("montant").value = montants[0];
+  majTtc(); marquerChoix();
+}
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-montant]");
+  if (b) { $("montant").value = b.dataset.montant; majTtc(); marquerChoix(); }
+});
 $("btnAppro").onclick = async function () {
   var j = await api("approvisionner", { montant: $("montant").value });
   if (j.lien) { window.open(j.lien, "_blank"); $("msgAppro").className = "ok"; $("msgAppro").textContent = "Page de paiement ouverte. Votre solde sera crédité dès réception."; }
-  else { $("msgAppro").className = "ok"; $("msgAppro").textContent = "Demande envoyée : nous vous envoyons votre lien de paiement par SMS."; }
+  else { $("msgAppro").className = "ok"; $("msgAppro").textContent = "Demande envoyée : nous vous envoyons votre lien de paiement pour ce montant (ou nos coordonnées pour un virement)."; }
 };
 $("btnReglages").onclick = async function () {
   var j = await api("reglages", { reglages: {
