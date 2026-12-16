@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Mon espace contacts</title>
+<style>
+  :root{--j:#f2b705;--jf:#d99e00;--n:#16181b;--g:#5d636b;--f:#f4f2ed;--b:#fff;--ok:#1d7a3a;--err:#a11d1d}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--f);color:var(--n);line-height:1.45}
+  header{background:var(--n);color:#fff;padding:16px 18px calc(16px);position:sticky;top:0;z-index:5}
+  header b{color:var(--j)}
+  header small{display:block;color:#b8bbbf;font-size:13px}
+  main{max-width:760px;margin:0 auto;padding:16px 14px 96px}
+  .card{background:var(--b);border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  h2{font-size:18px;margin-bottom:10px}
+  label{display:grid;gap:5px;font-size:14px;font-weight:600;margin-bottom:12px}
+  input,select,textarea{font:inherit;padding:12px;border:1.5px solid #cfd2d6;border-radius:8px;background:#fff;width:100%}
+  textarea{min-height:90px}
+  button,.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:12px 14px;cursor:pointer;background:var(--j);color:var(--n);text-decoration:none;display:inline-block;text-align:center}
+  button.sec{background:#eceae4}
+  button:disabled{opacity:.6}
+  .big{width:100%;padding:15px;font-size:17px}
+  .err{color:var(--err);font-weight:600;margin-top:8px}
+  .ok{color:var(--ok);font-weight:600;margin-top:8px}
+  nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ddd;display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+  nav button{background:none;border-radius:0;padding:10px 4px;font-size:12px;font-weight:600;color:var(--g)}
+  nav button span{display:block;font-size:20px}
+  nav button.on{color:var(--n);box-shadow:inset 0 3px 0 var(--j)}
+  .chiffres{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .chiffre{background:var(--b);border-radius:12px;padding:14px}
+  .chiffre b{display:block;font-size:24px}
+  .chiffre span{font-size:13px;color:var(--g)}
+  .contact .haut{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .contact .nom{font-weight:700;font-size:17px}
+  .contact .meta{color:var(--g);font-size:14px}
+  .badge{font-size:12px;font-weight:700;padding:4px 8px;border-radius:99px;background:#eceae4;white-space:nowrap}
+  .badge.nouveau{background:var(--j)}
+  .badge.signé{background:#c9efd5}
+  .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .actions .btn,.actions button{padding:10px 4px;font-size:14px}
+  .msg{margin-top:8px;white-space:pre-wrap;font-size:15px}
+  .vide{color:var(--g);text-align:center;padding:30px 10px}
+  .hidden{display:none}
+  dialog{border:0;border-radius:14px;padding:18px;width:min(92vw,440px)}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  .ligne{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}
+  .detail{font-size:13px;color:var(--g);margin-top:4px}
+</style>
+</head>
+<body>
+<header><div>Mon espace <b>contacts</b></div><small id="sousTitre">Connexion</small></header>
+
+<main>
+  <!-- Connexion -->
+  <section id="vConnexion" class="card">
+    <h2>Connexion</h2>
+    <label>Identifiant<input id="slug" autocomplete="username" autocapitalize="none"></label>
+    <label>Code d'accès<input id="code" type="password" inputmode="numeric" autocomplete="current-password"></label>
+    <button class="big" id="btnConnexion">Se connecter</button>
+    <div id="errConnexion" class="err"></div>
+  </section>
+
+  <!-- Contacts -->
+  <section id="vContacts" class="hidden">
+    <div class="chiffres" style="margin-bottom:12px">
+      <div class="chiffre"><b id="kNb">0</b><span>contacts reçus</span></div>
+      <div class="chiffre"><b id="kNouveaux">0</b><span>à rappeler</span></div>
+    </div>
+    <div id="listeContacts"></div>
+  </section>
+
+  <!-- Solde -->
+  <section id="vSolde" class="hidden">
+    <div class="chiffres" style="margin-bottom:12px">
+      <div class="chiffre"><b id="kSolde">0 €</b><span>budget pub restant</span></div>
+      <div class="chiffre"><b id="kCout">–</b><span>coût moyen par contact</span></div>
+    </div>
+    <div class="card">
+      <h2>Approvisionner</h2>
+      <p class="detail" style="font-size:14px;margin-bottom:12px">Sur chaque versement, <b>70 %</b> partent en publicité pour vous trouver des contacts, <b>30 %</b> couvrent la gestion et l'optimisation de vos campagnes. Tous les contacts générés sont pour vous seul.</p>
+      <label>Montant (€)<input id="montant" type="number" min="50" step="10" value="300"></label>
+      <div class="detail" id="repartition"></div>
+      <button class="big" id="btnAppro" style="margin-top:12px">Approvisionner</button>
+      <div id="msgAppro"></div>
+    </div>
+    <div class="card"><h2>Historique</h2><div id="historique"></div></div>
+  </section>
+
+  <!-- Réglages -->
+  <section id="vReglages" class="hidden">
+    <div class="card">
+      <h2>Mes réglages de pub</h2>
+      <label>Métiers (séparés par des virgules)<input id="rMetiers"></label>
+      <label>Ville de base<input id="rZone"></label>
+      <label>Rayon (km)<input id="rRayon" type="number" min="5" max="100"></label>
+      <label>Budget maximum par jour (€)<input id="rBudget" type="number" min="3" step="1"></label>
+      <label>Jours et horaires de diffusion<input id="rHoraires" placeholder="Ex. : lundi-vendredi 7h-19h"></label>
+      <label>Mots-clés à ajouter<textarea id="rPlus" placeholder="Ex. : raccordement tout à l'égout, drainage maison"></textarea></label>
+      <label>Mots-clés à exclure<textarea id="rMoins" placeholder="Ex. : vidange, location, emploi"></textarea></label>
+      <button class="big" id="btnReglages">Enregistrer</button>
+      <div id="msgReglages"></div>
+      <p class="detail" style="margin-top:10px">Vos changements sont appliqués à vos campagnes sous 24 h ouvrées.</p>
+    </div>
+  </section>
+
+  <!-- Compte rendu -->
+  <section id="vRapport" class="hidden">
+    <div class="card">
+      <h2>Compte rendu de vos résultats</h2>
+      <p class="detail" style="font-size:14px;margin-bottom:12px">Notre IA analyse vos contacts et votre budget, et vous dit quoi améliorer.</p>
+      <button class="big" id="btnRapport">Générer mon compte rendu</button>
+      <div id="rapport" class="msg"></div>
+    </div>
+  </section>
+</main>
+
+<nav id="nav" class="hidden">
+  <button data-v="vContacts" class="on"><span>👥</span>Contacts</button>
+  <button data-v="vSolde"><span>💶</span>Solde</button>
+  <button data-v="vReglages"><span>⚙️</span>Réglages</button>
+  <button data-v="vRapport"><span>📊</span>Compte rendu</button>
+</nav>
+
+<dialog id="dlgSms">
+  <h2>SMS à <span id="smsNom"></span></h2>
+  <label>Message<textarea id="smsTexte"></textarea></label>
+  <div style="display:flex;gap:8px"><button id="smsEnvoyer" class="big">Envoyer</button><button class="sec big" id="smsAnnuler">Annuler</button></div>
+  <div id="smsMsg"></div>
+</dialog>
+
+<script>
+var S = { slug: "", code: "", data: null, smsContact: null };
+var $ = function (id) { return document.getElementById(id); };
+var euro = function (n) { return (Number(n) || 0).toLocaleString("fr-FR", { style: "currency", currency: "EUR" }); };
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function memo(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { return null; } }
+
+async function api(action, extra) {
+  var r = await fetch("/api/artisan-espace", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ slug: S.slug, code: S.code, action: action }, extra || {}))
+  });
+  var j = await r.json().catch(function () { return { ok: false }; });
+  if (r.status === 401) { deconnexion(); throw new Error("401"); }
+  return j;
+}
+
+function deconnexion() {
+  memo("artisan_code", "");
+  $("vConnexion").classList.remove("hidden");
+  ["vContacts", "vSolde", "vReglages", "vRapport", "nav"].forEach(function (id) { $(id).classList.add("hidden"); });
+}
+
+async function connexion() {
+  S.slug = $("slug").value.trim().toLowerCase(); S.code = $("code").value.trim();
+  $("errConnexion").textContent = "";
+  $("btnConnexion").disabled = true;
+  try {
+    var j = await api("donnees");
+    if (!j.ok) throw new Error(j.erreur || "Erreur");
+    memo("artisan_slug", S.slug); memo("artisan_code", S.code);
+    S.data = j; afficher();
+    $("vConnexion").classList.add("hidden"); $("nav").classList.remove("hidden"); voir("vContacts");
+  } catch (e) {
+    $("errConnexion").textContent = e.message === "401" ? "Identifiant ou code incorrect." : "Connexion impossible, réessayez.";
+  }
+  $("btnConnexion").disabled = false;
+}
+
+function voir(v) {
+  ["vContacts", "vSolde", "vReglages", "vRapport"].forEach(function (id) { $(id).classList.toggle("hidden", id !== v); });
+  document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === v); });
+  window.scrollTo(0, 0);
+}
+
+function afficher() {
+  var d = S.data, a = d.artisan;
+  $("sousTitre").textContent = a.entreprise;
+  // Contacts
+  $("kNb").textContent = d.contacts.length;
+  $("kNouveaux").textContent = d.contacts.filter(function (c) { return c.statut === "nouveau"; }).length;
+  $("listeContacts").innerHTML = d.contacts.length ? d.contacts.map(function (c) {
+    var tel = esc(c.telephone || "");
+    var options = d.statuts.map(function (s) { return '<option' + (s === c.statut ? " selected" : "") + '>' + s + '</option>'; }).join("");
+    return '<div class="card contact">' +
+      '<div class="haut"><div><div class="nom">' + esc(c.nom) + '</div>' +
+      '<div class="meta">' + esc(c.travaux || "") + (c.commune ? " · " + esc(c.commune) : "") + '</div>' +
+      '<div class="detail">' + new Date(c.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + '</div></div>' +
+      '<span class="badge ' + esc(c.statut) + '">' + esc(c.statut) + '</span></div>' +
+      (c.message ? '<div class="msg">' + esc(c.message) + '</div>' : "") +
+      '<div class="actions">' +
+      '<a class="btn" href="tel:' + tel + '">📞 Appeler</a>' +
+      '<button data-sms="' + c.id + '">💬 SMS</button>' +
+      '<button data-rdv="' + c.id + '">📅 RDV</button>' +
+      '<select data-statut="' + c.id + '">' + options + '</select>' +
+      '</div></div>';
+  }).join("") : '<div class="vide">Aucun contact pour le moment.<br>Ils arrivent ici, par mail et par SMS, dès qu\'un client fait une demande.</div>';
+  // Solde
+  var s = d.solde;
+  $("kSolde").textContent = euro(s.solde);
+  $("kCout").textContent = d.contacts.length && s.depense ? euro(s.depense / d.contacts.length) : "–";
+  $("historique").innerHTML = d.mouvements.length ? d.mouvements.map(function (m) {
+    var lib = m.type === "approvisionnement" ? "Versement " + euro(m.montant) + " (pub " + euro(m.part_pub) + ", gestion " + euro(m.part_rms) + ")"
+      : m.type === "depense_pub" ? "Dépense pub" + (m.libelle ? " – " + esc(m.libelle) : "") : "Ajustement" + (m.libelle ? " – " + esc(m.libelle) : "");
+    var val = m.type === "depense_pub" ? "−" + euro(m.montant) : "+" + euro(m.type === "approvisionnement" ? m.part_pub : m.montant);
+    return '<div class="ligne"><span>' + lib + '<div class="detail">' + new Date(m.created_at).toLocaleDateString("fr-FR") + '</div></span><b>' + val + '</b></div>';
+  }).join("") : '<div class="vide">Aucun mouvement pour le moment.</div>';
+  majRepartition();
+  // Réglages
+  $("rMetiers").value = (a.metiers || []).join(", ");
+  $("rZone").value = a.zone || ""; $("rRayon").value = a.rayon_km || 30; $("rBudget").value = a.budget_jour || 10;
+  $("rHoraires").value = a.horaires || ""; $("rPlus").value = a.mots_cles_plus || ""; $("rMoins").value = a.mots_cles_moins || "";
+}
+
+function majRepartition() {
+  var m = Number($("montant").value) || 0;
+  $("repartition").textContent = "Publicité : " + euro(m * 0.7) + " · Gestion : " + euro(m * 0.3);
+}
+
+document.addEventListener("click", async function (e) {
+  var t = e.target.closest("[data-sms]");
+  if (t) {
+    var c = S.data.contacts.find(function (x) { return x.id === t.dataset.sms; });
+    S.smsContact = c; $("smsNom").textContent = c.nom;
+    $("smsTexte").value = "Bonjour " + (c.nom || "") + ", suite à votre demande, je vous propose de passer voir votre projet. Quand êtes-vous disponible ?";
+    $("smsMsg").textContent = ""; $("dlgSms").showModal();
+  }
+  var r = e.target.closest("[data-rdv]");
+  if (r) {
+    var c2 = S.data.contacts.find(function (x) { return x.id === r.dataset.rdv; });
+    S.smsContact = c2; $("smsNom").textContent = c2.nom;
+    $("smsTexte").value = "Bonjour " + (c2.nom || "") + ", je peux passer voir votre projet le ___ à ___h. Cela vous convient-il ?";
+    $("smsMsg").textContent = ""; $("dlgSms").showModal();
+  }
+  var n = e.target.closest("nav button");
+  if (n) voir(n.dataset.v);
+});
+document.addEventListener("change", async function (e) {
+  var s = e.target.closest("[data-statut]");
+  if (!s) return;
+  await api("statut", { contact_id: s.dataset.statut, statut: s.value });
+  var c = S.data.contacts.find(function (x) { return x.id === s.dataset.statut; }); if (c) c.statut = s.value;
+  afficher();
+});
+
+$("btnConnexion").onclick = connexion;
+$("code").addEventListener("keydown", function (e) { if (e.key === "Enter") connexion(); });
+$("montant").oninput = majRepartition;
+$("smsAnnuler").onclick = function () { $("dlgSms").close(); };
+$("smsEnvoyer").onclick = async function () {
+  this.disabled = true;
+  var j = await api("sms", { contact_id: S.smsContact.id, texte: $("smsTexte").value });
+  $("smsMsg").className = j.ok ? "ok" : "err"; $("smsMsg").textContent = j.ok ? "SMS envoyé." : "Envoi impossible.";
+  this.disabled = false; if (j.ok) setTimeout(function () { $("dlgSms").close(); }, 900);
+};
+$("btnAppro").onclick = async function () {
+  var j = await api("approvisionner", { montant: $("montant").value });
+  if (j.lien) { window.open(j.lien, "_blank"); $("msgAppro").className = "ok"; $("msgAppro").textContent = "Page de paiement ouverte. Votre solde sera crédité dès réception."; }
+  else { $("msgAppro").className = "ok"; $("msgAppro").textContent = "Demande envoyée : nous vous envoyons votre lien de paiement par SMS."; }
+};
+$("btnReglages").onclick = async function () {
+  var j = await api("reglages", { reglages: {
+    metiers: $("rMetiers").value, zone: $("rZone").value, rayon_km: Number($("rRayon").value) || 30,
+    budget_jour: Number($("rBudget").value) || 10, horaires: $("rHoraires").value,
+    mots_cles_plus: $("rPlus").value, mots_cles_moins: $("rMoins").value } });
+  $("msgReglages").className = j.ok ? "ok" : "err"; $("msgReglages").textContent = j.ok ? "Réglages enregistrés." : "Erreur, réessayez.";
+};
+$("btnRapport").onclick = async function () {
+  this.disabled = true; $("rapport").textContent = "Analyse en cours…";
+  var j = await api("compte_rendu"); $("rapport").textContent = j.texte || "Compte rendu indisponible.";
+  this.disabled = false;
+};
+
+(function init() {
+  var p = new URLSearchParams(location.search);
+  $("slug").value = p.get("a") || memo("artisan_slug") || "";
+  var code = memo("artisan_code");
+  if ($("slug").value && code) { $("code").value = code; connexion(); }
+})();
+</script>
+</body>
+</html>
