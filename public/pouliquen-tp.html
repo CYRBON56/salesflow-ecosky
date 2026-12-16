@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POULIQUEN TP – Terrassement, assainissement et drainage à Plérin (22)</title>
+<meta name="description" content="POULIQUEN TP à Plérin, près de Saint-Brieuc : terrassement, assainissement individuel et collectif, drainage. Plus de 15 ans d'expérience. Devis gratuit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --jaune:#f2b705; --jaune-f:#d99e00; --noir:#16181b; --gris:#2a2d31;
+    --texte:#1d1f22; --doux:#5d636b; --fond:#f6f4ef; --blanc:#fff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:Inter,system-ui,sans-serif;color:var(--texte);background:var(--fond);line-height:1.55}
+  h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1}
+  a{color:inherit}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+
+  /* Barre du haut */
+  .top{position:sticky;top:0;z-index:20;background:var(--noir);color:#fff}
+  .top .wrap{display:flex;align-items:center;justify-content:space-between;height:62px;gap:12px}
+  .logo{font-family:Archivo;font-weight:900;font-size:20px;letter-spacing:.5px}
+  .logo span{color:var(--jaune)}
+  .tel{display:inline-flex;align-items:center;gap:8px;background:var(--jaune);color:var(--noir);
+       font-weight:700;text-decoration:none;padding:10px 16px;border-radius:6px;white-space:nowrap}
+  .tel:hover{background:var(--jaune-f)}
+
+  /* Hero */
+  .hero{position:relative;color:#fff;min-height:560px;display:flex;align-items:flex-end;
+        background:linear-gradient(180deg,rgba(22,24,27,.15) 0%,rgba(22,24,27,.85) 75%),
+                   url(/pouliquen/terrassement-2.jpg) center/cover}
+  .hero .wrap{padding-bottom:56px;padding-top:120px}
+  .tag{display:inline-block;background:var(--jaune);color:var(--noir);font-weight:700;font-size:13px;
+       padding:5px 10px;border-radius:4px;text-transform:uppercase;letter-spacing:.6px}
+  .hero h1{font-size:clamp(34px,6vw,62px);font-weight:900;margin:16px 0 14px;max-width:760px}
+  .hero p{font-size:19px;max-width:620px;color:#e8e8e8}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+  .btn{display:inline-block;padding:15px 22px;border-radius:6px;font-weight:700;text-decoration:none;font-size:16px}
+  .btn-j{background:var(--jaune);color:var(--noir)}
+  .btn-j:hover{background:var(--jaune-f)}
+  .btn-b{border:2px solid #fff;color:#fff}
+  .btn-b:hover{background:#fff;color:var(--noir)}
+
+  /* Bandeau atouts */
+  .atouts{background:var(--noir);color:#fff}
+  .atouts .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#33373c}
+  .atouts div{background:var(--noir);padding:22px 18px}
+  .atouts b{display:block;font-family:Archivo;font-size:22px;color:var(--jaune)}
+  .atouts span{font-size:14px;color:#c9cbce}
+
+  /* Sections métiers */
+  section.metier{padding:72px 0;border-bottom:1px solid #e3ded3}
+  section.metier:nth-of-type(even){background:var(--blanc)}
+  .metier .wrap{display:grid;grid-template-columns:1.15fr 1fr;gap:44px;align-items:center}
+  .metier.inv .carousel{order:2}
+  .num{font-family:Archivo;font-weight:900;color:var(--jaune);font-size:15px;letter-spacing:1px}
+  .metier h2{font-size:clamp(28px,3.6vw,40px);margin:8px 0 14px}
+  .metier p{color:var(--doux);font-size:17px}
+  .metier ul{list-style:none;margin:18px 0 22px}
+  .metier li{padding:7px 0 7px 28px;position:relative;font-weight:500}
+  .metier li::before{content:"";position:absolute;left:0;top:13px;width:14px;height:10px;
+       border-left:3px solid var(--jaune-f);border-bottom:3px solid var(--jaune-f);transform:rotate(-45deg)}
+  .lien{font-weight:700;color:var(--noir);text-decoration:none;border-bottom:3px solid var(--jaune)}
+
+  /* Carrousel */
+  .carousel{position:relative;border-radius:10px;overflow:hidden;background:#ddd;box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}
+  .track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .track::-webkit-scrollbar{display:none}
+  .track figure{flex:0 0 100%;scroll-snap-align:start;position:relative;aspect-ratio:4/3}
+  .track img{width:100%;height:100%;object-fit:cover;display:block}
+  .track figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 16px 12px;color:#fff;font-size:14px;
+       background:linear-gradient(0deg,rgba(0,0,0,.7),transparent)}
+  .nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:0;
+       background:rgba(255,255,255,.92);font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .nav:hover{background:var(--jaune)}
+  .prev{left:12px}.next{right:12px}
+  .dots{position:absolute;right:14px;top:14px;display:flex;gap:6px}
+  .dots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.55)}
+  .dots i.on{background:var(--jaune)}
+
+  /* Formulaire */
+  #devis{background:var(--noir);color:#fff;padding:80px 0}
+  #devis .wrap{display:grid;grid-template-columns:1fr 1.1fr;gap:48px}
+  #devis h2{font-size:clamp(30px,4vw,44px);margin-bottom:14px}
+  #devis p{color:#c9cbce;font-size:17px}
+  .coord{margin-top:26px;display:grid;gap:10px;font-size:16px}
+  .coord a{color:var(--jaune);text-decoration:none;font-weight:600}
+  form{background:#fff;color:var(--texte);border-radius:10px;padding:28px;display:grid;gap:14px}
+  .ligne{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  label{font-size:14px;font-weight:600;display:grid;gap:6px}
+  input,select,textarea{font:inherit;padding:12px;border:1.5px solid #cfd2d6;border-radius:6px;background:#fff}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--jaune-f);box-shadow:0 0 0 3px rgba(242,183,5,.25)}
+  textarea{min-height:110px;resize:vertical}
+  .piege{position:absolute;left:-9999px}
+  form button{background:var(--jaune);border:0;padding:16px;border-radius:6px;font-weight:700;font-size:17px;cursor:pointer}
+  form button:hover{background:var(--jaune-f)}
+  form button[disabled]{opacity:.6;cursor:wait}
+  .rgpd{font-size:12px;color:var(--doux)}
+  .msg{padding:14px;border-radius:6px;font-weight:600;display:none}
+  .msg.ok{display:block;background:#e7f6e9;color:#1d6b2a}
+  .msg.err{display:block;background:#fdecec;color:#9b1c1c}
+
+  footer{background:#0e0f11;color:#8b9096;font-size:13px;padding:26px 0}
+  footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
+  .appel-mobile{display:none}
+  @media (max-width:860px){
+    .atouts .wrap{grid-template-columns:1fr 1fr}
+    .metier .wrap,#devis .wrap{grid-template-columns:1fr}
+    .metier.inv .carousel{order:0}
+    .ligne{grid-template-columns:1fr}
+    .hero{min-height:500px}
+    .top .tel span{display:none}
+    .appel-mobile{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;text-align:center;
+      background:var(--jaune);color:var(--noir);font-weight:700;padding:15px;border-radius:8px;text-decoration:none;
+      box-shadow:0 8px 24px rgba(0,0,0,.35)}
+    footer{padding-bottom:90px}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="logo">POULIQUEN <span>TP</span></div>
+    <a class="tel" href="tel:+33698076543">📞 <span>06 98 07 65 43</span></a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <span class="tag">Plérin · Saint-Brieuc · Côtes-d'Armor</span>
+    <h1>Terrassement, assainissement et drainage, faits proprement.</h1>
+    <p>Plus de 15 ans d'expérience sur les chantiers de particuliers et de professionnels en Bretagne. Nos propres engins, un interlocuteur unique, du premier coup de pelle à la remise en état.</p>
+    <div class="cta">
+      <a class="btn btn-j" href="#devis">Demander un devis gratuit</a>
+      <a class="btn btn-b" href="tel:+33698076543">Appeler le 06 98 07 65 43</a>
+    </div>
+  </div>
+</section>
+
+<div class="atouts">
+  <div class="wrap">
+    <div><b>15 ans+</b><span>d'expérience en travaux publics</span></div>
+    <div><b>Engins</b><span>pelles, dumper et camion en propre</span></div>
+    <div><b>Devis</b><span>gratuit, après visite sur place</span></div>
+    <div><b>Local</b><span>basé à Plérin (22190)</span></div>
+  </div>
+</div>
+
+<section class="metier" id="terrassement">
+  <div class="wrap">
+    <div class="carousel" data-carousel>
+      <div class="track">
+        <figure><img src="/pouliquen/terrassement-2.jpg" alt="Pelle Yanmar en terrassement sur un terrain en pente face à la mer" loading="lazy"><figcaption>Terrassement et nivellement d'un terrain en pente</figcaption></figure>
+        <figure><img src="/pouliquen/terrassement-3.jpg" alt="Mini-pelle POULIQUEN TP en décapage de terrain" loading="lazy"><figcaption>Décapage et création d'accès</figcaption></figure>
+        <figure><img src="/pouliquen/terrassement-1.jpg" alt="Camion et porte-engin POULIQUEN TP avec pelle Yanmar" loading="lazy"><figcaption>Nos engins livrés sur votre chantier</figcaption></figure>
+      </div>
+      <button class="nav prev" aria-label="Photo précédente">‹</button>
+      <button class="nav next" aria-label="Photo suivante">›</button>
+      <div class="dots"></div>
+    </div>
+    <div>
+      <div class="num">01 — TERRASSEMENT</div>
+      <h2>Terrassement</h2>
+      <p>Préparation de terrain avant construction, accès, plateformes ou aménagement extérieur : on déplace la terre là où il faut, au bon niveau.</p>
+      <ul>
+        <li>Décapage, déblai et remblai</li>
+        <li>Fondations, plateformes et accès</li>
+        <li>Nivellement et terrains en pente</li>
+        <li>Location d'engins avec chauffeur</li>
+      </ul>
+      <a class="lien" href="#devis">Chiffrer mon terrassement →</a>
+    </div>
+  </div>
+</section>
+
+<section class="metier inv" id="assainissement-individuel">
+  <div class="wrap">
+    <div class="carousel" data-carousel>
+      <div class="track">
+        <figure><img src="/pouliquen/micro-station.jpg" alt="Installation d'une filière d'assainissement individuel avec regards" loading="lazy"><figcaption>Pose d'une filière compacte et de ses regards</figcaption></figure>
+        <figure><img src="/pouliquen/filtre-sable.jpg" alt="Filtre à sable en cours de réalisation" loading="lazy"><figcaption>Filtre à sable en cours de réalisation</figcaption></figure>
+      </div>
+      <button class="nav prev" aria-label="Photo précédente">‹</button>
+      <button class="nav next" aria-label="Photo suivante">›</button>
+      <div class="dots"></div>
+    </div>
+    <div>
+      <div class="num">02 — ASSAINISSEMENT INDIVIDUEL</div>
+      <h2>Assainissement individuel</h2>
+      <p>Création ou réhabilitation de votre installation, selon l'étude de sol et en lien avec le SPANC, pour une maison non raccordée au tout-à-l'égout.</p>
+      <ul>
+        <li>Fosse toutes eaux, filtre à sable, épandage</li>
+        <li>Filières compactes et micro-stations</li>
+        <li>Mise en conformité lors d'une vente</li>
+        <li>Postes de relevage</li>
+      </ul>
+      <a class="lien" href="#devis">Chiffrer mon assainissement →</a>
+    </div>
+  </div>
+</section>
+
+<section class="metier" id="assainissement-collectif">
+  <div class="wrap">
+    <div class="carousel" data-carousel>
+      <div class="track">
+        <figure><img src="/pouliquen/terrassement-1.jpg" alt="Camion et pelle POULIQUEN TP" loading="lazy"><figcaption>Tranchées et raccordements au réseau</figcaption></figure>
+        <figure><img src="/pouliquen/terrassement-3.jpg" alt="Mini-pelle POULIQUEN TP" loading="lazy"><figcaption>Intervention en mini-pelle, même en accès difficile</figcaption></figure>
+      </div>
+      <button class="nav prev" aria-label="Photo précédente">‹</button>
+      <button class="nav next" aria-label="Photo suivante">›</button>
+      <div class="dots"></div>
+    </div>
+    <div>
+      <div class="num">03 — ASSAINISSEMENT COLLECTIF</div>
+      <h2>Assainissement collectif</h2>
+      <p>Votre rue passe au tout-à-l'égout ? On réalise le raccordement de votre maison au réseau public, de la sortie des eaux usées jusqu'à la boîte de branchement.</p>
+      <ul>
+        <li>Raccordement au réseau public</li>
+        <li>Tranchées et canalisations</li>
+        <li>Séparation eaux usées / eaux pluviales</li>
+        <li>Neutralisation de l'ancienne fosse</li>
+      </ul>
+      <a class="lien" href="#devis">Chiffrer mon raccordement →</a>
+    </div>
+  </div>
+</section>
+
+<section class="metier inv" id="drainage">
+  <div class="wrap">
+    <div class="carousel" data-carousel>
+      <div class="track">
+        <figure><img src="/pouliquen/drainage-1.jpg" alt="Drains posés dans le sable avec regard de répartition" loading="lazy"><figcaption>Drains et regard de répartition</figcaption></figure>
+        <figure><img src="/pouliquen/filtre-sable.jpg" alt="Drains recouverts de géotextile" loading="lazy"><figcaption>Drains sous géotextile avant remblai</figcaption></figure>
+      </div>
+      <button class="nav prev" aria-label="Photo précédente">‹</button>
+      <button class="nav next" aria-label="Photo suivante">›</button>
+      <div class="dots"></div>
+    </div>
+    <div>
+      <div class="num">04 — DRAINAGE</div>
+      <h2>Drainage</h2>
+      <p>Humidité dans les murs, terrain gorgé d'eau, sous-sol qui prend l'eau : un drainage bien posé éloigne l'eau de la maison pour de bon.</p>
+      <ul>
+        <li>Drainage périphérique de maison</li>
+        <li>Étanchéité de soubassement</li>
+        <li>Drainage de terrain</li>
+        <li>Gestion des eaux pluviales</li>
+      </ul>
+      <a class="lien" href="#devis">Chiffrer mon drainage →</a>
+    </div>
+  </div>
+</section>
+
+<section id="devis">
+  <div class="wrap">
+    <div>
+      <h2>Votre devis gratuit</h2>
+      <p>Décrivez votre projet en quelques mots. Stéphane Pouliquen vous rappelle rapidement pour en parler et passer voir le terrain.</p>
+      <div class="coord">
+        <div>📞 <a href="tel:+33698076543">06 98 07 65 43</a></div>
+        <div>✉️ <a href="mailto:pouliquen.tp@orange.fr">pouliquen.tp@orange.fr</a></div>
+        <div>📍 5 rue Victor Hugo, 22190 Plérin</div>
+      </div>
+    </div>
+    <form id="form-devis" novalidate>
+      <div class="ligne">
+        <label>Nom *<input name="nom" required autocomplete="name"></label>
+        <label>Téléphone *<input name="telephone" type="tel" required autocomplete="tel"></label>
+      </div>
+      <div class="ligne">
+        <label>E-mail<input name="email" type="email" autocomplete="email"></label>
+        <label>Commune du chantier<input name="commune"></label>
+      </div>
+      <label>Type de travaux
+        <select name="travaux">
+          <option>Terrassement</option>
+          <option>Assainissement individuel</option>
+          <option>Assainissement collectif (raccordement)</option>
+          <option>Drainage</option>
+          <option>Autre</option>
+        </select>
+      </label>
+      <label>Votre projet<textarea name="message" placeholder="Ex. : raccordement au tout-à-l'égout, maison de 1980, environ 20 m de tranchée…"></textarea></label>
+      <input class="piege" name="site_web" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button type="submit">Envoyer ma demande</button>
+      <div class="msg" id="msg" role="status"></div>
+      <p class="rgpd">Vos coordonnées servent uniquement à répondre à votre demande de devis. Elles ne sont ni revendues ni utilisées pour de la publicité.</p>
+    </form>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>© POULIQUEN TP – 5 rue Victor Hugo, 22190 Plérin</div>
+    <div>Page réalisée par Skyeco</div>
+  </div>
+</footer>
+
+<a class="appel-mobile" href="tel:+33698076543">📞 Appeler POULIQUEN TP</a>
+
+<script>
+document.querySelectorAll('[data-carousel]').forEach(function (c) {
+  var track = c.querySelector('.track');
+  var slides = track.children;
+  var dots = c.querySelector('.dots');
+  for (var i = 0; i < slides.length; i++) dots.appendChild(document.createElement('i'));
+  function idx() { return Math.round(track.scrollLeft / track.clientWidth); }
+  function maj() { [].forEach.call(dots.children, function (d, i) { d.className = i === idx() ? 'on' : ''; }); }
+  function aller(n) { n = (n + slides.length) % slides.length; track.scrollTo({ left: n * track.clientWidth, behavior: 'smooth' }); }
+  c.querySelector('.prev').onclick = function () { aller(idx() - 1); };
+  c.querySelector('.next').onclick = function () { aller(idx() + 1); };
+  track.addEventListener('scroll', function () { requestAnimationFrame(maj); });
+  maj();
+  var auto = setInterval(function () { aller(idx() + 1); }, 5000);
+  c.addEventListener('pointerdown', function () { clearInterval(auto); });
+});
+
+document.getElementById('form-devis').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var f = e.target, msg = document.getElementById('msg'), btn = f.querySelector('button');
+  var data = Object.fromEntries(new FormData(f));
+  if (!data.nom.trim() || !data.telephone.trim()) {
+    msg.className = 'msg err'; msg.textContent = 'Merci d’indiquer au moins votre nom et votre téléphone.'; return;
+  }
+  btn.disabled = true; btn.textContent = 'Envoi…';
+  try {
+    var r = await fetch('/api/contact-pouliquen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    var j = await r.json();
+    if (!j.ok) throw new Error(j.erreur || 'Erreur');
+    f.reset();
+    msg.className = 'msg ok'; msg.textContent = 'Merci ! Votre demande est bien partie, nous vous rappelons rapidement.';
+    if (window.gtag) gtag('event', 'conversion_devis');
+  } catch (err) {
+    msg.className = 'msg err'; msg.textContent = 'L’envoi n’a pas fonctionné. Appelez-nous au 06 98 07 65 43.';
+  }
+  btn.disabled = false; btn.textContent = 'Envoyer ma demande';
+});
+</script>
+</body>
+</html>
