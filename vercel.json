@@ -35,6 +35,10 @@
     {
       "path": "/api/cron/sync-google-ads",
       "schedule": "7 * * * *"
+    },
+    {
+      "path": "/api/cron/rappel-essai-devis",
+      "schedule": "23 8 * * *"
     }
   ],
   "rewrites": [

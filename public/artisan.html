@@ -52,7 +52,8 @@
   dialog::backdrop{background:rgba(0,0,0,.45)}
   .ligne{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}
   .detail{font-size:13px;color:var(--g);margin-top:4px}
-  nav{grid-template-columns:repeat(5,1fr)}
+  nav{grid-template-columns:repeat(6,1fr)}
+  nav button{font-size:11px;padding:9px 2px}
   .contact .haut{cursor:pointer}
   .retour{background:none;padding:0 0 12px;font-weight:700;color:var(--g)}
   .info{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:15px}
@@ -102,6 +103,31 @@
       <div class="chiffre"><b id="kNouveaux">0</b><span>à rappeler</span></div>
     </div>
     <div id="listeContacts"></div>
+  </section>
+
+  <!-- Devis : offre d'essai, abonnement et liste -->
+  <section id="vDevisAccueil" class="hidden">
+    <div class="card" id="devisOffre">
+      <h2>📄 Vos devis à signer en 2 minutes</h2>
+      <ul style="padding-left:18px;font-size:15px;line-height:1.7;margin:6px 0 12px">
+        <li>🎤 Vous dictez le chantier, l'IA le chiffre avec <b>vos prix</b></li>
+        <li>🧾 PDF avec votre logo, SIRET, TVA, RIB, acompte et validité</li>
+        <li>📲 Envoi au client par <b>SMS et mail</b>, signature au doigt</li>
+        <li>🔔 Vous êtes prévenu dès qu'il signe</li>
+      </ul>
+      <div style="background:#fff8dc;border-radius:10px;padding:12px;font-size:15px;margin-bottom:12px"><b>Essai gratuit 30 jours</b>, sans engagement.<br>Ensuite <b>19,90 € HT / mois</b> pour 20 devis par mois.</div>
+      <button class="big" id="btnEssai">Essayer gratuitement</button>
+    </div>
+    <div id="devisActif" class="hidden">
+      <div class="card">
+        <div id="devisAbo" style="font-size:15px;margin-bottom:10px"></div>
+        <button class="big hidden" id="btnAboDevis">S'abonner : 19,90 € HT / mois</button>
+        <label style="margin-top:6px">Nouveau devis pour<select id="devisClient"></select></label>
+        <button class="big" id="btnNouveauDevis">➕ Nouveau devis</button>
+        <div id="devisMsg"></div>
+      </div>
+      <div class="card"><h2>Mes devis</h2><div id="devisListe"><div class="detail">Chargement…</div></div></div>
+    </div>
   </section>
 
   <!-- Annonce et mots-clés -->
@@ -260,6 +286,7 @@
 
 <nav id="nav" class="hidden">
   <button data-v="vContacts" class="on"><span>👥</span>Contacts</button>
+  <button data-v="vDevisAccueil"><span>📄</span>Devis</button>
   <button data-v="vAnnonce"><span>📣</span>Annonce</button>
   <button data-v="vSolde"><span>💶</span>Solde</button>
   <button data-v="vReglages"><span>⚙️</span>Réglages</button>
@@ -339,13 +366,14 @@ async function connexion() {
   $("btnConnexion").disabled = false;
 }
 
-var VUES = ["vContacts", "vAnnonce", "vFiche", "vDevis", "vSolde", "vReglages", "vRapport"];
+var VUES = ["vContacts", "vDevisAccueil", "vAnnonce", "vFiche", "vDevis", "vSolde", "vReglages", "vRapport"];
 function voir(v) {
   VUES.forEach(function (id) { $(id).classList.toggle("hidden", id !== v); });
   var onglet = (v === "vFiche" || v === "vDevis") ? "vContacts" : v;
   document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === onglet); });
   window.scrollTo(0, 0);
   if (v === "vAnnonce") chargerPub();
+  if (v === "vDevisAccueil") chargerDevisAccueil();
 }
 
 function afficher() {
@@ -444,6 +472,8 @@ function ouvrirSms(c, rdv) {
 
 // ---------- Devis ----------
 function ouvrirDevis(id) {
+  var ab = S.data.artisan.abonnement || {};
+  if (ab.non_commence || ab.actif === false) { voir("vDevisAccueil"); return; }
   var c = S.data.contacts.find(function (x) { return x.id === id; }) || S.fiche || {};
   S.devisContact = c; S.ficheId = c.id;
   $("dNom").textContent = c.nom || "";
@@ -745,9 +775,43 @@ async function lancerCoach(actualiser) {
 }
 $("btnCoach").onclick = function () { lancerCoach(false); };
 
+// ---------- Onglet Devis ----------
+function etatDevisUI(ab) {
+  ab = ab || {};
+  $("devisOffre").classList.toggle("hidden", !ab.non_commence);
+  $("devisActif").classList.toggle("hidden", !!ab.non_commence);
+  $("devisAbo").textContent = texteAbo(ab);
+  $("btnAboDevis").classList.toggle("hidden", !!ab.non_commence || (ab.actif && ab.essai === false));
+  $("btnNouveauDevis").disabled = !ab.actif;
+  $("devisClient").innerHTML = (S.data.contacts || []).map(function (c) { return '<option value="' + c.id + '">' + esc(c.nom) + (c.commune ? " – " + esc(c.commune) : "") + '</option>'; }).join("") || '<option value="">Aucun contact pour le moment</option>';
+}
+async function chargerDevisAccueil() {
+  etatDevisUI(S.data.artisan.abonnement);
+  if ((S.data.artisan.abonnement || {}).non_commence) return;
+  var j = await api("devis_liste");
+  if (!j.ok) return;
+  S.data.artisan.abonnement = j.abonnement; etatDevisUI(j.abonnement);
+  var noms = {}; (S.data.contacts || []).forEach(function (c) { noms[c.id] = c.nom; });
+  $("devisListe").innerHTML = j.devis.length ? j.devis.map(function (d) {
+    var etat = d.statut === "signé" ? "✅ signé le " + new Date(d.signe_le).toLocaleDateString("fr-FR") : d.statut === "envoyé" ? "📤 envoyé le " + new Date(d.envoye_le).toLocaleDateString("fr-FR") : "brouillon";
+    return '<div class="ligne" style="align-items:center"><span><b>' + esc(d.numero) + '</b> · ' + esc(noms[d.contact_id] || "") + '<div class="detail">' + euro(d.total_ttc) + ' TTC · ' + etat + '</div></span>' +
+      '<span style="display:flex;gap:6px"><a class="btn" style="padding:8px 10px;font-size:14px" target="_blank" href="/api/devis-artisan?t=' + d.token + '&pdf=1">PDF</a>' +
+      (d.statut !== "signé" ? '<button class="sec" style="padding:8px 10px;font-size:14px" data-renvoyer="' + d.id + '">Envoyer</button>' : "") + '</span></div>';
+  }).join("") : '<div class="detail">Aucun devis pour le moment : choisissez un client et touchez « Nouveau devis ».</div>';
+}
+$("btnEssai").onclick = async function () {
+  this.disabled = true;
+  var j = await api("essai_demarrer");
+  this.disabled = false;
+  if (j.ok) { S.data.artisan.abonnement = j.abonnement; chargerDevisAccueil(); $("devisMsg").className = "ok"; $("devisMsg").textContent = "🎁 Essai gratuit activé pour 30 jours. Pensez à remplir vos informations (Réglages) avant votre premier devis."; }
+};
+$("btnNouveauDevis").onclick = function () { var id = $("devisClient").value; if (!id) { $("devisMsg").className = "err"; $("devisMsg").textContent = "Choisissez d'abord un client."; return; } ouvrirDevis(id); };
+$("btnAboDevis").onclick = function () { sAbonner(); };
+
 // ---------- Abonnement devis ----------
 function texteAbo(ab) {
   if (!ab) return "";
+  if (ab.non_commence) return "Essai gratuit de 30 jours disponible : onglet 📄 Devis.";
   if (ab.essai) return "🎁 Essai gratuit : encore " + ab.jours_essai_restants + " jour(s) · " + ab.utilises + "/" + ab.quota + " devis ce mois";
   if (ab.actif) return "✅ Abonné jusqu'au " + new Date(ab.abonne_jusquau).toLocaleDateString("fr-FR") + " · " + ab.utilises + "/" + ab.quota + " devis ce mois";
   return "⛔ Essai terminé : abonnez-vous pour continuer (19,90 € HT/mois, 20 devis).";

@@ -17,7 +17,11 @@ const PRIX_ABONNEMENT_HT = 19.9, DEVIS_PAR_MOIS = 20, JOURS_ESSAI = 30;
 // Abonnement devis : 30 jours d'essai puis 19,90 € HT/mois pour 20 devis/mois
 async function etatAbonnement(artisan) {
   const maintenant = Date.now();
-  const debutEssai = new Date(artisan.essai_debut || artisan.created_at || maintenant).getTime();
+  const finAbo0 = artisan.abonnement_jusquau ? new Date(artisan.abonnement_jusquau + "T23:59:59").getTime() : 0;
+  if (!artisan.essai_debut && finAbo0 < maintenant) {
+    return { non_commence: true, essai: false, actif: false, utilises: 0, quota: DEVIS_PAR_MOIS, prix_ht: PRIX_ABONNEMENT_HT, jours_essai: JOURS_ESSAI, jours_essai_restants: 0, abonne_jusquau: null };
+  }
+  const debutEssai = new Date(artisan.essai_debut || maintenant).getTime();
   const finEssai = debutEssai + JOURS_ESSAI * 86400000;
   const finAbo = artisan.abonnement_jusquau ? new Date(artisan.abonnement_jusquau + "T23:59:59").getTime() : 0;
   const debutMois = new Date(); debutMois.setDate(1); debutMois.setHours(0, 0, 0, 0);
@@ -26,7 +30,7 @@ async function etatAbonnement(artisan) {
   const essai = maintenant < finEssai && finAbo < maintenant;
   const actif = maintenant < finEssai || maintenant < finAbo;
   return {
-    essai, actif, utilises, quota: DEVIS_PAR_MOIS, prix_ht: PRIX_ABONNEMENT_HT,
+    non_commence: false, essai, actif, utilises, quota: DEVIS_PAR_MOIS, prix_ht: PRIX_ABONNEMENT_HT, jours_essai: JOURS_ESSAI,
     jours_essai_restants: essai ? Math.ceil((finEssai - maintenant) / 86400000) : 0,
     abonne_jusquau: artisan.abonnement_jusquau || null,
   };
@@ -289,6 +293,20 @@ export default async function handler(req, res) {
       } catch (e) { return res.status(502).json({ ok: false, erreur: "L'IA n'a pas compris, reformulez." }); }
     }
 
+    if (b.action === "essai_demarrer") {
+      if (!artisan.essai_debut) {
+        artisan.essai_debut = new Date().toISOString();
+        await sb(`artisans_clients?id=eq.${id}&essai_debut=is.null`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ essai_debut: artisan.essai_debut }) });
+        await envoyerMail({ to: EMAIL_RMS, subject: `Essai devis démarré : ${artisan.entreprise}`, html: `<p><b>${esc(artisan.entreprise)}</b> a démarré son essai gratuit de 30 jours du module devis.</p>` });
+      }
+      return res.json({ ok: true, abonnement: await etatAbonnement(artisan) });
+    }
+
+    if (b.action === "devis_liste") {
+      const liste = await sb(`artisan_devis?artisan_id=eq.${id}&order=created_at.desc&limit=200&select=${DEVIS_CHAMPS}`);
+      return res.json({ ok: true, devis: liste || [], abonnement: await etatAbonnement(artisan) });
+    }
+
     if (b.action === "abonnement") {
       const rows = await sb("app_secrets?cle=eq.lien_abonnement_devis&select=valeur");
       await envoyerMail({ to: EMAIL_RMS, subject: `Abonnement devis demandé : ${artisan.entreprise}`,
@@ -298,6 +316,7 @@ export default async function handler(req, res) {
 
     if (b.action === "devis_creer") {
       const abo = await etatAbonnement(artisan);
+      if (abo.non_commence) return res.status(402).json({ ok: false, code: "essai", erreur: "Démarrez votre essai gratuit de 30 jours dans l'onglet Devis." });
       if (!abo.actif) return res.status(402).json({ ok: false, code: "abonnement", erreur: "Votre essai gratuit est terminé : abonnez-vous (19,90 € HT/mois) pour continuer à faire des devis." });
       if (abo.utilises >= abo.quota) return res.status(402).json({ ok: false, code: "quota", erreur: `Vous avez utilisé vos ${abo.quota} devis du mois. Le compteur repart le 1er du mois.` });
       const manquent = mentionsManquantes(artisan, Number(b.acompte_pct) || 0);
