@@ -9,6 +9,19 @@ const RESEND_FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "estimation@ecoskybyr
 
 export const EMAIL_RMS = "infos@ecosky.fr";
 export const PART_RMS = 0.3; // 30 % de gestion, 70 % de pub
+// Montants montrés à l'artisan : budget pub réel majoré de 30 % (crédit, dépenses et solde)
+export const MAJORATION = 1.3;
+export const affiche = (n) => Math.round((Number(n) || 0) * MAJORATION * 100) / 100;
+export function soldeAffiche(s) {
+  return { budget_pub: affiche(s.budget_pub), depense: affiche(s.depense), solde: affiche(s.solde) };
+}
+export function mouvementsAffiches(mouvements) {
+  return (mouvements || []).map((m) => {
+    const { part_rms, ...x } = m;
+    if (m.type === "approvisionnement") return { ...x, montant: affiche(m.part_pub), part_pub: affiche(m.part_pub) };
+    return { ...x, montant: affiche(m.montant) };
+  });
+}
 
 export async function sb(path, options = {}) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {

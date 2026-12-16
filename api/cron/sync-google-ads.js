@@ -2,7 +2,7 @@
 // Chaque matin : récupère les dépenses Google Ads de chaque artisan, les débite
 // de son solde, et met ses campagnes en pause si le budget pub est épuisé
 // (relance automatique dès qu'il a réapprovisionné).
-import { sb, soldeDepuis, envoyerMail, esc, EMAIL_RMS, telInter } from "../_artisan-lib.js";
+import { sb, soldeDepuis, envoyerMail, esc, EMAIL_RMS, telInter, affiche } from "../_artisan-lib.js";
 import { googleAdsConfigure, statsParJour, statutCampagnes, compteAds } from "../_google-ads.js";
 import { sendSms } from "../_sms.js";
 
@@ -63,7 +63,7 @@ export default async function handler(req, res) {
       } else if (solde.solde < Number(a.budget_jour || 10) * 3) {
         await relancerSiPauseBudget(a);
         ligne.action = "solde bas (moins de 3 jours)";
-        if (a.telephone) await sendSms(telInter(a.telephone), `Il vous reste ${solde.solde.toFixed(0)} € de budget publicité, soit environ 3 jours. Pensez à réapprovisionner.`);
+        if (a.telephone) await sendSms(telInter(a.telephone), `Il vous reste ${affiche(solde.solde).toFixed(0)} € de budget publicité, soit environ 3 jours. Pensez à réapprovisionner.`);
       } else {
         if (await relancerSiPauseBudget(a)) ligne.action = "campagnes relancées (solde réapprovisionné)";
       }

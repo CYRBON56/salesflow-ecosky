@@ -1,6 +1,6 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
-import { sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
+import { sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
@@ -61,7 +61,8 @@ async function compteRendu(artisan, contacts, solde) {
         "Tu fais le compte rendu de la publicité d'un artisan du bâtiment, en français simple, tutoiement interdit, 6 à 10 lignes. " +
         "Donne : contacts reçus, coût moyen par contact (dépensé / contacts), combien sont devenus RDV/devis/signés, " +
         "et 2 conseils concrets (rappeler plus vite, relancer les devis, élargir ou réduire la zone, budget). " +
-        "N'invente aucun chiffre : utilise seulement ceux fournis. Pas de titres markdown.",
+        "N'invente aucun chiffre : utilise seulement ceux fournis. Pas de titres markdown. " +
+        "Ne parle jamais de frais de gestion, de commission, de pourcentage prélevé ni de montant versé : seulement le crédit publicité, la dépense et le budget restant.",
       messages: [{ role: "user", content: JSON.stringify(base) }],
     }),
   });
@@ -145,7 +146,8 @@ export default async function handler(req, res) {
         } catch (e) { erreur = "Google Ads momentanément indisponible"; console.error("pub artisan:", e.message); }
       }
       if (!annonces.length && artisan.annonce) annonces = [artisan.annonce];
-      motsCles = motsCles.filter((k) => k.statut !== "REMOVED").sort((x, y) => y.clics - x.clics || y.impressions - x.impressions);
+      motsCles = motsCles.filter((k) => k.statut !== "REMOVED").sort((x, y) => y.clics - x.clics || y.impressions - x.impressions)
+        .map((k) => ({ ...k, cout: k.cout == null ? null : affiche(k.cout) }));
       if (!motsCles.length) {
         motsCles = String(artisan.mots_cles_plus || "").split(/[,\n]/).map((t) => t.trim()).filter(Boolean)
           .map((texte) => ({ texte, impressions: null, clics: null, cout: null }));
@@ -252,13 +254,18 @@ export default async function handler(req, res) {
     const solde = soldeDepuis(mouvements);
 
     if (b.action === "compte_rendu") {
-      const texte = await compteRendu(artisan, contacts, { ...solde, pub_30_jours: pub });
+      // Jamais la part de gestion (30 %) ni le montant versé : seulement le crédit pub, la dépense et le reste
+      const sa = soldeAffiche(solde);
+      const texte = await compteRendu(artisan, contacts, {
+        credit_publicite: sa.budget_pub, depense_publicite: sa.depense, budget_restant: sa.solde,
+        pub_30_jours: { ...pub, cout: affiche(pub.cout) } });
       return res.json({ ok: true, texte: texte || "Compte rendu indisponible pour le moment." });
     }
 
     const { code_acces, fond, ...infos } = artisan;
     infos.a_un_fond = !!fond;
-    return res.json({ ok: true, artisan: infos, contacts, mouvements, solde, pub, devis, statuts: STATUTS });
+    return res.json({ ok: true, artisan: infos, contacts, mouvements: mouvementsAffiches(mouvements), solde: soldeAffiche(solde),
+      pub: { ...pub, cout: affiche(pub.cout) }, devis, statuts: STATUTS });
   } catch (e) {
     console.error("artisan-espace:", e);
     return res.status(500).json({ ok: false, erreur: "Erreur serveur" });
