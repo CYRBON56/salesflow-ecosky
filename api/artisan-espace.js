@@ -200,7 +200,13 @@ export default async function handler(req, res) {
       await envoyerMail({
         to: EMAIL_RMS,
         subject: `Approvisionnement demandé : ${artisan.entreprise}`,
-        html: `<p><b>${esc(artisan.entreprise)}</b> a cliqué sur « Approvisionner » (${esc(b.montant || "montant libre")} €).</p>`,
+        html: (() => {
+          const ht = Number(b.montant) || 0;
+          const txt = ht > 0
+            ? `${ht.toFixed(2)} € HT, soit ${(ht * 1.2).toFixed(2)} € TTC (TVA 20 % : ${(ht * 0.2).toFixed(2)} €)`
+            : "montant libre";
+          return `<p><b>${esc(artisan.entreprise)}</b> a cliqué sur « Approvisionner » : ${esc(txt)}.</p>`;
+        })(),
       });
       return res.json({ ok: true, lien: artisan.lien_paiement || null });
     }
