@@ -101,7 +101,7 @@ export async function devisPdf(devis, artisan, contact) {
   page.drawRectangle({ x: W / 2, y: y - 68, width: W / 2 - M, height: 72, color: clair });
   txt("Client", W / 2 + 10, y - 12, { bold: true, size: 10 });
   let yc = y - 26;
-  for (const l of [contact?.nom, contact?.commune, contact?.telephone, contact?.email].filter(Boolean)) {
+  for (const l of [contact?.nom, contact?.adresse, contact?.commune, contact?.telephone, contact?.email].filter(Boolean)) {
     txt(l, W / 2 + 10, yc, { size: 9 }); yc -= 12;
   }
   if (devis.objet) {

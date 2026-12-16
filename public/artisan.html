@@ -98,6 +98,7 @@
 
   <!-- Contacts -->
   <section id="vContacts" class="hidden">
+    <button type="button" data-nouveau-client style="width:100%;margin-bottom:12px">👤 Ajouter un client</button>
     <div class="chiffres" style="margin-bottom:12px">
       <div class="chiffre"><b id="kNb">0</b><span>contacts reçus</span></div>
       <div class="chiffre"><b id="kNouveaux">0</b><span>à rappeler</span></div>
@@ -123,6 +124,7 @@
         <div id="devisAbo" style="font-size:15px;margin-bottom:10px"></div>
         <button class="big hidden" id="btnAboDevis">S'abonner : 19,90 € HT / mois</button>
         <label style="margin-top:6px">Nouveau devis pour<select id="devisClient"></select></label>
+        <button type="button" class="sec" data-nouveau-client style="width:100%;margin-bottom:8px">👤 Nouveau client (hors pub)</button>
         <button class="big" id="btnNouveauDevis">➕ Nouveau devis</button>
         <div id="devisMsg"></div>
       </div>
@@ -299,6 +301,19 @@
   <button class="big" id="iosOk">J'ai compris</button>
 </dialog>
 
+<dialog id="dlgClient" style="width:min(96vw,460px)">
+  <h2>Nouveau client</h2>
+  <label>Nom et prénom *<input id="ncNom" autocomplete="off"></label>
+  <label>Téléphone<input id="ncTel" type="tel" inputmode="tel"></label>
+  <label>E-mail<input id="ncEmail" type="email" inputmode="email"></label>
+  <label>Adresse du chantier<input id="ncAdresse"></label>
+  <label>Commune<input id="ncCommune"></label>
+  <label>Travaux<input id="ncTravaux" placeholder="Ex. : raccordement tout-à-l'égout"></label>
+  <label class="case" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="ncDevis" checked style="width:20px;height:20px">Faire le devis tout de suite</label>
+  <div style="display:flex;gap:8px;margin-top:8px"><button class="big" id="ncCreer">Créer le client</button><button class="sec big" type="button" id="ncAnnuler">Annuler</button></div>
+  <div id="ncMsg"></div>
+</dialog>
+
 <dialog id="dlgPrix" style="width:min(98vw,620px)">
   <h2>Ma base de prix (HT)</h2>
   <p class="detail" style="margin-bottom:8px">Prix indicatifs de départ : ajustez-les à vos tarifs.</p>
@@ -442,6 +457,7 @@ function remplirFiche(c, messages, devis) {
   var lignes = [
     ["Téléphone", c.telephone ? '<a href="tel:' + esc(c.telephone) + '">' + esc(c.telephone) + '</a>' : ""],
     ["E-mail", c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ""],
+    ["Adresse", esc(c.adresse || "")],
     ["Commune", esc(c.commune || "")],
     ["Travaux", esc(c.travaux || "")],
     ["Reçu le", DATE(c.created_at)],
@@ -774,6 +790,22 @@ async function lancerCoach(actualiser) {
   $("btnCoach").disabled = false;
 }
 $("btnCoach").onclick = function () { lancerCoach(false); };
+
+// ---------- Nouveau client (hors pub) ----------
+document.addEventListener("click", function (e) {
+  if (!e.target.closest("[data-nouveau-client]")) return;
+  ["ncNom", "ncTel", "ncEmail", "ncAdresse", "ncCommune", "ncTravaux"].forEach(function (k) { $(k).value = ""; });
+  $("ncMsg").textContent = ""; $("ncCreer").disabled = false; $("dlgClient").showModal();
+});
+$("ncAnnuler").onclick = function () { $("dlgClient").close(); };
+$("ncCreer").onclick = async function () {
+  this.disabled = true;
+  var j = await api("contact_ajouter", { contact: { nom: $("ncNom").value, telephone: $("ncTel").value, email: $("ncEmail").value,
+    adresse: $("ncAdresse").value, commune: $("ncCommune").value, travaux: $("ncTravaux").value } });
+  if (!j.ok) { $("ncMsg").className = "err"; $("ncMsg").textContent = j.erreur || "Erreur, réessayez."; this.disabled = false; return; }
+  S.data.contacts.unshift(j.contact); afficher(); $("dlgClient").close();
+  if ($("ncDevis").checked) ouvrirDevis(j.contact.id); else ouvrirFiche(j.contact.id);
+};
 
 // ---------- Onglet Devis ----------
 function etatDevisUI(ab) {

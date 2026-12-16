@@ -168,6 +168,20 @@ export default async function handler(req, res) {
       return res.json({ ok: true });
     }
 
+    if (b.action === "contact_ajouter") {
+      // Client trouvé par l'artisan lui-même (hors pub)
+      const c = b.contact || {};
+      const nom = String(c.nom || "").trim().slice(0, 120);
+      if (nom.length < 2) return res.status(400).json({ ok: false, erreur: "Indiquez au moins le nom du client." });
+      const cree = await sb("artisan_contacts", { method: "POST", body: JSON.stringify({
+        artisan_id: id, nom, telephone: String(c.telephone || "").trim().slice(0, 30) || null,
+        email: String(c.email || "").trim().slice(0, 160) || null, adresse: String(c.adresse || "").trim().slice(0, 200) || null,
+        commune: String(c.commune || "").trim().slice(0, 80) || null, travaux: String(c.travaux || "").trim().slice(0, 200) || null,
+        message: String(c.message || "").trim().slice(0, 2000) || null, source: "ajout manuel", statut: "rdv", consentement: true,
+      }) });
+      return res.json({ ok: true, contact: cree[0] });
+    }
+
     if (b.action === "fiche") {
       const cid = encodeURIComponent(b.contact_id || "");
       const [c, messages, devis] = await Promise.all([

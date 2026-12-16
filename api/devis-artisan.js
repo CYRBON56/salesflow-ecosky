@@ -14,7 +14,7 @@ async function charger(t) {
   if (!d) return null;
   const [a, c] = await Promise.all([
     sb(`artisans_clients?id=eq.${d.artisan_id}&select=id,slug,entreprise,adresse,telephone,email,siret,tva_intra,assurance,logo,iban,bic,forme_juridique,rcs,conditions_paiement`),
-    d.contact_id ? sb(`artisan_contacts?id=eq.${d.contact_id}&select=id,nom,commune,telephone,email`) : [null],
+    d.contact_id ? sb(`artisan_contacts?id=eq.${d.contact_id}&select=id,nom,adresse,commune,telephone,email`) : [null],
   ]);
   return { devis: d, artisan: a?.[0] || {}, contact: c?.[0] || null };
 }
