@@ -141,6 +141,15 @@
     <button class="retour" id="devisRetour">← Retour à la fiche</button>
     <div class="card">
       <h2>Devis pour <span id="dNom"></span></h2>
+      <div style="background:#fff8dc;border-radius:10px;padding:12px;margin-bottom:12px">
+        <label style="margin-bottom:6px">🎤 Décrivez le chantier (au micro ou au clavier)
+          <textarea id="dDictee" placeholder="Ex. : raccordement tout-à-l'égout, tranchée de 25 mètres à 80 cm de profondeur, un regard, remise en état de la pelouse"></textarea></label>
+        <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px">
+          <button type="button" class="sec" id="dMicro">🎤 Parler</button>
+          <button type="button" id="dIa">✨ Créer les lignes avec mes prix</button>
+        </div>
+        <div id="dIaMsg" class="detail"></div>
+      </div>
       <label>Objet des travaux<input id="dObjet" placeholder="Ex. : raccordement au tout-à-l'égout"></label>
       <div id="dLignes"></div>
       <button class="sec" id="dAjouter" style="width:100%">+ Ajouter une ligne</button>
@@ -195,6 +204,9 @@
       <label>Jours et horaires de diffusion<input id="rHoraires" placeholder="Ex. : lundi-vendredi 7h-19h"></label>
       <label>Mots-clés à ajouter<textarea id="rPlus" placeholder="Ex. : raccordement tout à l'égout, drainage maison"></textarea></label>
       <label>Mots-clés à exclure<textarea id="rMoins" placeholder="Ex. : vidange, location, emploi"></textarea></label>
+      <h2 style="margin-top:18px">Ma base de prix</h2>
+      <p class="detail" style="margin-bottom:8px">Vos prix servent à chiffrer automatiquement les devis dictés.</p>
+      <button type="button" class="sec" id="btnPrix" style="width:100%">💶 Voir et modifier mes prix</button>
       <h2 style="margin-top:18px">Image de fond de l'appli</h2>
       <div class="apercuFond" id="apercuFond">Aucune image</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -242,6 +254,15 @@
   <h2>Installer l'appli sur iPhone</h2>
   <p style="margin:10px 0;font-size:16px;line-height:1.6">1. Touchez le bouton <b>Partager</b> ⬆️ en bas de Safari<br>2. Choisissez <b>« Sur l'écran d'accueil »</b><br>3. Touchez <b>Ajouter</b></p>
   <button class="big" id="iosOk">J'ai compris</button>
+</dialog>
+
+<dialog id="dlgPrix" style="width:min(98vw,620px)">
+  <h2>Ma base de prix (HT)</h2>
+  <p class="detail" style="margin-bottom:8px">Prix indicatifs de départ : ajustez-les à vos tarifs.</p>
+  <div id="prixListe" style="max-height:60vh;overflow:auto"></div>
+  <button type="button" class="sec" id="prixAjouter" style="width:100%;margin:8px 0">+ Ajouter un prix</button>
+  <div style="display:flex;gap:8px"><button class="big" id="prixEnregistrer">Enregistrer</button><button class="sec big" type="button" id="prixFermer">Fermer</button></div>
+  <div id="prixMsg"></div>
 </dialog>
 
 <dialog id="dlgAnnonce" style="width:min(96vw,520px)">
@@ -408,7 +429,7 @@ function ouvrirDevis(id) {
   S.devisContact = c; S.ficheId = c.id;
   $("dNom").textContent = c.nom || "";
   $("dObjet").value = c.travaux ? c.travaux + (c.commune ? " – " + c.commune : "") : "";
-  $("dLignes").innerHTML = ""; ajouterLigne(); $("dMsg").textContent = "";
+  $("dLignes").innerHTML = ""; ajouterLigne(); $("dMsg").textContent = ""; $("dDictee").value = ""; $("dIaMsg").textContent = "";
   $("dEnvoyer").disabled = $("dCreer").disabled = false;
   voir("vDevis");
 }
@@ -417,11 +438,14 @@ function ajouterLigne(l) {
   var div = document.createElement("div"); div.className = "lgn";
   div.innerHTML = '<label>Désignation<textarea data-k="designation" placeholder="Ex. : tranchée et raccordement, 25 ml">' + esc(l.designation || "") + '</textarea></label>' +
     '<div class="g3"><label>Quantité<input data-k="qte" inputmode="decimal" value="' + (l.qte || 1) + '"></label>' +
-    '<label>Unité<select data-k="unite"><option>u</option><option>ml</option><option>m²</option><option>m³</option><option>h</option><option>forfait</option></select></label>' +
-    '<label>Prix HT<input data-k="pu_ht" inputmode="decimal" placeholder="0"></label>' +
+    '<label>Unité<select data-k="unite"><option>u</option><option>ml</option><option>m²</option><option>m³</option><option>h</option><option>jour</option><option>forfait</option></select></label>' +
+    '<label>Prix HT<input data-k="pu_ht" inputmode="decimal" placeholder="0" value="' + (l.pu_ht ? String(l.pu_ht).replace(".", ",") : "") + '"' + (l.a_chiffrer ? ' style="border-color:#a11d1d"' : "") + '></label>' +
     '<label>TVA<select data-k="tva"><option value="10">10 %</option><option value="20">20 %</option><option value="5.5">5,5 %</option><option value="0">0 %</option></select></label></div>' +
     '<button class="sec" data-suppr style="margin-top:4px;padding:6px 10px;font-size:13px">Supprimer la ligne</button>';
-  $("dLignes").appendChild(div); calculer();
+  $("dLignes").appendChild(div);
+  if (l.unite) { var su = div.querySelector('[data-k="unite"]'); if (![].some.call(su.options, function (o) { return o.text === l.unite; })) su.add(new Option(l.unite)); su.value = l.unite; }
+  if (l.tva != null) div.querySelector('[data-k="tva"]').value = String(l.tva);
+  calculer();
 }
 function lignesDevis() {
   return Array.prototype.map.call(document.querySelectorAll("#dLignes .lgn"), function (div) {
@@ -692,6 +716,63 @@ async function lancerCoach(actualiser) {
   $("btnCoach").disabled = false;
 }
 $("btnCoach").onclick = function () { lancerCoach(false); };
+
+// ---------- Dictée et chiffrage IA ----------
+var Reco = window.SpeechRecognition || window.webkitSpeechRecognition, reco = null, ecoute = false;
+$("dMicro").onclick = function () {
+  if (!Reco) { $("dIaMsg").textContent = "Micro non disponible ici : utilisez le micro 🎤 de votre clavier dans la zone de texte."; $("dDictee").focus(); return; }
+  if (ecoute && reco) { reco.stop(); return; }
+  reco = new Reco(); reco.lang = "fr-FR"; reco.continuous = true; reco.interimResults = true;
+  var base = $("dDictee").value ? $("dDictee").value.trim() + " " : "";
+  reco.onresult = function (e) {
+    var t = ""; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+    $("dDictee").value = base + t;
+  };
+  reco.onend = function () { ecoute = false; $("dMicro").textContent = "🎤 Parler"; };
+  reco.onerror = function () { $("dIaMsg").textContent = "Micro refusé ou indisponible : autorisez le micro ou utilisez celui du clavier."; };
+  reco.start(); ecoute = true; $("dMicro").textContent = "⏹️ Stop";
+};
+$("dIa").onclick = async function () {
+  if (ecoute && reco) reco.stop();
+  this.disabled = true; $("dIaMsg").textContent = "Chiffrage en cours avec vos prix…";
+  try {
+    var j = await api("devis_ia", { texte: $("dDictee").value });
+    if (!j.ok) throw new Error(j.erreur);
+    if (j.objet) $("dObjet").value = j.objet;
+    $("dLignes").innerHTML = ""; j.lignes.forEach(function (l) { ajouterLigne(l); });
+    var aChiffrer = j.lignes.filter(function (l) { return l.a_chiffrer; }).length;
+    $("dIaMsg").textContent = j.lignes.length + " ligne(s) créée(s)." + (aChiffrer ? " ⚠️ " + aChiffrer + " ligne(s) sans prix (cadre rouge) : à compléter." : "") + (j.remarques ? " " + j.remarques : "") + " Vérifiez avant d'envoyer.";
+  } catch (e) { $("dIaMsg").textContent = (e && e.message) || "Erreur, réessayez."; }
+  this.disabled = false;
+};
+
+// ---------- Base de prix ----------
+function lignePrix(p) {
+  p = p || {};
+  var d = document.createElement("div"); d.className = "lgn"; d.style.padding = "8px";
+  d.innerHTML = '<input data-p="designation" placeholder="Désignation" value="' + esc(p.designation || "") + '" style="margin-bottom:6px">' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px">' +
+    '<input data-p="unite" placeholder="Unité" value="' + esc(p.unite || "u") + '">' +
+    '<input data-p="pu_ht" inputmode="decimal" placeholder="Prix HT" value="' + (p.pu_ht != null ? String(p.pu_ht).replace(".", ",") : "") + '">' +
+    '<select data-p="tva"><option value="10">10 %</option><option value="20">20 %</option><option value="5.5">5,5 %</option><option value="0">0 %</option></select>' +
+    '<button type="button" class="sec" data-suppr-prix style="padding:6px 10px">✕</button></div>';
+  d.querySelector('[data-p="tva"]').value = String(p.tva != null ? Number(p.tva) : 10);
+  $("prixListe").appendChild(d);
+}
+$("btnPrix").onclick = async function () {
+  $("prixListe").innerHTML = '<p class="detail">Chargement…</p>'; $("prixMsg").textContent = ""; $("dlgPrix").showModal();
+  var j = await api("prix"); $("prixListe").innerHTML = ""; (j.prix || []).forEach(lignePrix);
+};
+$("prixAjouter").onclick = function () { lignePrix(); $("prixListe").scrollTop = 1e6; };
+$("prixFermer").onclick = function () { $("dlgPrix").close(); };
+document.addEventListener("click", function (e) { var b = e.target.closest("[data-suppr-prix]"); if (b) b.closest(".lgn").remove(); });
+$("prixEnregistrer").onclick = async function () {
+  var prix = [].map.call(document.querySelectorAll("#prixListe .lgn"), function (d) {
+    var o = {}; d.querySelectorAll("[data-p]").forEach(function (el) { o[el.dataset.p] = el.value; }); return o;
+  });
+  var j = await api("prix_enregistrer", { prix: prix });
+  $("prixMsg").className = j.ok ? "ok" : "err"; $("prixMsg").textContent = j.ok ? j.nb + " prix enregistrés." : "Erreur, réessayez.";
+};
 
 (function init() {
   var p = new URLSearchParams(location.search);
