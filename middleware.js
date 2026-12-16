@@ -35,6 +35,7 @@ export const config = {
     "/api/campagnes-data",
     "/api/campagne-appels",
     "/api/pac-admin",
+    "/api/laposte-test-token",
   ],
 };
 // --- Connexion par page + cookie (ajouté le 19/11/2026) -------------------
