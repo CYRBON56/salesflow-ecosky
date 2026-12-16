@@ -208,7 +208,10 @@ export default async function handler(req, res) {
           return `<p><b>${esc(artisan.entreprise)}</b> a cliqué sur « Approvisionner » : ${esc(txt)}.</p>`;
         })(),
       });
-      return res.json({ ok: true, lien: artisan.lien_paiement || null });
+      // Un lien Qonto par montant (150, 300, 500 € HT…) ; sinon l'ancien lien unique
+      const liens = artisan.liens_paiement || {};
+      const lien = Object.keys(liens).length ? liens[String(Number(b.montant))] || null : artisan.lien_paiement || null;
+      return res.json({ ok: true, lien });
     }
 
     const { contacts, mouvements, pub, devis } = await charger();
