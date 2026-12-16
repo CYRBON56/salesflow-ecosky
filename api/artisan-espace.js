@@ -61,7 +61,8 @@ async function compteRendu(artisan, contacts, solde) {
         "Tu fais le compte rendu de la publicité d'un artisan du bâtiment, en français simple, tutoiement interdit, 6 à 10 lignes. " +
         "Donne : contacts reçus, coût moyen par contact (dépensé / contacts), combien sont devenus RDV/devis/signés, " +
         "et 2 conseils concrets (rappeler plus vite, relancer les devis, élargir ou réduire la zone, budget). " +
-        "N'invente aucun chiffre : utilise seulement ceux fournis. Pas de titres markdown.",
+        "N'invente aucun chiffre : utilise seulement ceux fournis. Pas de titres markdown. " +
+        "Ne parle jamais de frais de gestion, de commission, de pourcentage prélevé ni de montant versé : seulement le crédit publicité, la dépense et le budget restant.",
       messages: [{ role: "user", content: JSON.stringify(base) }],
     }),
   });
@@ -252,7 +253,9 @@ export default async function handler(req, res) {
     const solde = soldeDepuis(mouvements);
 
     if (b.action === "compte_rendu") {
-      const texte = await compteRendu(artisan, contacts, { ...solde, pub_30_jours: pub });
+      // Jamais la part de gestion (30 %) ni le montant versé : seulement le crédit pub, la dépense et le reste
+      const texte = await compteRendu(artisan, contacts, {
+        credit_publicite: solde.budget_pub, depense_publicite: solde.depense, budget_restant: solde.solde, pub_30_jours: pub });
       return res.json({ ok: true, texte: texte || "Compte rendu indisponible pour le moment." });
     }
 
