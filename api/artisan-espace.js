@@ -1,6 +1,6 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
-import { sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
+import { sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
@@ -146,7 +146,8 @@ export default async function handler(req, res) {
         } catch (e) { erreur = "Google Ads momentanément indisponible"; console.error("pub artisan:", e.message); }
       }
       if (!annonces.length && artisan.annonce) annonces = [artisan.annonce];
-      motsCles = motsCles.filter((k) => k.statut !== "REMOVED").sort((x, y) => y.clics - x.clics || y.impressions - x.impressions);
+      motsCles = motsCles.filter((k) => k.statut !== "REMOVED").sort((x, y) => y.clics - x.clics || y.impressions - x.impressions)
+        .map((k) => ({ ...k, cout: k.cout == null ? null : affiche(k.cout) }));
       if (!motsCles.length) {
         motsCles = String(artisan.mots_cles_plus || "").split(/[,\n]/).map((t) => t.trim()).filter(Boolean)
           .map((texte) => ({ texte, impressions: null, clics: null, cout: null }));
@@ -254,14 +255,17 @@ export default async function handler(req, res) {
 
     if (b.action === "compte_rendu") {
       // Jamais la part de gestion (30 %) ni le montant versé : seulement le crédit pub, la dépense et le reste
+      const sa = soldeAffiche(solde);
       const texte = await compteRendu(artisan, contacts, {
-        credit_publicite: solde.budget_pub, depense_publicite: solde.depense, budget_restant: solde.solde, pub_30_jours: pub });
+        credit_publicite: sa.budget_pub, depense_publicite: sa.depense, budget_restant: sa.solde,
+        pub_30_jours: { ...pub, cout: affiche(pub.cout) } });
       return res.json({ ok: true, texte: texte || "Compte rendu indisponible pour le moment." });
     }
 
     const { code_acces, fond, ...infos } = artisan;
     infos.a_un_fond = !!fond;
-    return res.json({ ok: true, artisan: infos, contacts, mouvements, solde, pub, devis, statuts: STATUTS });
+    return res.json({ ok: true, artisan: infos, contacts, mouvements: mouvementsAffiches(mouvements), solde: soldeAffiche(solde),
+      pub: { ...pub, cout: affiche(pub.cout) }, devis, statuts: STATUTS });
   } catch (e) {
     console.error("artisan-espace:", e);
     return res.status(500).json({ ok: false, erreur: "Erreur serveur" });
