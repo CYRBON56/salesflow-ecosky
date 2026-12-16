@@ -11,7 +11,36 @@ import { PRIX_TP } from "./_prix-tp.js";
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const STATUTS = ["nouveau", "appelé", "rdv", "devis envoyé", "signé", "perdu"];
 const REGLAGES = ["metiers", "zone", "rayon_km", "budget_jour", "horaires", "mots_cles_plus", "mots_cles_moins",
-  "adresse", "siret", "tva_intra", "assurance"];
+  "adresse", "siret", "tva_intra", "assurance", "iban", "bic", "forme_juridique", "rcs", "conditions_paiement"];
+const PRIX_ABONNEMENT_HT = 19.9, DEVIS_PAR_MOIS = 20, JOURS_ESSAI = 30;
+
+// Abonnement devis : 30 jours d'essai puis 19,90 € HT/mois pour 20 devis/mois
+async function etatAbonnement(artisan) {
+  const maintenant = Date.now();
+  const debutEssai = new Date(artisan.essai_debut || artisan.created_at || maintenant).getTime();
+  const finEssai = debutEssai + JOURS_ESSAI * 86400000;
+  const finAbo = artisan.abonnement_jusquau ? new Date(artisan.abonnement_jusquau + "T23:59:59").getTime() : 0;
+  const debutMois = new Date(); debutMois.setDate(1); debutMois.setHours(0, 0, 0, 0);
+  const ce_mois = await sb(`artisan_devis?artisan_id=eq.${artisan.id}&created_at=gte.${debutMois.toISOString()}&select=id`);
+  const utilises = ce_mois?.length || 0;
+  const essai = maintenant < finEssai && finAbo < maintenant;
+  const actif = maintenant < finEssai || maintenant < finAbo;
+  return {
+    essai, actif, utilises, quota: DEVIS_PAR_MOIS, prix_ht: PRIX_ABONNEMENT_HT,
+    jours_essai_restants: essai ? Math.ceil((finEssai - maintenant) / 86400000) : 0,
+    abonne_jusquau: artisan.abonnement_jusquau || null,
+  };
+}
+// Mentions obligatoires d'un devis de travaux
+function mentionsManquantes(a, acompte) {
+  const m = [];
+  if (!a.adresse) m.push("adresse de l'entreprise");
+  if (!a.siret) m.push("SIRET");
+  if (!a.assurance) m.push("assurance décennale");
+  if (!a.forme_juridique) m.push("forme juridique (et capital)");
+  if (acompte > 0 && !a.iban) m.push("RIB (IBAN) pour l'acompte");
+  return m;
+}
 const DEVIS_CHAMPS = "id,contact_id,numero,objet,statut,total_ht,total_ttc,created_at,envoye_le,signe_le,signature_nom,token";
 
 function lienDevis(req, token) { return `https://${req.headers.host}/devis-signature.html?t=${token}`; }
@@ -113,6 +142,15 @@ export default async function handler(req, res) {
       await sb("artisan_messages", { method: "POST", prefer: "return=minimal",
         body: JSON.stringify({ artisan_id: id, contact_id: b.contact_id, type: "sms", texte, ok: !!ok }) });
       return res.json({ ok });
+    }
+
+    if (b.action === "logo") {
+      const img = String(b.image || "");
+      if (img && (!/^data:image\/(jpeg|png);base64,/.test(img) || img.length > 400000)) {
+        return res.status(400).json({ ok: false, erreur: "Logo trop lourd ou format non accepté (JPG ou PNG)." });
+      }
+      await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ logo: img || null }) });
+      return res.json({ ok: true });
     }
 
     if (b.action === "fond") {
@@ -251,7 +289,19 @@ export default async function handler(req, res) {
       } catch (e) { return res.status(502).json({ ok: false, erreur: "L'IA n'a pas compris, reformulez." }); }
     }
 
+    if (b.action === "abonnement") {
+      const rows = await sb("app_secrets?cle=eq.lien_abonnement_devis&select=valeur");
+      await envoyerMail({ to: EMAIL_RMS, subject: `Abonnement devis demandé : ${artisan.entreprise}`,
+        html: `<p><b>${esc(artisan.entreprise)}</b> a cliqué sur « S'abonner » (19,90 € HT / 23,88 € TTC par mois).</p>` });
+      return res.json({ ok: true, lien: rows?.[0]?.valeur || null, abonnement: await etatAbonnement(artisan) });
+    }
+
     if (b.action === "devis_creer") {
+      const abo = await etatAbonnement(artisan);
+      if (!abo.actif) return res.status(402).json({ ok: false, code: "abonnement", erreur: "Votre essai gratuit est terminé : abonnez-vous (19,90 € HT/mois) pour continuer à faire des devis." });
+      if (abo.utilises >= abo.quota) return res.status(402).json({ ok: false, code: "quota", erreur: `Vous avez utilisé vos ${abo.quota} devis du mois. Le compteur repart le 1er du mois.` });
+      const manquent = mentionsManquantes(artisan, Number(b.acompte_pct) || 0);
+      if (manquent.length) return res.status(400).json({ ok: false, code: "mentions", erreur: `Avant votre premier devis, complétez dans Réglages : ${manquent.join(", ")}.` });
       const lignes = nettoyerLignes(b.lignes);
       if (!lignes.length) return res.status(400).json({ ok: false, erreur: "Ajoutez au moins une ligne avec un prix." });
       let contact = null;
@@ -335,7 +385,9 @@ export default async function handler(req, res) {
       return res.json({ ok: true, texte: texte || "Compte rendu indisponible pour le moment." });
     }
 
-    const { code_acces, fond, coach, ...infos } = artisan;
+    const { code_acces, fond, coach, logo, ...infos } = artisan;
+    infos.a_un_logo = !!logo;
+    infos.abonnement = await etatAbonnement(artisan);
     infos.a_un_fond = !!fond;
     return res.json({ ok: true, artisan: infos, contacts, mouvements: mouvementsAffiches(mouvements), solde: soldeAffiche(solde),
       pub: { ...pub, cout: affiche(pub.cout) }, devis, statuts: STATUTS });

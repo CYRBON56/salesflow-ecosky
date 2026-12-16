@@ -141,6 +141,7 @@
     <button class="retour" id="devisRetour">← Retour à la fiche</button>
     <div class="card">
       <h2>Devis pour <span id="dNom"></span></h2>
+      <div id="dAbo" class="detail" style="margin:-4px 0 10px;font-size:14px"></div>
       <div style="background:#fff8dc;border-radius:10px;padding:12px;margin-bottom:12px">
         <label style="margin-bottom:6px">🎤 Décrivez le chantier (au micro ou au clavier)
           <textarea id="dDictee" placeholder="Ex. : raccordement tout-à-l'égout, tranchée de 25 mètres à 80 cm de profondeur, un regard, remise en état de la pelouse"></textarea></label>
@@ -204,6 +205,10 @@
       <label>Jours et horaires de diffusion<input id="rHoraires" placeholder="Ex. : lundi-vendredi 7h-19h"></label>
       <label>Mots-clés à ajouter<textarea id="rPlus" placeholder="Ex. : raccordement tout à l'égout, drainage maison"></textarea></label>
       <label>Mots-clés à exclure<textarea id="rMoins" placeholder="Ex. : vidange, location, emploi"></textarea></label>
+      <h2 style="margin-top:18px">Mon abonnement devis</h2>
+      <div id="aboInfo" class="detail" style="font-size:15px;margin-bottom:8px"></div>
+      <button type="button" id="btnAbo" style="width:100%">S'abonner : 19,90 € HT / mois (20 devis)</button>
+      <div id="aboMsg"></div>
       <h2 style="margin-top:18px">Ma base de prix</h2>
       <p class="detail" style="margin-bottom:8px">Vos prix servent à chiffrer automatiquement les devis dictés.</p>
       <button type="button" class="sec" id="btnPrix" style="width:100%">💶 Voir et modifier mes prix</button>
@@ -215,10 +220,21 @@
       </div>
       <div id="msgFond"></div>
       <h2 style="margin-top:18px">Mes informations sur les devis</h2>
+      <div class="apercuFond" id="apercuLogo" style="height:80px;background-size:contain">Aucun logo</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+        <label class="btn" style="margin:0;font-size:15px">🖼️ Mon logo<input type="file" id="fichierLogo" accept="image/png,image/jpeg" hidden></label>
+        <button class="sec" type="button" id="btnSansLogo" style="font-size:15px">Retirer</button>
+      </div>
+      <div id="msgLogo"></div>
       <label>Adresse de l'entreprise<input id="rAdresse"></label>
+      <label>Forme juridique et capital<input id="rForme" placeholder="Ex. : SARL au capital de 10 000 €"></label>
+      <label>RCS ou Répertoire des métiers<input id="rRcs" placeholder="Ex. : RCS Saint-Brieuc"></label>
       <label>SIRET<input id="rSiret" inputmode="numeric"></label>
       <label>N° de TVA intracommunautaire<input id="rTva"></label>
-      <label>Assurance décennale (assureur et n° de contrat)<input id="rAssurance"></label>
+      <label>Assurance décennale (assureur, n° de contrat, zone couverte)<input id="rAssurance"></label>
+      <label>IBAN (pour l'acompte)<input id="rIban" placeholder="FR76 …"></label>
+      <label>BIC<input id="rBic"></label>
+      <label>Conditions de paiement<input id="rConditions" placeholder="Ex. : acompte de 30 % à la signature, solde à la fin des travaux"></label>
       <button class="big" id="btnReglages">Enregistrer</button>
       <div id="msgReglages"></div>
       <p class="detail" style="margin-top:10px">Vos changements sont appliqués à vos campagnes sous 24 h ouvrées.</p>
@@ -374,6 +390,9 @@ function afficher() {
   $("rZone").value = a.zone || ""; $("rRayon").value = a.rayon_km || 30; $("rBudget").value = a.budget_jour || 10;
   $("rHoraires").value = a.horaires || ""; $("rPlus").value = a.mots_cles_plus || ""; $("rMoins").value = a.mots_cles_moins || "";
   $("rAdresse").value = a.adresse || ""; $("rSiret").value = a.siret || ""; $("rTva").value = a.tva_intra || ""; $("rAssurance").value = a.assurance || "";
+  $("rForme").value = a.forme_juridique || ""; $("rRcs").value = a.rcs || ""; $("rIban").value = a.iban || ""; $("rBic").value = a.bic || ""; $("rConditions").value = a.conditions_paiement || "";
+  afficherAbo(a.abonnement);
+  if (a.a_un_logo && !$("apercuLogo").style.backgroundImage) $("apercuLogo").textContent = "✅ Logo enregistré";
 }
 
 // ---------- Fiche client ----------
@@ -464,8 +483,14 @@ async function creerDevis(envoyer) {
   $("dEnvoyer").disabled = $("dCreer").disabled = true;
   var j = await api("devis_creer", { contact_id: S.devisContact.id, objet: $("dObjet").value, lignes: lignesDevis(),
     acompte_pct: Number($("dAcompte").value) || 0, validite_jours: Number($("dValidite").value) || 30, envoyer: envoyer });
-  if (!j.ok) { $("dMsg").className = "err"; $("dMsg").textContent = j.erreur || "Erreur, réessayez."; $("dEnvoyer").disabled = $("dCreer").disabled = false; return; }
+  if (!j.ok) {
+    $("dMsg").className = "err"; $("dMsg").textContent = j.erreur || "Erreur, réessayez.";
+    if (j.code === "abonnement") $("dMsg").innerHTML += '<br><button class="big" style="margin-top:8px" onclick="sAbonner()">S\'abonner : 19,90 € HT / mois</button>';
+    if (j.code === "mentions") $("dMsg").innerHTML += '<br><button class="big sec" style="margin-top:8px" onclick="voir(\'vReglages\')">Compléter mes informations</button>';
+    $("dEnvoyer").disabled = $("dCreer").disabled = false; return;
+  }
   S.data.devis = [Object.assign({ contact_id: S.devisContact.id, statut: envoyer ? "envoyé" : "brouillon" }, j.devis)].concat(S.data.devis || []);
+  if (S.data.artisan.abonnement) { S.data.artisan.abonnement.utilises++; afficherAbo(S.data.artisan.abonnement); }
   var txt = "Devis " + j.devis.numero + " créé (" + euro(j.devis.total_ttc) + " TTC).";
   if (envoyer && j.envoi) txt += " Envoyé au client" + (j.envoi.sms ? " par SMS" : "") + (j.envoi.sms && j.envoi.mail ? " et" : "") + (j.envoi.mail ? " par mail" : "") + (!j.envoi.sms && !j.envoi.mail ? " : ⚠️ envoi impossible (pas de téléphone ni de mail)" : "") + ".";
   $("dMsg").className = "ok"; $("dMsg").innerHTML = esc(txt) + '<br><a class="btn" style="margin-top:8px" target="_blank" href="' + j.pdf + '">📄 Voir le PDF</a>';
@@ -511,6 +536,7 @@ document.addEventListener("click", async function (e) {
   var f = e.target.closest("[data-fiche]");
   if (f) ouvrirFiche(f.dataset.fiche);
   var dv = e.target.closest("[data-devis]");
+  if (dv && S.data.artisan.abonnement) afficherAbo(S.data.artisan.abonnement);
   if (dv) ouvrirDevis(dv.dataset.devis);
   if (e.target.closest("[data-suppr]")) { e.target.closest(".lgn").remove(); calculer(); }
   var rv = e.target.closest("[data-renvoyer]");
@@ -586,7 +612,9 @@ $("btnReglages").onclick = async function () {
     metiers: $("rMetiers").value, zone: $("rZone").value, rayon_km: Number($("rRayon").value) || 30,
     budget_jour: Number($("rBudget").value) || 10, horaires: $("rHoraires").value,
     mots_cles_plus: $("rPlus").value, mots_cles_moins: $("rMoins").value,
-    adresse: $("rAdresse").value, siret: $("rSiret").value, tva_intra: $("rTva").value, assurance: $("rAssurance").value } });
+    adresse: $("rAdresse").value, siret: $("rSiret").value, tva_intra: $("rTva").value, assurance: $("rAssurance").value,
+    forme_juridique: $("rForme").value, rcs: $("rRcs").value, iban: $("rIban").value, bic: $("rBic").value, conditions_paiement: $("rConditions").value } });
+  if (j.ok) Object.assign(S.data.artisan, { adresse: $("rAdresse").value, siret: $("rSiret").value, assurance: $("rAssurance").value, forme_juridique: $("rForme").value, iban: $("rIban").value });
   $("msgReglages").className = j.ok ? "ok" : "err"; $("msgReglages").textContent = j.ok ? "Réglages enregistrés." : "Erreur, réessayez.";
 };
 $("btnRapport").onclick = async function () {
@@ -716,6 +744,45 @@ async function lancerCoach(actualiser) {
   $("btnCoach").disabled = false;
 }
 $("btnCoach").onclick = function () { lancerCoach(false); };
+
+// ---------- Abonnement devis ----------
+function texteAbo(ab) {
+  if (!ab) return "";
+  if (ab.essai) return "🎁 Essai gratuit : encore " + ab.jours_essai_restants + " jour(s) · " + ab.utilises + "/" + ab.quota + " devis ce mois";
+  if (ab.actif) return "✅ Abonné jusqu'au " + new Date(ab.abonne_jusquau).toLocaleDateString("fr-FR") + " · " + ab.utilises + "/" + ab.quota + " devis ce mois";
+  return "⛔ Essai terminé : abonnez-vous pour continuer (19,90 € HT/mois, 20 devis).";
+}
+function afficherAbo(ab) { $("aboInfo").textContent = texteAbo(ab); $("dAbo").textContent = texteAbo(ab); }
+async function sAbonner() {
+  var j = await api("abonnement");
+  if (j.lien) { window.open(j.lien, "_blank"); $("aboMsg").className = "ok"; $("aboMsg").textContent = "Page de paiement ouverte (23,88 € TTC). Votre abonnement est activé dès réception."; }
+  else { $("aboMsg").className = "ok"; $("aboMsg").textContent = "Demande envoyée : nous vous envoyons le lien de paiement."; }
+}
+$("btnAbo").onclick = sAbonner;
+// ---------- Logo ----------
+function afficherLogo(slugV) { /* aperçu servi par l'appli seulement après envoi */ }
+$("fichierLogo").onchange = async function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  $("msgLogo").className = ""; $("msgLogo").textContent = "Envoi du logo…";
+  try {
+    var data = await new Promise(function (ok, ko) {
+      var r = new FileReader(); r.onload = function () { var img = new Image(); img.onload = function () {
+        var k = Math.min(1, 400 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+        ok(c.toDataURL("image/jpeg", 0.85)); }; img.onerror = ko; img.src = r.result; }; r.onerror = ko; r.readAsDataURL(f);
+    });
+    var j = await api("logo", { image: data });
+    if (!j.ok) throw new Error(j.erreur);
+    $("apercuLogo").style.backgroundImage = "url('" + data + "')"; $("apercuLogo").textContent = "";
+    $("msgLogo").className = "ok"; $("msgLogo").textContent = "Logo enregistré : il apparaîtra sur vos devis.";
+  } catch (e) { $("msgLogo").className = "err"; $("msgLogo").textContent = (e && e.message) || "Envoi impossible."; }
+  this.value = "";
+};
+$("btnSansLogo").onclick = async function () {
+  var j = await api("logo", { image: "" });
+  if (j.ok) { $("apercuLogo").style.backgroundImage = ""; $("apercuLogo").textContent = "Aucun logo"; $("msgLogo").className = "ok"; $("msgLogo").textContent = "Logo retiré."; }
+};
 
 // ---------- Dictée et chiffrage IA ----------
 var Reco = window.SpeechRecognition || window.webkitSpeechRecognition, reco = null, ecoute = false;

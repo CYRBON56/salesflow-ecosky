@@ -72,13 +72,23 @@ export async function devisPdf(devis, artisan, contact) {
     if (y - h < M + 40) { page = pdf.addPage([W, H]); y = H - M; }
   };
 
-  // En-tête artisan
+  // En-tête artisan (logo à gauche s'il existe)
   page.drawRectangle({ x: 0, y: H - 8, width: W, height: 8, color: jaune });
-  txt(artisan.entreprise || "", M, y - 10, { bold: true, size: 18 });
+  let xT = M;
+  const m = String(artisan.logo || "").match(/^data:image\/(png|jpeg);base64,(.+)$/);
+  if (m) {
+    try {
+      const img = m[1] === "png" ? await pdf.embedPng(Buffer.from(m[2], "base64")) : await pdf.embedJpg(Buffer.from(m[2], "base64"));
+      const d = img.scaleToFit(90, 60);
+      page.drawImage(img, { x: M, y: y - d.height + 4, width: d.width, height: d.height });
+      xT = M + d.width + 12;
+    } catch (e) { /* logo illisible */ }
+  }
+  txt(artisan.entreprise || "", xT, y - 10, { bold: true, size: 18 });
   let yy = y - 28;
   for (const l of [artisan.adresse, [artisan.telephone, artisan.email].filter(Boolean).join(" - "),
     artisan.siret ? `SIRET ${artisan.siret}` : "", artisan.tva_intra ? `TVA ${artisan.tva_intra}` : ""].filter(Boolean)) {
-    txt(l, M, yy, { size: 9, color: gris }); yy -= 12;
+    txt(l, xT, yy, { size: 9, color: gris }); yy -= 12;
   }
   droite("DEVIS", W - M, y - 10, { bold: true, size: 18 });
   droite(`N° ${devis.numero}`, W - M, y - 28, { size: 10 });
@@ -141,6 +151,15 @@ export async function devisPdf(devis, artisan, contact) {
     ligneTotal(`Acompte à la signature (${String(devis.acompte_pct).replace(".", ",")} %)`, (devis.total_ttc * devis.acompte_pct) / 100);
   }
 
+  // Règlement
+  if (artisan.iban || artisan.conditions_paiement) {
+    nouvellePageSiBesoin(60);
+    y -= 6;
+    txt("Règlement", M, y, { bold: true, size: 9 }); y -= 12;
+    if (artisan.conditions_paiement) for (const l of couper(artisan.conditions_paiement, f, 8, W - 2 * M)) { txt(l, M, y, { size: 8 }); y -= 10; }
+    if (artisan.iban) { txt(`Virement : IBAN ${artisan.iban}${artisan.bic ? "  -  BIC " + artisan.bic : ""}`, M, y, { size: 8 }); y -= 10; }
+  }
+
   // Mentions
   nouvellePageSiBesoin(70);
   y -= 10;
@@ -164,6 +183,14 @@ export async function devisPdf(devis, artisan, contact) {
     } catch (e) { /* signature illisible : le texte suffit */ }
     txt(`Signé électroniquement par ${devis.signature_nom || ""}`, W / 2 + 8, y - 84, { size: 8 });
     txt(`le ${new Date(devis.signe_le).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}${devis.signe_ip ? " - IP " + devis.signe_ip : ""}`, W / 2 + 8, y - 95, { size: 7, color: gris });
+  }
+
+  // Pied de page légal sur chaque page
+  const pied = [artisan.entreprise, artisan.forme_juridique, artisan.siret ? `SIRET ${artisan.siret}` : "", artisan.rcs,
+    artisan.tva_intra ? `TVA ${artisan.tva_intra}` : "", artisan.adresse].filter(Boolean).join(" - ");
+  for (const pg of pdf.getPages()) {
+    const lignesPied = couper(pied, f, 7, W - 2 * M).slice(0, 2);
+    lignesPied.forEach((l, i) => pg.drawText(l, { x: M, y: 22 - i * 9, size: 7, font: f, color: gris }));
   }
 
   return Buffer.from(await pdf.save());
