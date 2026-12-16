@@ -1,18 +1,21 @@
 // api/cron/sync-google-ads.js
-// Chaque matin : récupère les dépenses Google Ads de chaque artisan, les débite
-// de son solde, et met ses campagnes en pause si le budget pub est épuisé
-// (relance automatique dès qu'il a réapprovisionné).
+// Toutes les heures : récupère les dépenses Google Ads de chaque artisan (aujourd'hui compris),
+// les débite de son solde, réduit le budget/jour quand il reste moins d'une journée,
+// et met sa campagne en pause dès que son budget pub (70 %) est épuisé.
+// Relance automatique dès qu'il a réapprovisionné. SMS « solde bas » et mail récapitulatif : 1 fois par jour (8 h).
 import { sb, soldeDepuis, envoyerMail, esc, EMAIL_RMS, telInter, affiche } from "../_artisan-lib.js";
-import { googleAdsConfigure, statsParJour, statutCampagnes, compteAds } from "../_google-ads.js";
+import { googleAdsConfigure, statsParJour, statutCampagnes, compteAds, budgetJourCampagne } from "../_google-ads.js";
 import { sendSms } from "../_sms.js";
 
-const jourISO = (d) => d.toISOString().slice(0, 10);
+// Dates au fuseau du compte Google (Paris)
+const jourISO = (d) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(d);
+const heureParis = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).format(new Date()));
 
 // On ne relance que les campagnes que NOUS avons mises en pause faute de budget
 async function relancerSiPauseBudget(a) {
   if (!a.pause_budget) return false;
   await statutCampagnes(compteAds(a), "ENABLED");
-  await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", body: JSON.stringify({ pause_budget: false }), prefer: "return=minimal" });
+  await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", body: JSON.stringify({ pause_budget: false, alerte_bas_le: null }), prefer: "return=minimal" });
   return true;
 }
 
@@ -22,7 +25,8 @@ export default async function handler(req, res) {
   }
   if (!googleAdsConfigure()) return res.json({ ok: false, raison: "Identifiants Google Ads non configurés" });
 
-  const fin = new Date(Date.now() - 86400000); // hier
+  const fin = new Date(); // aujourd'hui compris (dépense en cours)
+  const matin = heureParis() === 8;
   const debut = new Date(Date.now() - 7 * 86400000); // on reprend 7 jours (Google corrige parfois les chiffres)
   const artisans = await sb("artisans_clients?actif=eq.true&google_customer_id=not.is.null&select=*");
   const rapport = [];
@@ -53,19 +57,37 @@ export default async function handler(req, res) {
       const solde = soldeDepuis(mouvements);
       ligne.solde = solde.solde;
 
-      if (solde.solde <= 0) {
+      const budgetJour = Number(a.budget_jour || 10);
+      const majArtisan = (champs) => sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", body: JSON.stringify(champs), prefer: "return=minimal" });
+
+      if (solde.solde <= 0.5) {
+        // Budget pub épuisé : on coupe tout de suite
         const n = await statutCampagnes(compteAds(a), "PAUSED");
-        if (n) await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", body: JSON.stringify({ pause_budget: true }), prefer: "return=minimal" });
-        ligne.action = n ? `${n} campagne(s) en pause` : "déjà en pause";
+        if (n) await majArtisan({ pause_budget: true });
+        ligne.action = n ? `${n} campagne(s) en pause (budget épuisé)` : "déjà en pause";
         if (n && a.telephone) {
           await sendSms(telInter(a.telephone), `Votre budget publicité est épuisé : vos annonces sont en pause. Réapprovisionnez depuis votre espace pour recevoir de nouveaux contacts.`);
         }
-      } else if (solde.solde < Number(a.budget_jour || 10) * 3) {
-        await relancerSiPauseBudget(a);
-        ligne.action = "solde bas (moins de 3 jours)";
-        if (a.telephone) await sendSms(telInter(a.telephone), `Il vous reste ${affiche(solde.solde).toFixed(0)} € de budget publicité, soit environ 3 jours. Pensez à réapprovisionner.`);
       } else {
-        if (await relancerSiPauseBudget(a)) ligne.action = "campagnes relancées (solde réapprovisionné)";
+        const relance = await relancerSiPauseBudget(a);
+        if (relance) ligne.action = "campagne relancée (solde réapprovisionné)";
+        // Moins d'une journée de budget : on limite le budget/jour à ce qui reste, pour ne pas dépasser
+        if (solde.solde < budgetJour) {
+          const reste = Math.max(1, Math.floor(solde.solde));
+          if (Number(a.budget_reduit) !== reste && await budgetJourCampagne(compteAds(a), reste)) {
+            await majArtisan({ budget_reduit: reste });
+            ligne.action = `budget/jour limité à ${reste} € (reste ${solde.solde} €)`;
+          }
+        } else if (a.budget_reduit != null) {
+          if (await budgetJourCampagne(compteAds(a), budgetJour)) await majArtisan({ budget_reduit: null });
+          ligne.action = (ligne.action ? ligne.action + " ; " : "") + `budget/jour remis à ${budgetJour} €`;
+        }
+        // Solde bas : un seul SMS, le matin
+        if (solde.solde < budgetJour * 3 && matin && !a.alerte_bas_le && a.telephone) {
+          await sendSms(telInter(a.telephone), `Il vous reste ${affiche(solde.solde).toFixed(0)} € de budget publicité, soit environ 3 jours. Pensez à réapprovisionner.`);
+          await majArtisan({ alerte_bas_le: jourISO(new Date()) });
+          ligne.action = (ligne.action ? ligne.action + " ; " : "") + "SMS solde bas envoyé";
+        }
       }
     } catch (e) {
       ligne.erreur = e.message.slice(0, 300);
@@ -73,7 +95,7 @@ export default async function handler(req, res) {
     rapport.push(ligne);
   }
 
-  await envoyerMail({
+  if (matin || rapport.some((l) => l.erreur || /pause|limité/.test(l.action || ""))) await envoyerMail({
     to: EMAIL_RMS,
     subject: `Synchro Google Ads : ${rapport.length} artisan(s)`,
     html: `<pre style="font-size:13px">${esc(JSON.stringify(rapport, null, 2))}</pre>`,

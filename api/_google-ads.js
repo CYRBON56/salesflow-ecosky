@@ -310,3 +310,15 @@ export async function prixMotsCles(compte, motsCles, zone) {
     cpcHaut: eur(x.keywordIdeaMetrics?.highTopOfPageBidMicros),
   })).sort((a, b) => b.recherches - a.recherches) };
 }
+
+// Fixe le budget/jour (en €) de la campagne de l'artisan (seulement si sa campagne est connue)
+export async function budgetJourCampagne(compte, euros) {
+  const c = norm(compte);
+  if (!c.campagne) return false;
+  const rows = await gaql(c, `SELECT campaign.campaign_budget FROM campaign WHERE campaign.id = ${c.campagne}`);
+  const budget = rows[0]?.campaign?.campaignBudget;
+  if (!budget) return false;
+  await appel(c, "campaignBudgets:mutate", { operations: [{
+    update: { resourceName: budget, amountMicros: String(Math.max(1, Math.floor(euros)) * 1e6) }, updateMask: "amount_micros" }] });
+  return true;
+}
