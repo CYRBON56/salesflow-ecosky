@@ -108,7 +108,11 @@ export function mapFields(fieldData) {
     else if (name.includes("post") || name.includes("zip") || name.includes("code_postal")) out.code_postal = val;
     // Ville : uniquement le vrai champ ville (pas « Décrivez votre projet (…, ville) »)
     else if (name === "city" || name === "ville") out.ville = val;
-    else out.extras.push(`${f.name.replace(/_/g, " ")} : ${val}`);
+    else {
+      // 16/12/2026 : question « Vous êtes : Artisan / Chef d'entreprise / Salarié / Particulier »
+      if (/vous_?[eê]tes|profil|statut|vous êtes/.test(name)) out.profil = val;
+      out.extras.push(`${f.name.replace(/_/g, " ")} : ${val}`);
+    }
   }
   if (!out.nom && out.full_name) {
     const parts = out.full_name.split(/\s+/);
@@ -199,6 +203,8 @@ export default async function handler(req, res) {
             if (deja && deja.length) continue;
 
             const f = mapFields(lead.field_data);
+            // 16/12/2026 : prospect Skyeco qui se déclare particulier ou salarié = pas un pro
+            const nonPro = estSkyeco(form.name) && /particulier|salari/i.test(f.profil || "");
             const tel = toE164(f.telephone);
             const notes = [
               `Formulaire Meta : ${form.name}`,
@@ -219,7 +225,9 @@ export default async function handler(req, res) {
               utm_campaign: lead.campaign_name || null,
               meta_lead_id: lead.id,
               meta_form_name: form.name,
-              notes,
+              notes: nonPro ? `⚠️ PAS UN PRO (${f.profil})\n${notes}` : notes,
+              // pas de SMS d'inscription pour un non-pro
+              ...(nonPro ? { lien_envoye_at: new Date().toISOString(), lien_sms_statut: "non envoyé (pas un pro)" } : {}),
             };
 
             let existant = null;
@@ -247,7 +255,7 @@ export default async function handler(req, res) {
             // lanceur-appels (api/_sms-skyeco-meta.js), dans les horaires 9 h – 19 h 30.
 
             // Pas de SMS pour un rattrapage d'historique (jours > 1)
-            if (jours <= 1) {
+            if (jours <= 1 && !nonPro) {
               const nomAff = [f.prenom, f.nom].filter(Boolean).join(" ") || "Prospect";
               const msg = `🔔 Nouveau prospect META${estSkyeco(form.name) ? " SKYECO – à rappeler vite" : ""} (${form.name})\n${nomAff}\n${f.telephone || "pas de tél."}${f.code_postal ? " - " + f.code_postal : ""}${f.ville ? " " + f.ville : ""}\nVoir : salesflow-ecosky.vercel.app/sms-recus.html`;
               const okSms = await sendSms(msg);
