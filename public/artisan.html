@@ -161,7 +161,8 @@
     </div>
     <div class="card">
       <h2>Approvisionner</h2>
-      <label>Montant (€)<input id="montant" type="number" min="50" step="10" value="300"></label>
+      <label>Montant HT (€)<input id="montant" type="number" min="50" step="10" value="150"></label>
+      <div id="montantTtc" style="font-size:17px;margin-top:-4px"></div>
       <button class="big" id="btnAppro" style="margin-top:12px">Approvisionner</button>
       <div id="msgAppro"></div>
     </div>
@@ -480,6 +481,11 @@ $("smsEnvoyer").onclick = async function () {
   $("smsMsg").className = j.ok ? "ok" : "err"; $("smsMsg").textContent = j.ok ? "SMS envoyé." : "Envoi impossible.";
   this.disabled = false; if (j.ok) setTimeout(function () { $("dlgSms").close(); if (!$("vFiche").classList.contains("hidden")) ouvrirFiche(S.ficheId); }, 900);
 };
+function majTtc() {
+  var ht = Number($("montant").value) || 0;
+  $("montantTtc").innerHTML = ht > 0 ? "Soit <b>" + euro(ht * 1.2) + " TTC</b> à payer <span class=\"detail\">(TVA 20 % : " + euro(ht * 0.2) + ")</span>" : "";
+}
+$("montant").addEventListener("input", majTtc); majTtc();
 $("btnAppro").onclick = async function () {
   var j = await api("approvisionner", { montant: $("montant").value });
   if (j.lien) { window.open(j.lien, "_blank"); $("msgAppro").className = "ok"; $("msgAppro").textContent = "Page de paiement ouverte. Votre solde sera crédité dès réception."; }
