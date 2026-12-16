@@ -5,6 +5,7 @@ import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
+import { analyseCoach } from "./_coach.js";
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const STATUTS = ["nouveau", "appelé", "rdv", "devis envoyé", "signé", "perdu"];
@@ -153,6 +154,18 @@ export default async function handler(req, res) {
       return res.json({ ok: true, direct, erreur, annonces, motsCles });
     }
 
+    if (b.action === "coach") {
+      // Analyse refaite au plus une fois par semaine (coût de la recherche web)
+      const age = artisan.coach_maj ? Date.now() - new Date(artisan.coach_maj).getTime() : Infinity;
+      if (artisan.coach && (!b.actualiser || age < 7 * 86400000)) {
+        return res.json({ ok: true, coach: artisan.coach, prochaine: new Date(new Date(artisan.coach_maj).getTime() + 7 * 86400000).toISOString() });
+      }
+      const coach = await analyseCoach(artisan);
+      await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal",
+        body: JSON.stringify({ coach, coach_maj: coach.date }) });
+      return res.json({ ok: true, coach, prochaine: new Date(Date.now() + 7 * 86400000).toISOString() });
+    }
+
     if (b.action === "annonce_modifier") {
       if (!artisan.google_customer_id || !googleAdsConfigure() || (artisan.google_compte_partage && !artisan.google_campaign)) {
         return res.status(400).json({ ok: false, erreur: "Votre annonce n'est pas encore en ligne." });
@@ -256,7 +269,7 @@ export default async function handler(req, res) {
       return res.json({ ok: true, texte: texte || "Compte rendu indisponible pour le moment." });
     }
 
-    const { code_acces, fond, ...infos } = artisan;
+    const { code_acces, fond, coach, ...infos } = artisan;
     infos.a_un_fond = !!fond;
     return res.json({ ok: true, artisan: infos, contacts, mouvements, solde, pub, devis, statuts: STATUTS });
   } catch (e) {

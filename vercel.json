@@ -73,5 +73,10 @@
       "destination": "https://wklddwumirkdjkbxvzyj.supabase.co/storage/v1/object/public/puv%20skyeco/catalogue-portails.pdf",
       "permanent": false
     }
-  ]
+  ],
+  "functions": {
+    "api/artisan-espace.js": {
+      "maxDuration": 60
+    }
+  }
 }
