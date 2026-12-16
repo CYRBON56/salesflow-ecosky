@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
 import { analyseCoach } from "./_coach.js";
+import { PRIX_TP } from "./_prix-tp.js";
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const STATUTS = ["nouveau", "appelé", "rdv", "devis envoyé", "signé", "perdu"];
@@ -190,6 +191,64 @@ export default async function handler(req, res) {
 <p><b>Avant</b><br>${avant.titres.map(esc).join("<br>")}<br><i>${avant.descriptions.map(esc).join("<br>")}</i></p>
 <p><b>Après</b><br>${v.titres.map(esc).join("<br>")}<br><i>${v.descriptions.map(esc).join("<br>")}</i></p>` });
       return res.json({ ok: true });
+    }
+
+    // Base de prix de l'artisan (créée à partir de la base TP par défaut la première fois)
+    const basePrix = async () => {
+      let rows = await sb(`artisan_prix?artisan_id=eq.${id}&order=ordre.asc&select=id,designation,unite,pu_ht,tva`);
+      if (!rows?.length) {
+        await sb("artisan_prix", { method: "POST", prefer: "return=minimal",
+          body: JSON.stringify(PRIX_TP.map(([designation, unite, pu_ht, tva], i) => ({ artisan_id: id, ordre: i, designation, unite, pu_ht, tva }))) });
+        rows = await sb(`artisan_prix?artisan_id=eq.${id}&order=ordre.asc&select=id,designation,unite,pu_ht,tva`);
+      }
+      return rows || [];
+    };
+
+    if (b.action === "prix") return res.json({ ok: true, prix: await basePrix() });
+
+    if (b.action === "prix_enregistrer") {
+      const lignes = (Array.isArray(b.prix) ? b.prix : []).map((l, i) => ({
+        artisan_id: id, ordre: i, designation: String(l.designation || "").trim().slice(0, 200),
+        unite: String(l.unite || "u").trim().slice(0, 12), pu_ht: Math.max(0, Number(String(l.pu_ht).replace(",", ".")) || 0),
+        tva: [0, 5.5, 10, 20].includes(Number(l.tva)) ? Number(l.tva) : 10,
+      })).filter((l) => l.designation).slice(0, 200);
+      await sb(`artisan_prix?artisan_id=eq.${id}`, { method: "DELETE", prefer: "return=minimal" });
+      if (lignes.length) await sb("artisan_prix", { method: "POST", prefer: "return=minimal", body: JSON.stringify(lignes) });
+      return res.json({ ok: true, nb: lignes.length });
+    }
+
+    if (b.action === "devis_ia") {
+      // Description dictée → lignes de devis chiffrées avec la base de prix de l'artisan
+      const texte = String(b.texte || "").trim().slice(0, 3000);
+      if (texte.length < 5) return res.status(400).json({ ok: false, erreur: "Décrivez les travaux (au micro ou au clavier)." });
+      if (!ANTHROPIC_API_KEY) return res.status(500).json({ ok: false, erreur: "IA indisponible." });
+      const prix = await basePrix();
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-haiku-5-5", max_tokens: 1500,
+          system:
+            "Tu transformes la description dictée d'un chantier de travaux publics (terrassement, assainissement, drainage, VRD) en lignes de devis. " +
+            "Utilise en priorité la BASE DE PRIX fournie : reprends sa désignation, son unité et son prix HT exacts. " +
+            "Déduis les quantités de la description (longueurs en ml, surfaces en m², volumes en m³ : tranchée = longueur × largeur × profondeur si besoin). " +
+            "Ajoute les lignes logiquement nécessaires (installation de chantier, évacuation des terres, remise en état) seulement si cohérent. " +
+            "Si une prestation n'est pas dans la base, crée la ligne avec pu_ht 0 et \"a_chiffrer\": true. TVA 10 % par défaut (logement de plus de 2 ans). " +
+            'Réponds UNIQUEMENT en JSON : {"objet":"…","lignes":[{"designation":"…","qte":0,"unite":"ml","pu_ht":0,"tva":10,"a_chiffrer":false}],"remarques":"…"}',
+          messages: [{ role: "user", content: `BASE DE PRIX :\n${prix.map((p) => `- ${p.designation} | ${p.unite} | ${p.pu_ht} € HT | TVA ${p.tva}`).join("\n")}\n\nDESCRIPTION DU CHANTIER :\n${texte}` }],
+        }),
+      });
+      if (!r.ok) { console.error("devis_ia:", (await r.text()).slice(0, 300)); return res.status(502).json({ ok: false, erreur: "IA indisponible, réessayez." }); }
+      const j = await r.json();
+      const t = (j.content || []).map((x) => x.text || "").join("");
+      try {
+        const o = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+        const lignes = (o.lignes || []).slice(0, 40).map((l) => ({
+          designation: String(l.designation || "").slice(0, 300), qte: Number(l.qte) || 1, unite: String(l.unite || "u").slice(0, 12),
+          pu_ht: Number(l.pu_ht) || 0, tva: [0, 5.5, 10, 20].includes(Number(l.tva)) ? Number(l.tva) : 10, a_chiffrer: !!l.a_chiffrer,
+        })).filter((l) => l.designation);
+        return res.json({ ok: true, objet: String(o.objet || "").slice(0, 300), lignes, remarques: String(o.remarques || "").slice(0, 600) });
+      } catch (e) { return res.status(502).json({ ok: false, erreur: "L'IA n'a pas compris, reformulez." }); }
     }
 
     if (b.action === "devis_creer") {
