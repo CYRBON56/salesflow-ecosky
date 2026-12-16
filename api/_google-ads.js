@@ -1,7 +1,7 @@
 // api/_google-ads.js
 // Client minimal de l'API Google Ads (REST) pour les campagnes gérées par RMS.
 // Variables Vercel attendues :
-//   GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_REFRESH_TOKEN
+//   GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET (le jeton durable est enregistré par /api/google-ads-oauth)
 //   GOOGLE_ADS_LOGIN_CUSTOMER_ID  (compte gestionnaire Skyeco, sans tirets : 9300891056)
 //   GOOGLE_ADS_DEVELOPER_TOKEN    (facultatif : l'accès est désormais géré par le projet Google Cloud)
 //   GOOGLE_ADS_API_VERSION        (facultatif, ex. v22)
@@ -10,7 +10,20 @@ const V = process.env.GOOGLE_ADS_API_VERSION || "v22";
 let jeton = null, expire = 0;
 
 export function googleAdsConfigure() {
-  return !!(process.env.GOOGLE_ADS_CLIENT_ID && process.env.GOOGLE_ADS_CLIENT_SECRET && process.env.GOOGLE_ADS_REFRESH_TOKEN);
+  return !!(process.env.GOOGLE_ADS_CLIENT_ID && process.env.GOOGLE_ADS_CLIENT_SECRET);
+}
+
+// Jeton durable : variable Vercel, sinon celui enregistré par /api/google-ads-oauth
+let refreshCache = null;
+async function refreshToken() {
+  if (process.env.GOOGLE_ADS_REFRESH_TOKEN) return process.env.GOOGLE_ADS_REFRESH_TOKEN;
+  if (refreshCache) return refreshCache;
+  const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/app_secrets?cle=eq.google_ads_refresh_token&select=valeur`, {
+    headers: { apikey: process.env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_KEY}` },
+  });
+  const rows = r.ok ? await r.json() : [];
+  if (!rows[0]) throw new Error("SalesFlow n'est pas encore connecté à Google Ads (ouvrir /api/google-ads-oauth).");
+  return (refreshCache = rows[0].valeur);
 }
 
 async function accessToken() {
@@ -21,7 +34,7 @@ async function accessToken() {
     body: new URLSearchParams({
       client_id: process.env.GOOGLE_ADS_CLIENT_ID,
       client_secret: process.env.GOOGLE_ADS_CLIENT_SECRET,
-      refresh_token: process.env.GOOGLE_ADS_REFRESH_TOKEN,
+      refresh_token: await refreshToken(),
       grant_type: "refresh_token",
     }),
   });
