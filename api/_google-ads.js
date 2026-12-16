@@ -47,12 +47,33 @@ async function accessToken() {
 
 const idPropre = (id) => String(id || "").replace(/\D/g, "");
 
-async function appel(customerId, chemin, corps) {
+// Un « compte » est soit un numéro de client, soit { id, login, campagne } :
+//   login    = compte par lequel on se connecte (par défaut le compte gestionnaire Skyeco)
+//   campagne = n° de la campagne de l'artisan quand il partage le compte RMS : tout est alors limité à elle
+export function compteAds(artisan) {
+  const campagne = String(artisan.google_campaign || "").match(/campaigns\/(\d+)/)?.[1] || null;
+  return { id: idPropre(artisan.google_customer_id), login: artisan.google_login_customer_id || null,
+    campagne, partage: !!artisan.google_compte_partage };
+}
+function norm(compte) {
+  return typeof compte === "object" && compte ? compte : { id: idPropre(compte), login: null, campagne: null, partage: false };
+}
+// Filtre GAQL sur la campagne de l'artisan (vide si le compte lui appartient en entier)
+function filtre(compte) {
+  const c = norm(compte);
+  if (c.partage && !c.campagne) throw new Error("Compte partagé sans campagne : opération refusée par sécurité.");
+  return c.campagne ? ` AND campaign.id = ${c.campagne}` : "";
+}
+
+async function appel(compte, chemin, corps) {
+  const c = norm(compte);
+  const customerId = c.id;
   const headers = {
     Authorization: `Bearer ${await accessToken()}`,
     "Content-Type": "application/json",
   };
-  if (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID) headers["login-customer-id"] = idPropre(process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
+  const login = c.login || process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID;
+  if (login) headers["login-customer-id"] = idPropre(login);
   if (process.env.GOOGLE_ADS_DEVELOPER_TOKEN) headers["developer-token"] = process.env.GOOGLE_ADS_DEVELOPER_TOKEN;
   const r = await fetch(`https://googleads.googleapis.com/${V}/customers/${idPropre(customerId)}/${chemin}`, {
     method: "POST", headers, body: JSON.stringify(corps),
@@ -76,19 +97,23 @@ export async function gaql(customerId, query) {
 
 // Statistiques par jour sur une période (dates au format AAAA-MM-JJ)
 export async function statsParJour(customerId, du, au) {
+  const f = filtre(customerId);
   const rows = await gaql(customerId, `
     SELECT segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros,
            metrics.conversions, metrics.phone_calls
-    FROM customer
-    WHERE segments.date BETWEEN '${du}' AND '${au}'`);
-  return rows.map((r) => ({
-    jour: r.segments.date,
-    impressions: Number(r.metrics.impressions || 0),
-    clics: Number(r.metrics.clicks || 0),
-    cout: Math.round(Number(r.metrics.costMicros || 0) / 10000) / 100,
-    conversions: Number(r.metrics.conversions || 0),
-    appels: Number(r.metrics.phoneCalls || 0),
-  }));
+    FROM ${f ? "campaign" : "customer"}
+    WHERE segments.date BETWEEN '${du}' AND '${au}'${f}`);
+  const parJour = new Map();
+  for (const r of rows) {
+    const j = parJour.get(r.segments.date) || { jour: r.segments.date, impressions: 0, clics: 0, cout: 0, conversions: 0, appels: 0 };
+    j.impressions += Number(r.metrics.impressions || 0);
+    j.clics += Number(r.metrics.clicks || 0);
+    j.cout += Number(r.metrics.costMicros || 0) / 1e6;
+    j.conversions += Number(r.metrics.conversions || 0);
+    j.appels += Number(r.metrics.phoneCalls || 0);
+    parJour.set(r.segments.date, j);
+  }
+  return [...parJour.values()].map((j) => ({ ...j, cout: Math.round(j.cout * 100) / 100 }));
 }
 
 // Mots-clés avec leurs résultats sur 30 jours (pour l'optimisation par l'IA)
@@ -98,7 +123,7 @@ export async function motsClesPerf(customerId) {
            ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group.id,
            metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions
     FROM keyword_view
-    WHERE segments.date DURING LAST_30_DAYS AND ad_group_criterion.status != 'REMOVED'`);
+    WHERE segments.date DURING LAST_30_DAYS AND ad_group_criterion.status != 'REMOVED'${filtre(customerId)}`);
   return rows.map((r) => ({
     adGroupId: r.adGroup.id,
     criterionId: r.adGroupCriterion.criterionId,
@@ -119,7 +144,7 @@ export async function annoncesActives(customerId) {
            ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions,
            metrics.impressions, metrics.clicks
     FROM ad_group_ad
-    WHERE segments.date DURING LAST_30_DAYS AND ad_group_ad.status != 'REMOVED'`);
+    WHERE segments.date DURING LAST_30_DAYS AND ad_group_ad.status != 'REMOVED'${filtre(customerId)}`);
   const parAnnonce = new Map();
   for (const r of rows) {
     const ad = r.adGroupAd?.ad || {};
@@ -141,7 +166,7 @@ export async function annoncesActives(customerId) {
 export async function statutCampagnes(customerId, statut /* 'PAUSED' | 'ENABLED' */) {
   const rows = await gaql(customerId, `
     SELECT campaign.resource_name, campaign.status FROM campaign
-    WHERE campaign.status ${statut === "PAUSED" ? "= 'ENABLED'" : "= 'PAUSED'"}`);
+    WHERE campaign.status ${statut === "PAUSED" ? "= 'ENABLED'" : "= 'PAUSED'"}${filtre(customerId)}`);
   if (!rows.length) return 0;
   await appel(customerId, "campaigns:mutate", {
     operations: rows.map((r) => ({ update: { resourceName: r.campaign.resourceName, status: statut }, updateMask: "status" })),
@@ -153,7 +178,7 @@ export async function statutCampagnes(customerId, statut /* 'PAUSED' | 'ENABLED'
 export async function ajouterNegatifs(customerId, mots) {
   const liste = mots.map((m) => m.trim()).filter(Boolean);
   if (!liste.length) return 0;
-  const camps = await gaql(customerId, `SELECT campaign.resource_name FROM campaign WHERE campaign.status = 'ENABLED'`);
+  const camps = await gaql(customerId, `SELECT campaign.resource_name FROM campaign WHERE campaign.status != 'REMOVED'${filtre(customerId)}`);
   const operations = [];
   for (const c of camps)
     for (const m of liste)
@@ -167,7 +192,7 @@ export async function ajouterNegatifs(customerId, mots) {
 // spec = { nom, budgetJour, cpcMax, lat, lng, rayonKm, negatifs[], groupes: [{ nom, motsCles[], titres[], descriptions[], url, path1, path2 }] }
 // La campagne est créée EN PAUSE : on l'active ensuite volontairement.
 export async function creerCampagneRecherche(customerId, spec) {
-  const c = idPropre(customerId);
+  const c = norm(customerId).id;
   const ops = [];
   const B = `customers/${c}/campaignBudgets/-1`, C = `customers/${c}/campaigns/-2`;
   ops.push({ campaignBudgetOperation: { create: {
@@ -201,7 +226,7 @@ export async function creerCampagneRecherche(customerId, spec) {
         path1: g.path1 || undefined, path2: g.path2 || undefined,
       } } } } });
   });
-  const r = await appel(c, "googleAds:mutate", { mutateOperations: ops });
+  const r = await appel(customerId, "googleAds:mutate", { mutateOperations: ops });
   const campagne = (r.mutateOperationResponses || []).map((x) => x.campaignResult?.resourceName).find(Boolean);
   return { campagne, operations: ops.length };
 }

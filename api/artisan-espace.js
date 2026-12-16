@@ -3,7 +3,7 @@
 import { sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
-import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf } from "./_google-ads.js";
+import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds } from "./_google-ads.js";
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
@@ -126,9 +126,10 @@ export default async function handler(req, res) {
     if (b.action === "pub") {
       // Annonce et mots-clés : en direct depuis Google Ads si le compte est relié
       let annonces = [], motsCles = [], direct = false, erreur = null;
-      if (artisan.google_customer_id && googleAdsConfigure()) {
+      if (artisan.google_customer_id && googleAdsConfigure() && !(artisan.google_compte_partage && !artisan.google_campaign)) {
         try {
-          [annonces, motsCles] = await Promise.all([annoncesActives(artisan.google_customer_id), motsClesPerf(artisan.google_customer_id)]);
+          const compte = compteAds(artisan);
+          [annonces, motsCles] = await Promise.all([annoncesActives(compte), motsClesPerf(compte)]);
           direct = true;
         } catch (e) { erreur = "Google Ads momentanément indisponible"; console.error("pub artisan:", e.message); }
       }
@@ -181,8 +182,8 @@ export default async function handler(req, res) {
       await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(maj), prefer: "return=minimal" });
       // Mots-clés exclus : appliqués tout de suite dans Google Ads si le compte est relié
       let appliques = 0;
-      if (maj.mots_cles_moins && artisan.google_customer_id && googleAdsConfigure()) {
-        try { appliques = await ajouterNegatifs(artisan.google_customer_id, String(maj.mots_cles_moins).split(/[,\n]/)); }
+      if (maj.mots_cles_moins && artisan.google_customer_id && googleAdsConfigure() && !(artisan.google_compte_partage && !artisan.google_campaign)) {
+        try { appliques = await ajouterNegatifs(compteAds(artisan), String(maj.mots_cles_moins).split(/[,\n]/)); }
         catch (e) { console.error("négatifs Google Ads:", e.message); }
       }
       maj._negatifs_appliques_google = appliques;

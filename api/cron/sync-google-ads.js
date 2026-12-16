@@ -3,7 +3,7 @@
 // de son solde, et met ses campagnes en pause si le budget pub est épuisé
 // (relance automatique dès qu'il a réapprovisionné).
 import { sb, soldeDepuis, envoyerMail, esc, EMAIL_RMS, telInter } from "../_artisan-lib.js";
-import { googleAdsConfigure, statsParJour, statutCampagnes } from "../_google-ads.js";
+import { googleAdsConfigure, statsParJour, statutCampagnes, compteAds } from "../_google-ads.js";
 import { sendSms } from "../_sms.js";
 
 const jourISO = (d) => d.toISOString().slice(0, 10);
@@ -11,7 +11,7 @@ const jourISO = (d) => d.toISOString().slice(0, 10);
 // On ne relance que les campagnes que NOUS avons mises en pause faute de budget
 async function relancerSiPauseBudget(a) {
   if (!a.pause_budget) return false;
-  await statutCampagnes(a.google_customer_id, "ENABLED");
+  await statutCampagnes(compteAds(a), "ENABLED");
   await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", body: JSON.stringify({ pause_budget: false }), prefer: "return=minimal" });
   return true;
 }
@@ -28,9 +28,11 @@ export default async function handler(req, res) {
   const rapport = [];
 
   for (const a of artisans || []) {
+    // Compte RMS partagé : rien à faire tant que la campagne de l'artisan n'existe pas
+    if (a.google_compte_partage && !a.google_campaign) continue;
     const ligne = { entreprise: a.entreprise };
     try {
-      const stats = await statsParJour(a.google_customer_id, jourISO(debut), jourISO(fin));
+      const stats = await statsParJour(compteAds(a), jourISO(debut), jourISO(fin));
       for (const s of stats) {
         await sb("artisan_stats_ads?on_conflict=artisan_id,jour,source", {
           method: "POST",
@@ -52,7 +54,7 @@ export default async function handler(req, res) {
       ligne.solde = solde.solde;
 
       if (solde.solde <= 0) {
-        const n = await statutCampagnes(a.google_customer_id, "PAUSED");
+        const n = await statutCampagnes(compteAds(a), "PAUSED");
         if (n) await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", body: JSON.stringify({ pause_budget: true }), prefer: "return=minimal" });
         ligne.action = n ? `${n} campagne(s) en pause` : "déjà en pause";
         if (n && a.telephone) {
