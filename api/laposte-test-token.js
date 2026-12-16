@@ -1,15 +1,12 @@
 // api/laposte-test-token.js (16/12/2026)
 // Vérifie que les clés La Poste (recette) fonctionnent : demande un jeton, puis
 // le redemande pour montrer qu'il vient bien du cache. N'affiche jamais le jeton.
-// Protégé par CRON_SECRET, comme les autres routes d'admin :
-// GET /api/laposte-test-token   avec   Authorization: Bearer <CRON_SECRET>
+// Protégé par la connexion du tableau de bord (middleware.js) : il suffit
+// d'ouvrir /api/laposte-test-token dans un navigateur déjà connecté au dashboard.
 
 import { jetonLaPoste, etatJeton, LAPOSTE_URLS } from "./_laposte.js";
 
 export default async function handler(req, res) {
-  if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) {
-    return res.status(401).json({ error: "Non autorisé" });
-  }
   try {
     const t1 = await jetonLaPoste();
     const avant = etatJeton();
