@@ -96,7 +96,7 @@ export async function motsClesPerf(customerId) {
   const rows = await gaql(customerId, `
     SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text,
            ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group.id,
-           metrics.clicks, metrics.cost_micros, metrics.conversions
+           metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions
     FROM keyword_view
     WHERE segments.date DURING LAST_30_DAYS AND ad_group_criterion.status != 'REMOVED'`);
   return rows.map((r) => ({
@@ -105,10 +105,36 @@ export async function motsClesPerf(customerId) {
     texte: r.adGroupCriterion.keyword?.text,
     type: r.adGroupCriterion.keyword?.matchType,
     statut: r.adGroupCriterion.status,
+    impressions: Number(r.metrics.impressions || 0),
     clics: Number(r.metrics.clicks || 0),
     cout: Math.round(Number(r.metrics.costMicros || 0) / 10000) / 100,
     conversions: Number(r.metrics.conversions || 0),
   }));
+}
+
+// Annonces (textes) en ligne, avec leurs résultats sur 30 jours
+export async function annoncesActives(customerId) {
+  const rows = await gaql(customerId, `
+    SELECT campaign.name, ad_group_ad.status, ad_group_ad.ad.final_urls,
+           ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions,
+           metrics.impressions, metrics.clicks
+    FROM ad_group_ad
+    WHERE segments.date DURING LAST_30_DAYS AND ad_group_ad.status != 'REMOVED'`);
+  const parAnnonce = new Map();
+  for (const r of rows) {
+    const ad = r.adGroupAd?.ad || {};
+    const rsa = ad.responsiveSearchAd || {};
+    const cle = JSON.stringify([r.campaign?.name, (rsa.headlines || []).map((h) => h.text)]);
+    const a = parAnnonce.get(cle) || {
+      campagne: r.campaign?.name, statut: r.adGroupAd?.status,
+      titres: (rsa.headlines || []).map((h) => h.text), descriptions: (rsa.descriptions || []).map((d) => d.text),
+      lien: (ad.finalUrls || [])[0] || "", impressions: 0, clics: 0,
+    };
+    a.impressions += Number(r.metrics?.impressions || 0);
+    a.clics += Number(r.metrics?.clicks || 0);
+    parAnnonce.set(cle, a);
+  }
+  return [...parAnnonce.values()];
 }
 
 // Met en pause (ou relance) toutes les campagnes actives d'un compte

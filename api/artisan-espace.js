@@ -2,11 +2,45 @@
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
 import { sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
-import { googleAdsConfigure, ajouterNegatifs } from "./_google-ads.js";
+import crypto from "node:crypto";
+import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf } from "./_google-ads.js";
+import { nettoyerLignes, totaux } from "./_devis-artisan.js";
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const STATUTS = ["nouveau", "appelé", "rdv", "devis envoyé", "signé", "perdu"];
-const REGLAGES = ["metiers", "zone", "rayon_km", "budget_jour", "horaires", "mots_cles_plus", "mots_cles_moins"];
+const REGLAGES = ["metiers", "zone", "rayon_km", "budget_jour", "horaires", "mots_cles_plus", "mots_cles_moins",
+  "adresse", "siret", "tva_intra", "assurance"];
+const DEVIS_CHAMPS = "id,contact_id,numero,objet,statut,total_ht,total_ttc,created_at,envoye_le,signe_le,signature_nom,token";
+
+function lienDevis(req, token) { return `https://${req.headers.host}/devis-signature.html?t=${token}`; }
+
+async function envoyerDevisAuClient(req, artisan, devis, contact) {
+  const lien = lienDevis(req, devis.token);
+  const montant = Number(devis.total_ttc).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+  let sms = false, mail = false;
+  if (contact?.telephone) {
+    const texte = `Bonjour ${contact.nom || ""}, voici votre devis ${devis.numero} (${montant} TTC). Consultez-le et signez-le en ligne : ${lien}\n— ${artisan.entreprise}`;
+    sms = await sendSms(telInter(contact.telephone), texte);
+    await sb("artisan_messages", { method: "POST", prefer: "return=minimal",
+      body: JSON.stringify({ artisan_id: artisan.id, contact_id: contact.id, type: "devis", texte, ok: !!sms }) });
+  }
+  if (contact?.email) {
+    mail = await envoyerMail({
+      to: contact.email, replyTo: artisan.email || undefined, nomExpediteur: artisan.entreprise,
+      subject: `Votre devis ${devis.numero} – ${artisan.entreprise}`,
+      html: `<p>Bonjour ${esc(contact.nom || "")},</p><p>Suite à votre demande, voici votre devis <b>${esc(devis.numero)}</b> d'un montant de <b>${esc(montant)} TTC</b>.</p>
+<p><a href="${lien}" style="display:inline-block;background:#f2b705;color:#16181b;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700">Voir et signer mon devis</a></p>
+<p>Cordialement,<br>${esc(artisan.entreprise)}${artisan.telephone ? "<br>" + esc(artisan.telephone) : ""}</p>`,
+    });
+  }
+  await sb(`artisan_devis?id=eq.${devis.id}`, { method: "PATCH", prefer: "return=minimal",
+    body: JSON.stringify({ statut: devis.statut === "signé" ? "signé" : "envoyé", envoye_le: new Date().toISOString() }) });
+  if (contact?.id && devis.statut !== "signé") {
+    await sb(`artisan_contacts?id=eq.${contact.id}&statut=in.(nouveau,appelé,rdv)`, { method: "PATCH", prefer: "return=minimal",
+      body: JSON.stringify({ statut: "devis envoyé" }) });
+  }
+  return { sms: !!sms, mail: !!mail, lien };
+}
 
 async function compteRendu(artisan, contacts, solde) {
   const derniers = contacts.slice(0, 40).map((c) => ({
@@ -47,16 +81,17 @@ export default async function handler(req, res) {
 
     const charger = async () => {
       const depuis = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-      const [contacts, mouvements, stats] = await Promise.all([
+      const [contacts, mouvements, stats, devis] = await Promise.all([
         sb(`artisan_contacts?artisan_id=eq.${id}&order=created_at.desc&limit=500&select=*`),
         sb(`artisan_mouvements?artisan_id=eq.${id}&order=created_at.desc&select=*`),
         sb(`artisan_stats_ads?artisan_id=eq.${id}&jour=gte.${depuis}&select=*`),
+        sb(`artisan_devis?artisan_id=eq.${id}&order=created_at.desc&limit=300&select=${DEVIS_CHAMPS}`),
       ]);
       const pub = (stats || []).reduce((t, s) => ({
         impressions: t.impressions + (s.impressions || 0), clics: t.clics + (s.clics || 0),
         appels: t.appels + (s.appels || 0), cout: t.cout + Number(s.cout || 0),
       }), { impressions: 0, clics: 0, appels: 0, cout: 0 });
-      return { contacts: contacts || [], mouvements: mouvements || [], pub };
+      return { contacts: contacts || [], mouvements: mouvements || [], pub, devis: devis || [] };
     };
 
     if (b.action === "statut") {
@@ -72,7 +107,71 @@ export default async function handler(req, res) {
       const rows = await sb(`artisan_contacts?id=eq.${encodeURIComponent(b.contact_id)}&artisan_id=eq.${id}&select=telephone`);
       if (!texte || !rows?.[0]?.telephone) return res.status(400).json({ ok: false, erreur: "SMS impossible" });
       const ok = await sendSms(telInter(rows[0].telephone), `${texte}\n— ${artisan.entreprise}`);
+      await sb("artisan_messages", { method: "POST", prefer: "return=minimal",
+        body: JSON.stringify({ artisan_id: id, contact_id: b.contact_id, type: "sms", texte, ok: !!ok }) });
       return res.json({ ok });
+    }
+
+    if (b.action === "fiche") {
+      const cid = encodeURIComponent(b.contact_id || "");
+      const [c, messages, devis] = await Promise.all([
+        sb(`artisan_contacts?id=eq.${cid}&artisan_id=eq.${id}&select=*`),
+        sb(`artisan_messages?contact_id=eq.${cid}&artisan_id=eq.${id}&order=created_at.desc&limit=50&select=*`),
+        sb(`artisan_devis?contact_id=eq.${cid}&artisan_id=eq.${id}&order=created_at.desc&select=${DEVIS_CHAMPS}`),
+      ]);
+      if (!c?.[0]) return res.status(404).json({ ok: false });
+      return res.json({ ok: true, contact: c[0], messages: messages || [], devis: devis || [] });
+    }
+
+    if (b.action === "pub") {
+      // Annonce et mots-clés : en direct depuis Google Ads si le compte est relié
+      let annonces = [], motsCles = [], direct = false, erreur = null;
+      if (artisan.google_customer_id && googleAdsConfigure()) {
+        try {
+          [annonces, motsCles] = await Promise.all([annoncesActives(artisan.google_customer_id), motsClesPerf(artisan.google_customer_id)]);
+          direct = true;
+        } catch (e) { erreur = "Google Ads momentanément indisponible"; console.error("pub artisan:", e.message); }
+      }
+      if (!annonces.length && artisan.annonce) annonces = [artisan.annonce];
+      motsCles = motsCles.filter((k) => k.statut !== "REMOVED").sort((x, y) => y.clics - x.clics || y.impressions - x.impressions);
+      if (!motsCles.length) {
+        motsCles = String(artisan.mots_cles_plus || "").split(/[,\n]/).map((t) => t.trim()).filter(Boolean)
+          .map((texte) => ({ texte, impressions: null, clics: null, cout: null }));
+      }
+      return res.json({ ok: true, direct, erreur, annonces, motsCles });
+    }
+
+    if (b.action === "devis_creer") {
+      const lignes = nettoyerLignes(b.lignes);
+      if (!lignes.length) return res.status(400).json({ ok: false, erreur: "Ajoutez au moins une ligne avec un prix." });
+      let contact = null;
+      if (b.contact_id) {
+        const c = await sb(`artisan_contacts?id=eq.${encodeURIComponent(b.contact_id)}&artisan_id=eq.${id}&select=*`);
+        contact = c?.[0] || null;
+      }
+      const nb = await sb(`artisan_devis?artisan_id=eq.${id}&select=id`);
+      const numero = `D-${new Date().getFullYear()}-${String((nb?.length || 0) + 1).padStart(3, "0")}`;
+      const t = totaux(lignes);
+      const cree = await sb("artisan_devis", { method: "POST", body: JSON.stringify({
+        artisan_id: id, contact_id: contact?.id || null, numero, objet: String(b.objet || "").slice(0, 400), lignes, ...t,
+        acompte_pct: Math.min(100, Math.max(0, Number(b.acompte_pct) || 0)),
+        validite_jours: Math.min(365, Math.max(1, Number(b.validite_jours) || 30)),
+        token: crypto.randomBytes(24).toString("hex"),
+      }) });
+      const devis = cree[0];
+      let envoi = null;
+      if (b.envoyer && contact) envoi = await envoyerDevisAuClient(req, artisan, devis, contact);
+      return res.json({ ok: true, devis: { id: devis.id, numero, ...t, token: devis.token }, envoi,
+        pdf: `/api/devis-artisan?t=${devis.token}&pdf=1`, lien: lienDevis(req, devis.token) });
+    }
+
+    if (b.action === "devis_envoyer") {
+      const d = await sb(`artisan_devis?id=eq.${encodeURIComponent(b.devis_id || "")}&artisan_id=eq.${id}&select=*`);
+      if (!d?.[0]) return res.status(404).json({ ok: false });
+      const c = d[0].contact_id ? await sb(`artisan_contacts?id=eq.${d[0].contact_id}&select=*`) : [];
+      if (!c?.[0]) return res.status(400).json({ ok: false, erreur: "Ce devis n'est relié à aucun client." });
+      const envoi = await envoyerDevisAuClient(req, artisan, d[0], c[0]);
+      return res.json({ ok: envoi.sms || envoi.mail, envoi });
     }
 
     if (b.action === "reglages") {
@@ -105,7 +204,7 @@ export default async function handler(req, res) {
       return res.json({ ok: true, lien: artisan.lien_paiement || null });
     }
 
-    const { contacts, mouvements, pub } = await charger();
+    const { contacts, mouvements, pub, devis } = await charger();
     const solde = soldeDepuis(mouvements);
 
     if (b.action === "compte_rendu") {
@@ -114,7 +213,7 @@ export default async function handler(req, res) {
     }
 
     const { code_acces, ...infos } = artisan;
-    return res.json({ ok: true, artisan: infos, contacts, mouvements, solde, pub, statuts: STATUTS });
+    return res.json({ ok: true, artisan: infos, contacts, mouvements, solde, pub, devis, statuts: STATUTS });
   } catch (e) {
     console.error("artisan-espace:", e);
     return res.status(500).json({ ok: false, erreur: "Erreur serveur" });

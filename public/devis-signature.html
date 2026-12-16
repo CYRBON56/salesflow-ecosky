@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Votre devis</title>
+<style>
+  :root{--j:#f2b705;--n:#16181b;--g:#5d636b;--f:#f4f2ed;--ok:#1d7a3a;--err:#a11d1d}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--f);color:var(--n);line-height:1.45}
+  header{background:var(--n);color:#fff;padding:16px 18px}
+  header b{color:var(--j)}
+  main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+  .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  h2{font-size:18px;margin-bottom:10px}
+  .ligne{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}
+  .total{font-size:20px;font-weight:800}
+  .g{color:var(--g);font-size:14px}
+  .btn,button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:14px;cursor:pointer;background:var(--j);color:var(--n);text-decoration:none;display:block;text-align:center;width:100%}
+  button.sec{background:#eceae4;width:auto;padding:8px 12px;display:inline-block;font-size:14px}
+  label{display:grid;gap:5px;font-size:14px;font-weight:600;margin:12px 0}
+  input[type=text]{font:inherit;padding:12px;border:1.5px solid #cfd2d6;border-radius:8px;width:100%}
+  canvas{width:100%;height:180px;border:1.5px dashed #b9bcc0;border-radius:8px;background:#fff;touch-action:none;display:block}
+  .case{display:flex;gap:10px;align-items:flex-start;font-weight:600;margin:14px 0}
+  .case input{width:22px;height:22px;flex:none;margin-top:1px}
+  .err{color:var(--err);font-weight:600;margin-top:10px}
+  .ok{color:var(--ok);font-weight:700}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header><div>Votre <b>devis</b></div><small id="ent" style="color:#b8bbbf"></small></header>
+<main>
+  <div id="chargement" class="card">Chargement du devis…</div>
+  <div id="introuvable" class="card hidden">Ce devis est introuvable. Vérifiez le lien reçu par SMS ou par mail.</div>
+
+  <section id="vDevis" class="hidden">
+    <div class="card">
+      <h2 id="titre"></h2>
+      <p class="g" id="objet"></p>
+      <div id="lignes" style="margin-top:10px"></div>
+      <div class="ligne"><span>Total HT</span><b id="ht"></b></div>
+      <div class="ligne"><span>TVA</span><b id="tva"></b></div>
+      <div class="ligne total"><span>Total TTC</span><span id="ttc"></span></div>
+      <div class="ligne hidden" id="acompteL"><span id="acompteLib"></span><b id="acompte"></b></div>
+      <a class="btn" id="pdf" target="_blank" style="margin-top:14px">📄 Voir le devis complet (PDF)</a>
+    </div>
+
+    <div class="card" id="vSigner">
+      <h2>Signer le devis</h2>
+      <label>Votre nom et prénom<input type="text" id="nom" autocomplete="name"></label>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600">
+        <span>Votre signature (avec le doigt ou la souris)</span><button class="sec" id="effacer" type="button">Effacer</button>
+      </div>
+      <canvas id="sig" style="margin-top:6px"></canvas>
+      <label class="case"><input type="checkbox" id="accepte"><span>Bon pour accord : j'accepte ce devis et ses conditions.</span></label>
+      <button id="signer">✍️ Signer le devis</button>
+      <div id="err" class="err"></div>
+    </div>
+
+    <div class="card hidden" id="vSigne">
+      <p class="ok" id="signeTxt">✅ Devis signé. Merci !</p>
+      <p class="g" style="margin-top:6px">L'entreprise a été prévenue. Vous pouvez télécharger votre exemplaire signé ci-dessus.</p>
+    </div>
+  </section>
+</main>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var t = new URLSearchParams(location.search).get("t") || "";
+var euro = function (n) { return (Number(n) || 0).toLocaleString("fr-FR", { style: "currency", currency: "EUR" }); };
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+// Zone de signature
+var cv = $("sig"), ctx = cv.getContext("2d"), dessine = false, traits = 0;
+function taille() {
+  var r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  cv.width = r.width * d; cv.height = r.height * d; ctx.scale(d, d);
+  ctx.lineWidth = 2.4; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#111";
+  traits = 0;
+}
+function pos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+cv.addEventListener("pointerdown", function (e) { dessine = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", function (e) { if (!dessine) return; var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); traits++; });
+["pointerup", "pointercancel"].forEach(function (ev) { cv.addEventListener(ev, function () { dessine = false; }); });
+$("effacer").onclick = function () { ctx.clearRect(0, 0, cv.width, cv.height); traits = 0; };
+
+function afficherSigne(d) {
+  $("vSigner").classList.add("hidden"); $("vSigne").classList.remove("hidden");
+  if (d && d.signature_nom) $("signeTxt").textContent = "✅ Devis signé par " + d.signature_nom + " le " + new Date(d.signe_le).toLocaleDateString("fr-FR") + ".";
+}
+
+(async function () {
+  try {
+    var r = await fetch("/api/devis-artisan?t=" + encodeURIComponent(t));
+    var j = await r.json();
+    if (!j.ok) throw 0;
+    var d = j.devis, a = j.artisan;
+    $("ent").textContent = a.entreprise || "";
+    document.title = "Devis " + d.numero + " – " + (a.entreprise || "");
+    $("titre").textContent = "Devis " + d.numero + " – " + (a.entreprise || "");
+    $("objet").textContent = d.objet || "";
+    $("lignes").innerHTML = (d.lignes || []).map(function (l) {
+      return '<div class="ligne"><span>' + esc(l.designation) + '<div class="g">' + String(l.qte).replace(".", ",") + " " + esc(l.unite || "") + " × " + euro(l.pu_ht) + " HT</div></span><b>" + euro(l.qte * l.pu_ht) + "</b></div>";
+    }).join("");
+    $("ht").textContent = euro(d.total_ht); $("tva").textContent = euro(d.total_tva); $("ttc").textContent = euro(d.total_ttc);
+    if (Number(d.acompte_pct) > 0) {
+      $("acompteL").classList.remove("hidden");
+      $("acompteLib").textContent = "Acompte à la signature (" + String(d.acompte_pct).replace(".", ",") + " %)";
+      $("acompte").textContent = euro(d.total_ttc * d.acompte_pct / 100);
+    }
+    $("pdf").href = "/api/devis-artisan?t=" + encodeURIComponent(t) + "&pdf=1";
+    if (j.contact && j.contact.nom) $("nom").value = j.contact.nom;
+    $("chargement").classList.add("hidden"); $("vDevis").classList.remove("hidden");
+    taille();
+    if (d.statut === "signé") afficherSigne(d);
+  } catch (e) {
+    $("chargement").classList.add("hidden"); $("introuvable").classList.remove("hidden");
+  }
+})();
+
+$("signer").onclick = async function () {
+  $("err").textContent = "";
+  if ($("nom").value.trim().length < 2) { $("err").textContent = "Indiquez votre nom et prénom."; return; }
+  if (traits < 5) { $("err").textContent = "Signez dans le cadre."; return; }
+  if (!$("accepte").checked) { $("err").textContent = "Cochez « Bon pour accord »."; return; }
+  this.disabled = true; this.textContent = "Signature en cours…";
+  try {
+    var r = await fetch("/api/devis-artisan", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ t: t, nom: $("nom").value.trim(), accepte: true, signature: cv.toDataURL("image/png") }) });
+    var j = await r.json();
+    if (!j.ok) throw new Error(j.erreur || "Erreur");
+    afficherSigne({ signature_nom: $("nom").value.trim(), signe_le: new Date().toISOString() });
+  } catch (e) {
+    $("err").textContent = e.message || "Signature impossible, réessayez."; this.disabled = false; this.textContent = "✍️ Signer le devis";
+  }
+};
+</script>
+</body>
+</html>

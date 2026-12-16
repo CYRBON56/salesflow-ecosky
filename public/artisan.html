@@ -47,6 +47,25 @@
   dialog::backdrop{background:rgba(0,0,0,.45)}
   .ligne{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}
   .detail{font-size:13px;color:var(--g);margin-top:4px}
+  nav{grid-template-columns:repeat(5,1fr)}
+  .contact .haut{cursor:pointer}
+  .retour{background:none;padding:0 0 12px;font-weight:700;color:var(--g)}
+  .info{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:15px}
+  .info dt{color:var(--g)}
+  .info dd{word-break:break-word}
+  .titreAnnonce{color:#1a0dab;font-size:18px;line-height:1.3}
+  .lienAnnonce{color:#1d7a3a;font-size:13px;margin:2px 0 4px;word-break:break-all}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px 4px;border-bottom:1px solid #eee;text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--g);font-weight:600;font-size:12px}
+  .lgn{border:1px solid #e3e1db;border-radius:10px;padding:10px;margin-bottom:10px}
+  .lgn .g3{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}
+  .lgn label{margin-bottom:6px;font-size:12px}
+  .lgn input,.lgn select,.lgn textarea{padding:9px}
+  .lgn textarea{min-height:54px}
+  .tot{display:flex;justify-content:space-between;font-size:16px;padding:4px 0}
+  .tot.b{font-weight:800;font-size:19px}
 </style>
 </head>
 <body>
@@ -69,6 +88,60 @@
       <div class="chiffre"><b id="kNouveaux">0</b><span>à rappeler</span></div>
     </div>
     <div id="listeContacts"></div>
+  </section>
+
+  <!-- Annonce et mots-clés -->
+  <section id="vAnnonce" class="hidden">
+    <div class="card">
+      <h2>Mon annonce Google</h2>
+      <div id="annonces"><div class="vide">Chargement…</div></div>
+    </div>
+    <div class="card">
+      <h2>Mes mots-clés (30 derniers jours)</h2>
+      <div id="motsCles"></div>
+      <p class="detail" style="margin-top:8px">Pour ajouter ou exclure des mots-clés : onglet Réglages.</p>
+    </div>
+  </section>
+
+  <!-- Fiche client -->
+  <section id="vFiche" class="hidden">
+    <button class="retour" id="ficheRetour">← Retour aux contacts</button>
+    <div class="card">
+      <div class="contact"><div class="haut" style="cursor:default"><div class="nom" id="fNom" style="font-size:21px"></div><span class="badge" id="fBadge"></span></div></div>
+      <dl class="info" id="fInfos" style="margin-top:12px"></dl>
+      <div id="fMessage" class="msg"></div>
+      <div class="actions" style="grid-template-columns:repeat(3,1fr)">
+        <a class="btn" id="fAppeler">📞 Appeler</a>
+        <button id="fSms">💬 SMS</button>
+        <button id="fRdv">📅 RDV</button>
+      </div>
+      <button class="big" id="fDevis" style="margin-top:8px">📄 Faire un devis à signer</button>
+      <label style="margin-top:12px">Où en est ce client ?<select id="fStatut"></select></label>
+    </div>
+    <div class="card"><h2>Devis</h2><div id="fDevisListe"></div></div>
+    <div class="card"><h2>Messages envoyés</h2><div id="fMessages"></div></div>
+  </section>
+
+  <!-- Nouveau devis -->
+  <section id="vDevis" class="hidden">
+    <button class="retour" id="devisRetour">← Retour à la fiche</button>
+    <div class="card">
+      <h2>Devis pour <span id="dNom"></span></h2>
+      <label>Objet des travaux<input id="dObjet" placeholder="Ex. : raccordement au tout-à-l'égout"></label>
+      <div id="dLignes"></div>
+      <button class="sec" id="dAjouter" style="width:100%">+ Ajouter une ligne</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+        <label>Acompte (%)<input id="dAcompte" type="number" min="0" max="100" step="5" value="30"></label>
+        <label>Validité (jours)<input id="dValidite" type="number" min="1" max="365" value="30"></label>
+      </div>
+      <div class="tot"><span>Total HT</span><b id="dHt">0 €</b></div>
+      <div class="tot"><span>TVA</span><b id="dTva">0 €</b></div>
+      <div class="tot b"><span>Total TTC</span><span id="dTtc">0 €</span></div>
+      <button class="big" id="dEnvoyer" style="margin-top:12px">✉️ Créer et envoyer au client (SMS + mail)</button>
+      <button class="big sec" id="dCreer" style="margin-top:8px">Créer sans envoyer (voir le PDF)</button>
+      <div id="dMsg"></div>
+      <p class="detail" style="margin-top:10px">Le client reçoit un lien pour voir le devis en PDF et le signer avec le doigt. Vous êtes prévenu par SMS dès qu'il signe.</p>
+    </div>
   </section>
 
   <!-- Solde -->
@@ -106,6 +179,11 @@
       <label>Jours et horaires de diffusion<input id="rHoraires" placeholder="Ex. : lundi-vendredi 7h-19h"></label>
       <label>Mots-clés à ajouter<textarea id="rPlus" placeholder="Ex. : raccordement tout à l'égout, drainage maison"></textarea></label>
       <label>Mots-clés à exclure<textarea id="rMoins" placeholder="Ex. : vidange, location, emploi"></textarea></label>
+      <h2 style="margin-top:18px">Mes informations sur les devis</h2>
+      <label>Adresse de l'entreprise<input id="rAdresse"></label>
+      <label>SIRET<input id="rSiret" inputmode="numeric"></label>
+      <label>N° de TVA intracommunautaire<input id="rTva"></label>
+      <label>Assurance décennale (assureur et n° de contrat)<input id="rAssurance"></label>
       <button class="big" id="btnReglages">Enregistrer</button>
       <div id="msgReglages"></div>
       <p class="detail" style="margin-top:10px">Vos changements sont appliqués à vos campagnes sous 24 h ouvrées.</p>
@@ -125,9 +203,10 @@
 
 <nav id="nav" class="hidden">
   <button data-v="vContacts" class="on"><span>👥</span>Contacts</button>
+  <button data-v="vAnnonce"><span>📣</span>Annonce</button>
   <button data-v="vSolde"><span>💶</span>Solde</button>
   <button data-v="vReglages"><span>⚙️</span>Réglages</button>
-  <button data-v="vRapport"><span>📊</span>Compte rendu</button>
+  <button data-v="vRapport"><span>📊</span>Rapport</button>
 </nav>
 
 <dialog id="dlgSms">
@@ -157,7 +236,7 @@ async function api(action, extra) {
 function deconnexion() {
   memo("artisan_code", "");
   $("vConnexion").classList.remove("hidden");
-  ["vContacts", "vSolde", "vReglages", "vRapport", "nav"].forEach(function (id) { $(id).classList.add("hidden"); });
+  VUES.concat(["nav"]).forEach(function (id) { $(id).classList.add("hidden"); });
 }
 
 async function connexion() {
@@ -176,10 +255,13 @@ async function connexion() {
   $("btnConnexion").disabled = false;
 }
 
+var VUES = ["vContacts", "vAnnonce", "vFiche", "vDevis", "vSolde", "vReglages", "vRapport"];
 function voir(v) {
-  ["vContacts", "vSolde", "vReglages", "vRapport"].forEach(function (id) { $(id).classList.toggle("hidden", id !== v); });
-  document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === v); });
+  VUES.forEach(function (id) { $(id).classList.toggle("hidden", id !== v); });
+  var onglet = (v === "vFiche" || v === "vDevis") ? "vContacts" : v;
+  document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === onglet); });
   window.scrollTo(0, 0);
+  if (v === "vAnnonce") chargerPub();
 }
 
 function afficher() {
@@ -190,9 +272,9 @@ function afficher() {
   $("kNouveaux").textContent = d.contacts.filter(function (c) { return c.statut === "nouveau"; }).length;
   $("listeContacts").innerHTML = d.contacts.length ? d.contacts.map(function (c) {
     var tel = esc(c.telephone || "");
-    var options = d.statuts.map(function (s) { return '<option' + (s === c.statut ? " selected" : "") + '>' + s + '</option>'; }).join("");
+    var nbDevis = (d.devis || []).filter(function (x) { return x.contact_id === c.id; }).length;
     return '<div class="card contact">' +
-      '<div class="haut"><div><div class="nom">' + esc(c.nom) + '</div>' +
+      '<div class="haut" data-fiche="' + c.id + '"><div><div class="nom">' + esc(c.nom) + ' <span style="color:var(--g);font-size:14px">›</span></div>' +
       '<div class="meta">' + esc(c.travaux || "") + (c.commune ? " · " + esc(c.commune) : "") + '</div>' +
       '<div class="detail">' + new Date(c.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + '</div></div>' +
       '<span class="badge ' + esc(c.statut) + '">' + esc(c.statut) + '</span></div>' +
@@ -200,8 +282,8 @@ function afficher() {
       '<div class="actions">' +
       '<a class="btn" href="tel:' + tel + '">📞 Appeler</a>' +
       '<button data-sms="' + c.id + '">💬 SMS</button>' +
-      '<button data-rdv="' + c.id + '">📅 RDV</button>' +
-      '<select data-statut="' + c.id + '">' + options + '</select>' +
+      '<button data-devis="' + c.id + '">📄 Devis' + (nbDevis ? " (" + nbDevis + ")" : "") + '</button>' +
+      '<button data-fiche="' + c.id + '">👁️ Fiche</button>' +
       '</div></div>';
   }).join("") : '<div class="vide">Aucun contact pour le moment.<br>Ils arrivent ici, par mail et par SMS, dès qu\'un client fait une demande.</div>';
   // Solde
@@ -223,28 +305,152 @@ function afficher() {
   $("rMetiers").value = (a.metiers || []).join(", ");
   $("rZone").value = a.zone || ""; $("rRayon").value = a.rayon_km || 30; $("rBudget").value = a.budget_jour || 10;
   $("rHoraires").value = a.horaires || ""; $("rPlus").value = a.mots_cles_plus || ""; $("rMoins").value = a.mots_cles_moins || "";
+  $("rAdresse").value = a.adresse || ""; $("rSiret").value = a.siret || ""; $("rTva").value = a.tva_intra || ""; $("rAssurance").value = a.assurance || "";
+}
+
+// ---------- Fiche client ----------
+var DATE = function (x) { return x ? new Date(x).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : ""; };
+async function ouvrirFiche(id) {
+  S.ficheId = id;
+  var c = S.data.contacts.find(function (x) { return x.id === id; }) || {};
+  remplirFiche(c, null, null);
+  voir("vFiche");
+  try {
+    var j = await api("fiche", { contact_id: id });
+    if (j.ok) remplirFiche(j.contact, j.messages, j.devis);
+  } catch (e) {}
+}
+function remplirFiche(c, messages, devis) {
+  S.fiche = c;
+  $("fNom").textContent = c.nom || "";
+  $("fBadge").textContent = c.statut || ""; $("fBadge").className = "badge " + (c.statut || "");
+  var lignes = [
+    ["Téléphone", c.telephone ? '<a href="tel:' + esc(c.telephone) + '">' + esc(c.telephone) + '</a>' : ""],
+    ["E-mail", c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ""],
+    ["Commune", esc(c.commune || "")],
+    ["Travaux", esc(c.travaux || "")],
+    ["Reçu le", DATE(c.created_at)],
+    ["Provenance", esc(c.source || "annonce Google")],
+  ].filter(function (l) { return l[1]; });
+  $("fInfos").innerHTML = lignes.map(function (l) { return "<dt>" + l[0] + "</dt><dd>" + l[1] + "</dd>"; }).join("");
+  $("fMessage").innerHTML = c.message ? "<b>Sa demande :</b>\n" + esc(c.message) : "";
+  $("fAppeler").href = "tel:" + (c.telephone || "");
+  $("fStatut").innerHTML = (S.data.statuts || []).map(function (s) { return "<option" + (s === c.statut ? " selected" : "") + ">" + s + "</option>"; }).join("");
+  if (devis === null) { $("fDevisListe").innerHTML = '<div class="detail">Chargement…</div>'; $("fMessages").innerHTML = ""; return; }
+  $("fDevisListe").innerHTML = devis.length ? devis.map(function (d) {
+    var etat = d.statut === "signé" ? "✅ signé le " + new Date(d.signe_le).toLocaleDateString("fr-FR") : d.statut === "envoyé" ? "envoyé le " + new Date(d.envoye_le).toLocaleDateString("fr-FR") : "pas encore envoyé";
+    return '<div class="ligne" style="align-items:center"><span><b>' + esc(d.numero) + '</b> · ' + euro(d.total_ttc) + ' TTC<div class="detail">' + etat + '</div></span>' +
+      '<span style="display:flex;gap:6px"><a class="btn" style="padding:8px 10px;font-size:14px" target="_blank" href="/api/devis-artisan?t=' + d.token + '&pdf=1">PDF</a>' +
+      (d.statut !== "signé" ? '<button class="sec" style="padding:8px 10px;font-size:14px" data-renvoyer="' + d.id + '">Envoyer</button>' : "") + '</span></div>';
+  }).join("") : '<div class="detail">Aucun devis pour ce client.</div>';
+  $("fMessages").innerHTML = messages.length ? messages.map(function (m) {
+    return '<div class="ligne" style="display:block"><div class="detail">' + DATE(m.created_at) + (m.type === "devis" ? " · devis" : " · SMS") + (m.ok === false ? " · ⚠️ non envoyé" : "") + '</div><div class="msg" style="margin-top:2px">' + esc(m.texte) + '</div></div>';
+  }).join("") : '<div class="detail">Aucun message envoyé.</div>';
+}
+function ouvrirSms(c, rdv) {
+  S.smsContact = c; $("smsNom").textContent = c.nom;
+  $("smsTexte").value = rdv
+    ? "Bonjour " + (c.nom || "") + ", je peux passer voir votre projet le ___ à ___h. Cela vous convient-il ?"
+    : "Bonjour " + (c.nom || "") + ", suite à votre demande, je vous propose de passer voir votre projet. Quand êtes-vous disponible ?";
+  $("smsMsg").textContent = ""; $("dlgSms").showModal();
+}
+
+// ---------- Devis ----------
+function ouvrirDevis(id) {
+  var c = S.data.contacts.find(function (x) { return x.id === id; }) || S.fiche || {};
+  S.devisContact = c; S.ficheId = c.id;
+  $("dNom").textContent = c.nom || "";
+  $("dObjet").value = c.travaux ? c.travaux + (c.commune ? " – " + c.commune : "") : "";
+  $("dLignes").innerHTML = ""; ajouterLigne(); $("dMsg").textContent = "";
+  $("dEnvoyer").disabled = $("dCreer").disabled = false;
+  voir("vDevis");
+}
+function ajouterLigne(l) {
+  l = l || {};
+  var div = document.createElement("div"); div.className = "lgn";
+  div.innerHTML = '<label>Désignation<textarea data-k="designation" placeholder="Ex. : tranchée et raccordement, 25 ml">' + esc(l.designation || "") + '</textarea></label>' +
+    '<div class="g3"><label>Quantité<input data-k="qte" inputmode="decimal" value="' + (l.qte || 1) + '"></label>' +
+    '<label>Unité<select data-k="unite"><option>u</option><option>ml</option><option>m²</option><option>m³</option><option>h</option><option>forfait</option></select></label>' +
+    '<label>Prix HT<input data-k="pu_ht" inputmode="decimal" placeholder="0"></label>' +
+    '<label>TVA<select data-k="tva"><option value="10">10 %</option><option value="20">20 %</option><option value="5.5">5,5 %</option><option value="0">0 %</option></select></label></div>' +
+    '<button class="sec" data-suppr style="margin-top:4px;padding:6px 10px;font-size:13px">Supprimer la ligne</button>';
+  $("dLignes").appendChild(div); calculer();
+}
+function lignesDevis() {
+  return Array.prototype.map.call(document.querySelectorAll("#dLignes .lgn"), function (div) {
+    var o = {}; div.querySelectorAll("[data-k]").forEach(function (el) { o[el.dataset.k] = el.value; });
+    o.qte = Number(String(o.qte).replace(",", ".")) || 0; o.pu_ht = Number(String(o.pu_ht).replace(",", ".")) || 0; o.tva = Number(o.tva);
+    return o;
+  });
+}
+function calculer() {
+  var ht = 0, tva = 0;
+  lignesDevis().forEach(function (l) { var t = Math.round(l.qte * l.pu_ht * 100) / 100; ht += t; tva += Math.round(t * l.tva) / 100; });
+  $("dHt").textContent = euro(ht); $("dTva").textContent = euro(tva); $("dTtc").textContent = euro(ht + tva);
+}
+async function creerDevis(envoyer) {
+  $("dMsg").className = ""; $("dMsg").textContent = "Création du devis…";
+  $("dEnvoyer").disabled = $("dCreer").disabled = true;
+  var j = await api("devis_creer", { contact_id: S.devisContact.id, objet: $("dObjet").value, lignes: lignesDevis(),
+    acompte_pct: Number($("dAcompte").value) || 0, validite_jours: Number($("dValidite").value) || 30, envoyer: envoyer });
+  if (!j.ok) { $("dMsg").className = "err"; $("dMsg").textContent = j.erreur || "Erreur, réessayez."; $("dEnvoyer").disabled = $("dCreer").disabled = false; return; }
+  S.data.devis = [Object.assign({ contact_id: S.devisContact.id, statut: envoyer ? "envoyé" : "brouillon" }, j.devis)].concat(S.data.devis || []);
+  var txt = "Devis " + j.devis.numero + " créé (" + euro(j.devis.total_ttc) + " TTC).";
+  if (envoyer && j.envoi) txt += " Envoyé au client" + (j.envoi.sms ? " par SMS" : "") + (j.envoi.sms && j.envoi.mail ? " et" : "") + (j.envoi.mail ? " par mail" : "") + (!j.envoi.sms && !j.envoi.mail ? " : ⚠️ envoi impossible (pas de téléphone ni de mail)" : "") + ".";
+  $("dMsg").className = "ok"; $("dMsg").innerHTML = esc(txt) + '<br><a class="btn" style="margin-top:8px" target="_blank" href="' + j.pdf + '">📄 Voir le PDF</a>';
+  if (envoyer) { var c = S.data.contacts.find(function (x) { return x.id === S.devisContact.id; }); if (c && ["nouveau", "appelé", "rdv"].indexOf(c.statut) >= 0) c.statut = "devis envoyé"; }
+  afficher();
+}
+
+// ---------- Annonce et mots-clés ----------
+async function chargerPub() {
+  if (S.pubCharge) return;
+  try {
+    var j = await api("pub");
+    if (!j.ok) throw 0;
+    S.pubCharge = true;
+    $("annonces").innerHTML = (j.erreur ? '<p class="err">' + esc(j.erreur) + '</p>' : "") + (j.annonces.length ? j.annonces.map(function (a) {
+      var titres = (a.titres || []).slice(0, 3).join(" | "), desc = (a.descriptions || []).slice(0, 2).join(" ");
+      var etat = a.statut === "ENABLED" ? "🟢 en ligne" : a.statut === "PAUSED" ? "⏸️ en pause" : "";
+      return '<div style="border:1px solid #e3e1db;border-radius:10px;padding:12px;margin-bottom:10px">' +
+        '<div class="detail" style="margin:0 0 4px">Sponsorisé ' + (etat ? "· " + etat : "") + '</div>' +
+        '<div class="titreAnnonce">' + esc(titres) + '</div>' +
+        (a.lien ? '<div class="lienAnnonce">' + esc(a.lien.replace(/^https?:\/\//, "").split("?")[0]) + '</div>' : "") +
+        '<div style="font-size:14px">' + esc(desc) + '</div>' +
+        (a.impressions != null && a.clics != null ? '<div class="detail" style="margin-top:8px">' + a.impressions.toLocaleString("fr-FR") + ' affichages · ' + a.clics.toLocaleString("fr-FR") + ' clics</div>' : "") +
+        ((a.titres || []).length > 3 ? '<details style="margin-top:8px"><summary class="detail">Tous les titres et textes testés</summary><div class="detail">' + a.titres.map(esc).join("<br>") + "<br><br>" + (a.descriptions || []).map(esc).join("<br>") + '</div></details>' : "") +
+        '</div>';
+    }).join("") : '<div class="vide">Votre annonce est en cours de préparation. Elle apparaîtra ici dès sa mise en ligne.</div>');
+    $("motsCles").innerHTML = j.motsCles.length ? '<table><tr><th>Mot-clé</th><th>Affich.</th><th>Clics</th><th>Coût</th></tr>' + j.motsCles.map(function (k) {
+      var n = function (v) { return v == null ? "–" : Number(v).toLocaleString("fr-FR"); };
+      return "<tr><td>" + esc(k.texte) + "</td><td>" + n(k.impressions) + "</td><td>" + n(k.clics) + "</td><td>" + (k.cout == null ? "–" : euro(k.cout)) + "</td></tr>";
+    }).join("") + "</table>" : '<div class="vide">Aucun mot-clé pour le moment.</div>';
+  } catch (e) { $("annonces").innerHTML = '<div class="vide">Impossible de charger l\'annonce pour le moment.</div>'; }
 }
 
 
 document.addEventListener("click", async function (e) {
+  var trouver = function (id) { return S.data.contacts.find(function (x) { return x.id === id; }); };
   var t = e.target.closest("[data-sms]");
-  if (t) {
-    var c = S.data.contacts.find(function (x) { return x.id === t.dataset.sms; });
-    S.smsContact = c; $("smsNom").textContent = c.nom;
-    $("smsTexte").value = "Bonjour " + (c.nom || "") + ", suite à votre demande, je vous propose de passer voir votre projet. Quand êtes-vous disponible ?";
-    $("smsMsg").textContent = ""; $("dlgSms").showModal();
-  }
-  var r = e.target.closest("[data-rdv]");
-  if (r) {
-    var c2 = S.data.contacts.find(function (x) { return x.id === r.dataset.rdv; });
-    S.smsContact = c2; $("smsNom").textContent = c2.nom;
-    $("smsTexte").value = "Bonjour " + (c2.nom || "") + ", je peux passer voir votre projet le ___ à ___h. Cela vous convient-il ?";
-    $("smsMsg").textContent = ""; $("dlgSms").showModal();
+  if (t) ouvrirSms(trouver(t.dataset.sms), false);
+  var f = e.target.closest("[data-fiche]");
+  if (f) ouvrirFiche(f.dataset.fiche);
+  var dv = e.target.closest("[data-devis]");
+  if (dv) ouvrirDevis(dv.dataset.devis);
+  if (e.target.closest("[data-suppr]")) { e.target.closest(".lgn").remove(); calculer(); }
+  var rv = e.target.closest("[data-renvoyer]");
+  if (rv) {
+    rv.disabled = true; rv.textContent = "Envoi…";
+    var j = await api("devis_envoyer", { devis_id: rv.dataset.renvoyer });
+    rv.textContent = j.ok ? "Envoyé ✓" : "Échec";
+    if (j.ok) ouvrirFiche(S.ficheId);
   }
   var n = e.target.closest("nav button");
   if (n) voir(n.dataset.v);
 });
+document.addEventListener("input", function (e) { if (e.target.closest("#dLignes")) calculer(); });
 document.addEventListener("change", async function (e) {
+  if (e.target.closest("#dLignes")) { calculer(); return; }
   var s = e.target.closest("[data-statut]");
   if (!s) return;
   await api("statut", { contact_id: s.dataset.statut, statut: s.value });
@@ -253,13 +459,26 @@ document.addEventListener("change", async function (e) {
 });
 
 $("btnConnexion").onclick = connexion;
+$("ficheRetour").onclick = function () { voir("vContacts"); };
+$("devisRetour").onclick = function () { ouvrirFiche(S.ficheId); };
+$("fSms").onclick = function () { ouvrirSms(S.fiche, false); };
+$("fRdv").onclick = function () { ouvrirSms(S.fiche, true); };
+$("fDevis").onclick = function () { ouvrirDevis(S.fiche.id); };
+$("fStatut").onchange = async function () {
+  await api("statut", { contact_id: S.fiche.id, statut: this.value });
+  var c = S.data.contacts.find(function (x) { return x.id === S.fiche.id; }); if (c) c.statut = this.value;
+  S.fiche.statut = this.value; $("fBadge").textContent = this.value; $("fBadge").className = "badge " + this.value; afficher();
+};
+$("dAjouter").onclick = function () { ajouterLigne(); };
+$("dEnvoyer").onclick = function () { creerDevis(true); };
+$("dCreer").onclick = function () { creerDevis(false); };
 $("code").addEventListener("keydown", function (e) { if (e.key === "Enter") connexion(); });
 $("smsAnnuler").onclick = function () { $("dlgSms").close(); };
 $("smsEnvoyer").onclick = async function () {
   this.disabled = true;
   var j = await api("sms", { contact_id: S.smsContact.id, texte: $("smsTexte").value });
   $("smsMsg").className = j.ok ? "ok" : "err"; $("smsMsg").textContent = j.ok ? "SMS envoyé." : "Envoi impossible.";
-  this.disabled = false; if (j.ok) setTimeout(function () { $("dlgSms").close(); }, 900);
+  this.disabled = false; if (j.ok) setTimeout(function () { $("dlgSms").close(); if (!$("vFiche").classList.contains("hidden")) ouvrirFiche(S.ficheId); }, 900);
 };
 $("btnAppro").onclick = async function () {
   var j = await api("approvisionner", { montant: $("montant").value });
@@ -270,7 +489,8 @@ $("btnReglages").onclick = async function () {
   var j = await api("reglages", { reglages: {
     metiers: $("rMetiers").value, zone: $("rZone").value, rayon_km: Number($("rRayon").value) || 30,
     budget_jour: Number($("rBudget").value) || 10, horaires: $("rHoraires").value,
-    mots_cles_plus: $("rPlus").value, mots_cles_moins: $("rMoins").value } });
+    mots_cles_plus: $("rPlus").value, mots_cles_moins: $("rMoins").value,
+    adresse: $("rAdresse").value, siret: $("rSiret").value, tva_intra: $("rTva").value, assurance: $("rAssurance").value } });
   $("msgReglages").className = j.ok ? "ok" : "err"; $("msgReglages").textContent = j.ok ? "Réglages enregistrés." : "Erreur, réessayez.";
 };
 $("btnRapport").onclick = async function () {
