@@ -159,7 +159,8 @@ export default async function handler(req, res) {
     if (b.action === "coach") {
       // Analyse refaite au plus une fois par semaine (coût de la recherche web)
       const age = artisan.coach_maj ? Date.now() - new Date(artisan.coach_maj).getTime() : Infinity;
-      if (artisan.coach && (!b.actualiser || age < 7 * 86400000)) {
+      const vide = !(artisan.coach?.concurrents || []).length;
+      if (artisan.coach && !vide && (!b.actualiser || age < 7 * 86400000)) {
         return res.json({ ok: true, coach: artisan.coach, prochaine: new Date(new Date(artisan.coach_maj).getTime() + 7 * 86400000).toISOString() });
       }
       const coach = await analyseCoach(artisan);

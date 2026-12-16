@@ -9,26 +9,31 @@ async function concurrents(artisan) {
   const demande = {
     entreprise: artisan.entreprise, metiers: artisan.metiers, zone: artisan.zone, rayon_km: artisan.rayon_km || 30,
   };
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({
-      model: "claude-haiku-5-5",
-      max_tokens: 2500,
-      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 6 }],
-      system:
-        "Tu es le coach commercial d'un artisan du bâtiment. Cherche sur le web ses concurrents directs (mêmes métiers, même secteur). " +
-        "Pour chacun : nom, commune, site web, note Google et nombre d'avis s'ils sont visibles, et ce qu'ils mettent en avant. " +
-        "N'invente rien : laisse null ce que tu n'as pas trouvé. N'inclus pas l'artisan lui-même. 5 à 8 concurrents. " +
-        "Puis donne 3 conseils concrets pour se démarquer (annonce, avis Google, rapidité, prix…). Français simple, vouvoiement. " +
-        'Réponds UNIQUEMENT par un JSON entre <json> et </json> : {"concurrents":[{"nom":"","commune":"","site":"","note":4.6,"avis":23,"atouts":""}],"conseils":["",""]}',
-      messages: [{ role: "user", content: JSON.stringify(demande) }],
-    }),
-  });
-  if (!r.ok) { console.error("coach IA:", (await r.text()).slice(0, 300)); return { liste: [], conseil: null }; }
-  const j = await r.json();
-  const texte = (j.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
-  const m = texte.match(/<json>([\s\S]*?)<\/json>/) || texte.match(/(\{[\s\S]*\})\s*$/);
+  const system =
+    "Tu es le coach commercial d'un artisan du bâtiment. Cherche sur le web ses concurrents directs (mêmes métiers, même secteur) : " +
+    "fais des recherches comme « terrassement Plérin », « assainissement Saint-Brieuc », « terrassier Côtes-d'Armor avis ». " +
+    "Pour chacun : nom, commune, site web, note Google et nombre d'avis s'ils sont visibles, et ce qu'ils mettent en avant. " +
+    "N'invente rien : laisse null ce que tu n'as pas trouvé. N'inclus pas l'artisan lui-même. 5 à 8 concurrents. " +
+    "Puis donne 3 conseils concrets pour se démarquer (annonce, avis Google, rapidité, prix…). Français simple, vouvoiement. " +
+    'Termine OBLIGATOIREMENT par un JSON entre <json> et </json> : {"concurrents":[{"nom":"","commune":"","site":"","note":4.6,"avis":23,"atouts":""}],"conseils":["",""]}';
+  const messages = [{ role: "user", content: JSON.stringify(demande) }];
+  let texte = "", j = null;
+  for (let tour = 0; tour < 4; tour++) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 4000, system, messages,
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 6 }] }),
+    });
+    if (!r.ok) { console.error("coach IA:", (await r.text()).slice(0, 400)); return { liste: [], conseils: [] }; }
+    j = await r.json();
+    texte += (j.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+    if (j.stop_reason !== "pause_turn") break;
+    // La recherche web a fait une pause : on relance la suite
+    messages.push({ role: "assistant", content: j.content });
+  }
+  const m = texte.match(/<json>([\s\S]*?)<\/json>/) || texte.match(/(\{[\s\S]*"concurrents"[\s\S]*\})/);
+  if (!m) console.error("coach sans JSON:", j?.stop_reason, texte.slice(-400));
   try {
     const o = JSON.parse(m ? m[1] : "{}");
     const liste = (o.concurrents || []).slice(0, 8).map((c) => ({
