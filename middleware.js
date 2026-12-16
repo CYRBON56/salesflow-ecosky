@@ -164,7 +164,7 @@ export default async function middleware(request) {
   }
 
   // Non connecté : page de connexion pour les pages, 401 simple pour l'API
-  if (url.pathname.startsWith("/api/") && url.pathname !== "/api/radar/dashboard") {
+  if (url.pathname.startsWith("/api/") && url.pathname !== "/api/radar/dashboard" && url.pathname !== "/api/google-ads-oauth") {
     return new Response(JSON.stringify({ error: "Authentification requise." }), {
       status: 401,
       headers: { "content-type": "application/json" },
