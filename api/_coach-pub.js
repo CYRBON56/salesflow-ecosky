@@ -111,7 +111,7 @@ export async function auditPub(artisan) {
   }
   // Chiffres réels Meta
   if (artisan.meta_campaign_id) {
-    t.push(annoncesMeta(artisan.meta_campaign_id, "maximum").then((a) => { donnees.meta_annonces = a.map((x) => ({ id: x.id, titre: x.titre, texte: x.texte.slice(0, 200), impressions: x.impressions, clics_vers_site: x.clics, statut: x.diffusion })); }).catch((e) => console.error("coach-pub meta:", e.message)));
+    t.push(annoncesMeta(artisan.meta_campaign_id, "maximum").then((a) => { donnees.meta_annonces = a.map((x) => ({ id: x.id, titre: x.titre, texte: x.texte.slice(0, 200), impressions: x.impressions, clics_vers_site: x.clics, depense_euros: x.depense, statut: x.diffusion })); }).catch((e) => console.error("coach-pub meta:", e.message)));
   }
   // Demandes de devis reçues (30 jours)
   t.push(sb(`artisan_contacts?artisan_id=eq.${artisan.id}&created_at=gte.${new Date(Date.now() - 30 * 86400000).toISOString()}&select=source`).then((r) => {

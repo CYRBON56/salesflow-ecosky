@@ -29,7 +29,7 @@ export async function annoncesMeta(campaignId, periode = "last_30d") {
       lien: ld.link || c.link_url || "", image: c.image_url || ld.picture || c.thumbnail_url || "",
       image_hash: ld.image_hash || null, page_id: c.object_story_spec?.page_id || null,
       bouton: ld.call_to_action?.type || c.call_to_action_type || "LEARN_MORE",
-      impressions: Number(ins.impressions) || 0, clics: Number(ins.inline_link_clicks) || 0,
+      impressions: Number(ins.impressions) || 0, clics: Number(ins.inline_link_clicks) || 0, depense: Number(ins.spend) || 0,
     };
   });
 }
