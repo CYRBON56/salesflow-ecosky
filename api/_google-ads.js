@@ -336,3 +336,15 @@ export async function changerUrlFinale(compte, adResourceName, url) {
   await appel(compte, "ads:mutate", { operations: [{
     update: { resourceName: adResourceName, finalUrls: [url] }, updateMask: "final_urls" }] });
 }
+
+// 17/12/2026 : zones de diffusion de la campagne (rayon autour d'une adresse, ou communes/départements ciblés)
+export async function zonesCampagne(compte) {
+  const lignes = await gaql(compte, `SELECT campaign.name, campaign.status, campaign_criterion.type, campaign_criterion.negative,
+    campaign_criterion.proximity.radius, campaign_criterion.proximity.radius_units, campaign_criterion.proximity.address.city_name,
+    campaign_criterion.proximity.address.postal_code, campaign_criterion.location.geo_target_constant
+    FROM campaign_criterion WHERE campaign_criterion.type IN ('PROXIMITY', 'LOCATION') AND campaign.status != 'REMOVED'${filtre(compte)}`);
+  return lignes.map((l) => ({ campagne: l.campaign?.name, statut: l.campaign?.status, type: l.campaignCriterion?.type,
+    exclue: !!l.campaignCriterion?.negative, rayon: l.campaignCriterion?.proximity?.radius, unite: l.campaignCriterion?.proximity?.radiusUnits,
+    ville: l.campaignCriterion?.proximity?.address?.cityName, cp: l.campaignCriterion?.proximity?.address?.postalCode,
+    lieu: l.campaignCriterion?.location?.geoTargetConstant }));
+}
