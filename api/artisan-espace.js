@@ -238,13 +238,14 @@ async function invitation(req, res, b) {
 async function vitrineInfo(req, res, b) {
   const slug = String(b.slug || "").trim().toLowerCase();
   if (!/^[a-z0-9-]{2,60}$/.test(slug)) return res.status(400).json({ ok: false });
-  const rows = await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&select=entreprise,telephone,email,zone,adresse,metiers,actif,invitation_token,logo,siret`);
+  const rows = await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&select=entreprise,telephone,email,zone,adresse,metiers,actif,invitation_token,logo,siret,vitrine`);
   const a = rows && rows[0];
   if (!a) return res.status(404).json({ ok: false });
   const apercu = !a.actif;
   if (apercu && (!b.token || b.token !== a.invitation_token)) return res.status(404).json({ ok: false });
   return res.json({ ok: true, apercu, entreprise: a.entreprise, telephone: a.telephone || "", ville: a.zone || "",
-    metier: (a.metiers || [])[0] || "renovation", logo: a.logo || "", siret: a.siret || "" });
+    metier: (a.metiers || [])[0] || "renovation", logo: a.logo || "", siret: a.siret || "",
+    fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], site: (a.vitrine && a.vitrine.site) || "" });
 }
 
 export default async function handler(req, res) {
@@ -336,6 +337,34 @@ export default async function handler(req, res) {
       await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal",
         body: JSON.stringify({ fond: img || null, fond_maj: new Date().toISOString() }) });
       return res.json({ ok: true });
+    }
+
+    if (b.action === "vitrine_maj") {
+      // 17/12/2026 : l'artisan enrichit son site vitrine (photo d'en-tête, 3 réalisations max, lien vers son site)
+      const rows = await sb(`artisans_clients?id=eq.${id}&select=vitrine`);
+      const v = (rows && rows[0] && rows[0].vitrine) || {};
+      const imgOk = (x) => typeof x === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(x) && x.length <= 600000;
+      if ("fond" in b) {
+        if (b.fond && !imgOk(b.fond)) return res.status(400).json({ ok: false, erreur: "Image trop lourde ou format non accepté." });
+        v.fond = b.fond || null;
+      }
+      if ("photos" in b) {
+        const ph = Array.isArray(b.photos) ? b.photos.filter(Boolean).slice(0, 3) : [];
+        if (ph.some((x) => !imgOk(x))) return res.status(400).json({ ok: false, erreur: "Une photo est trop lourde ou dans un format non accepté." });
+        v.photos = ph;
+      }
+      if (b.ajout_photo) {
+        if (!imgOk(b.ajout_photo)) return res.status(400).json({ ok: false, erreur: "Photo trop lourde ou format non accepté." });
+        v.photos = (v.photos || []).slice(0, 2).concat([b.ajout_photo]);
+      }
+      if ("site" in b) {
+        let site = String(b.site || "").trim().slice(0, 200);
+        if (site && !/^https?:\/\//i.test(site)) site = "https://" + site;
+        if (site && !/^https?:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"'<>]*)?$/i.test(site)) return res.status(400).json({ ok: false, erreur: "Adresse de site non valide." });
+        v.site = site || null;
+      }
+      await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ vitrine: v }) });
+      return res.json({ ok: true, vitrine: { site: v.site || "", a_fond: !!v.fond, photos: v.photos || [] } });
     }
 
     if (b.action === "contact_ajouter") {
@@ -617,7 +646,8 @@ export default async function handler(req, res) {
       return res.json({ ok: true, texte: texte || compteRenduSimple(contacts, donnees, lanceLe) });
     }
 
-    const { code_acces, fond, coach, logo, ...infos } = artisan;
+    const { code_acces, fond, coach, logo, vitrine, ...infos } = artisan;
+    infos.vitrine = { site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.a_un_logo = !!logo;
     infos.logo = logo || null; // affiché en haut à gauche de l'appli
     infos.abonnement = await etatAbonnement(artisan);

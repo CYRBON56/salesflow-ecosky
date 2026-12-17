@@ -282,6 +282,21 @@
       <h2 style="margin-top:18px">Ma base de prix</h2>
       <p class="detail" style="margin-bottom:8px">Vos prix servent à chiffrer automatiquement les devis dictés.</p>
       <button type="button" class="sec" id="btnPrix" style="width:100%">💶 Voir et modifier mes prix</button>
+      <h2 style="margin-top:18px">Mon site vitrine</h2>
+      <p class="detail" style="margin-bottom:8px">Votre site est créé automatiquement. Ajoutez vos propres photos et votre site internet pour l'enrichir. <a href="#" id="lienVitrine2" target="_blank">Voir mon site</a></p>
+      <div class="apercuFond" id="apercuVitrine">Photo du métier (par défaut)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label class="btn" style="margin:0;font-size:15px">📷 Photo d'en-tête<input type="file" id="fichierVitrine" accept="image/*" hidden></label>
+        <button class="sec" type="button" id="btnSansVitrine" style="font-size:15px">Photo par défaut</button>
+      </div>
+      <p class="detail" id="nbRealisations" style="margin:10px 0 6px">Réalisations : aucune photo</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label class="btn" style="margin:0;font-size:15px">➕ Ajouter une réalisation<input type="file" id="fichierRealisation" accept="image/*" hidden></label>
+        <button class="sec" type="button" id="btnSansRealisations" style="font-size:15px">Retirer les photos</button>
+      </div>
+      <label style="margin-top:10px">Mon site internet (facultatif)<input id="vSite" placeholder="www.mon-entreprise.fr" inputmode="url"></label>
+      <button type="button" class="sec" id="btnVSite" style="width:100%">Enregistrer le lien</button>
+      <div id="msgVitrine"></div>
       <h2 style="margin-top:18px">Image de fond de l'appli</h2>
       <div class="apercuFond" id="apercuFond">Aucune image</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -476,6 +491,7 @@ function afficher() {
   var d = S.data, a = d.artisan;
   $("sousTitre").textContent = a.entreprise;
   majLogoEntete(a.logo);
+  majVitrine(a.vitrine);
   // Contacts
   $("kNb").textContent = d.contacts.length;
   $("kNouveaux").textContent = d.contacts.filter(function (c) { return c.statut === "nouveau"; }).length;
@@ -855,6 +871,44 @@ $("btnSansFond").onclick = async function () {
   var j = await api("fond", { image: "" });
   if (j.ok) { document.body.classList.remove("avecFond"); $("apercuFond").style.backgroundImage = ""; $("apercuFond").textContent = "Aucune image"; $("msgFond").className = "ok"; $("msgFond").textContent = "Image retirée."; }
 };
+
+// ---------- Site vitrine (17/12/2026) ----------
+function majVitrine(v) {
+  v = v || {}; S.vitrine = v;
+  $("lienVitrine2").href = "/vitrine.html?s=" + encodeURIComponent(S.slug || "");
+  $("vSite").value = v.site || "";
+  var n = v.nb_photos != null ? v.nb_photos : (v.photos || []).length;
+  $("nbRealisations").textContent = "Réalisations : " + (n ? n + " photo" + (n > 1 ? "s" : "") + " sur 3" : "aucune photo");
+  if (!v.a_fond) { $("apercuVitrine").style.backgroundImage = ""; $("apercuVitrine").textContent = "Photo du métier (par défaut)"; }
+  else if (!$("apercuVitrine").style.backgroundImage) $("apercuVitrine").textContent = "✅ Votre photo est en ligne";
+}
+async function envoyerVitrine(donnees, ok) {
+  $("msgVitrine").className = ""; $("msgVitrine").textContent = "Enregistrement…";
+  var j = await api("vitrine_maj", donnees);
+  if (!j.ok) { $("msgVitrine").className = "err"; $("msgVitrine").textContent = j.erreur || "Erreur, réessayez."; return false; }
+  majVitrine(j.vitrine); $("msgVitrine").className = "ok"; $("msgVitrine").textContent = ok; return true;
+}
+async function reduireVitrine(f) {
+  var data = await reduireImage(f);
+  if (data.length > 590000) throw new Error("Photo trop lourde, choisissez-en une autre.");
+  return data;
+}
+$("fichierVitrine").onchange = async function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  try { var data = await reduireVitrine(f);
+    if (await envoyerVitrine({ fond: data }, "Photo d'en-tête enregistrée.")) { $("apercuVitrine").style.backgroundImage = "url('" + data + "')"; $("apercuVitrine").textContent = ""; }
+  } catch (e) { $("msgVitrine").className = "err"; $("msgVitrine").textContent = (e && e.message) || "Envoi impossible."; }
+  this.value = "";
+};
+$("btnSansVitrine").onclick = function () { envoyerVitrine({ fond: "" }, "La photo du métier est remise."); };
+$("fichierRealisation").onchange = async function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  try { var data = await reduireVitrine(f); await envoyerVitrine({ ajout_photo: data }, "Photo ajoutée (3 maximum, la plus ancienne est remplacée)."); }
+  catch (e) { $("msgVitrine").className = "err"; $("msgVitrine").textContent = (e && e.message) || "Envoi impossible."; }
+  this.value = "";
+};
+$("btnSansRealisations").onclick = function () { envoyerVitrine({ photos: [] }, "Photos retirées."); };
+$("btnVSite").onclick = function () { envoyerVitrine({ site: $("vSite").value }, $("vSite").value.trim() ? "Lien enregistré, il apparaît sur votre site." : "Lien retiré."); };
 
 // ---------- Installer l'appli (PWA) ----------
 var promptInstall = null;

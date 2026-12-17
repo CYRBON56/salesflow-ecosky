@@ -12,6 +12,8 @@
   header.hero { position:relative; color:#fff; padding:28px 20px 34px; background:linear-gradient(135deg,var(--c1),var(--c2)); background-size:cover; background-position:center; }
   header.hero::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.6)); }
   header.hero > * { position:relative; }
+  .galerie { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+  .galerie img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:12px; display:block; }
   .haut { display:flex; align-items:center; gap:12px; max-width:880px; margin:0 auto; }
   .haut img { height:52px; width:auto; max-width:120px; background:#fff; border-radius:8px; padding:4px; }
   .haut .nom { font-weight:800; font-size:20px; }
@@ -58,6 +60,7 @@
 <main>
   <h2>Nos prestations</h2>
   <div class="services" id="services"></div>
+  <div id="blocRealisations" class="hidden"><h2>Nos réalisations</h2><div class="galerie" id="galerie"></div></div>
   <h2>Pourquoi nous choisir</h2>
   <div class="atouts">
     <div class="atout">🤝 Un interlocuteur unique, du devis à la fin du chantier</div>
@@ -65,6 +68,7 @@
     <div class="atout">📍 Artisan local, intervention rapide autour de <span class="ville">chez vous</span></div>
     <div class="atout">✅ Travail soigné et garanti</div>
   </div>
+  <p id="blocSite" class="hidden" style="text-align:center;margin:18px 0">🌐 Notre site : <a id="lienSite" target="_blank" rel="noopener"></a></p>
   <h2 id="devis">Demande de devis gratuit</h2>
   <form id="form">
     <label>Votre nom<input id="fNom" required autocomplete="name"></label>
@@ -105,7 +109,13 @@ var q = new URLSearchParams(location.search), slug = (q.get("s") || "").toLowerC
   var m = METIERS[a.metier] || METIERS.renovation;
   document.title = a.entreprise + " – " + m.titre + (a.ville ? " à " + a.ville : "");
   document.documentElement.style.setProperty("--c1", m.c1); document.documentElement.style.setProperty("--c2", m.c2);
-  var img = new Image(); img.onload = function () { $("hero").style.backgroundImage = "url('/vitrine/" + a.metier + ".jpg')"; }; img.src = "/vitrine/" + a.metier + ".jpg";
+  var fondUrl = a.fond || ("/vitrine/" + a.metier + ".jpg");
+  var img = new Image(); img.onload = function () { $("hero").style.backgroundImage = "url('" + fondUrl + "')"; }; img.src = fondUrl;
+  if (a.photos && a.photos.length) {
+    $("galerie").innerHTML = a.photos.map(function (p) { return '<img src="' + p + '" alt="Réalisation" loading="lazy">'; }).join("");
+    $("blocRealisations").classList.remove("hidden");
+  }
+  if (a.site && /^https?:\/\//.test(a.site)) { $("lienSite").href = a.site; $("lienSite").textContent = a.site.replace(/^https?:\/\//, "").replace(/\/$/, ""); $("blocSite").classList.remove("hidden"); }
   $("nom").textContent = a.entreprise;
   if (a.logo) { $("logo").src = a.logo; $("logo").hidden = false; }
   $("titre").textContent = m.titre + (a.ville ? " à " + a.ville + " et alentours" : "");
