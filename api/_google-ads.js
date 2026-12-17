@@ -348,3 +348,28 @@ export async function zonesCampagne(compte) {
     ville: l.campaignCriterion?.proximity?.address?.cityName, cp: l.campaignCriterion?.proximity?.address?.postalCode,
     lieu: l.campaignCriterion?.location?.geoTargetConstant }));
 }
+
+// 17/12/2026 : change le rayon (km) de la zone de diffusion, et le « XX km » écrit dans les annonces
+export async function majRayon(compte, km, ancienKm) {
+  km = Math.round(Number(km));
+  if (!(km >= 5 && km <= 200)) throw new Error("Rayon hors limites (5 à 200 km)");
+  const lignes = await gaql(compte, `SELECT campaign_criterion.resource_name, campaign_criterion.proximity.radius FROM campaign_criterion
+    WHERE campaign_criterion.type = 'PROXIMITY' AND campaign_criterion.negative = FALSE AND campaign.status != 'REMOVED'${filtre(compte)}`);
+  const ops = lignes.map((l) => ({ update: { resourceName: l.campaignCriterion.resourceName, proximity: { radius: km, radiusUnits: "KILOMETERS" } },
+    updateMask: "proximity.radius,proximity.radius_units" }));
+  const ancienGoogle = Number(lignes[0]?.campaignCriterion?.proximity?.radius) || null;
+  if (ancienGoogle) ancienKm = ancienGoogle; // le vrai rayon en ligne fait foi pour les textes
+  if (ops.length) await appel(compte, "campaignCriteria:mutate", { operations: ops });
+  let annonces = 0;
+  if (ancienKm && Number(ancienKm) !== km) {
+    const re = new RegExp(`\\b${Number(ancienKm)} km\\b`, "g");
+    for (const a of await annoncesActives(compte)) {
+      const T = a.titres.map((t) => t.replace(re, `${km} km`)), D = a.descriptions.map((t) => t.replace(re, `${km} km`));
+      if (JSON.stringify(T) === JSON.stringify(a.titres) && JSON.stringify(D) === JSON.stringify(a.descriptions)) continue;
+      const v = verifierTextesAnnonce(T, D);
+      if (v.erreurs.length) continue;
+      await modifierAnnonce(compte, a.id, v.titres, v.descriptions); annonces++;
+    }
+  }
+  return { zones: ops.length, annonces };
+}

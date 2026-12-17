@@ -3,7 +3,7 @@
 import { ipDe, nbEssais, noterEssai, hashCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
-import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
+import { majRayon, googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
 import { annoncesMeta, annonceDeLaCampagne, statutAnnonceMeta, modifierAnnonceMeta } from "./_meta-ads.js";
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
 import { analyseCoach } from "./_coach.js";
@@ -657,6 +657,17 @@ export default async function handler(req, res) {
         catch (e) { console.error("négatifs Google Ads:", e.message); }
       }
       maj._negatifs_appliques_google = appliques;
+      // 17/12/2026 : rayon changé dans l'appli → appliqué tout de suite à la campagne Google
+      if ("rayon_km" in maj && Number(maj.rayon_km) !== Number(artisan.rayon_km) && artisan.google_campaign && artisan.google_customer_id && googleAdsConfigure()) {
+        try { maj._rayon_google = await majRayon(compteAds(artisan), maj.rayon_km, artisan.rayon_km); }
+        catch (e) { console.error("rayon Google Ads:", e.message); maj._rayon_google = "erreur : " + e.message.slice(0, 200); }
+      }
+      // Brouillon d'annonce : « XX km » mis à jour aussi
+      if ("rayon_km" in maj && artisan.annonce && artisan.annonce.statut === "BROUILLON" && Number(maj.rayon_km) !== Number(artisan.rayon_km)) {
+        const re = new RegExp(`\\b${Number(artisan.rayon_km)} km\\b`, "g"), km = `${Number(maj.rayon_km)} km`;
+        const an = { ...artisan.annonce, titres: (artisan.annonce.titres || []).map((t) => t.replace(re, km)).filter((t) => [...t].length <= 30), descriptions: (artisan.annonce.descriptions || []).map((t) => t.replace(re, km)) };
+        await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ annonce: an }) });
+      }
       // RMS est prévenu pour appliquer les changements dans les campagnes
       await envoyerMail({
         to: EMAIL_RMS,
