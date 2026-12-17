@@ -52,7 +52,7 @@
   <p class="legal">Vous recevez ce message car votre entreprise figure dans les annuaires publics des professionnels du bâtiment. Votre application est en brouillon : rien n'est publié et rien n'est payant sans votre accord. Pour ne plus être contacté, répondez STOP au SMS. Skyeco — contact : infos@ecosky.fr</p>
 </main>
 <script>
-var token = new URLSearchParams(location.search).get("i") || "";
+var token = new URLSearchParams(location.search).get("i") || ((location.pathname.match(/^\/e\/([A-Za-z0-9_-]{16,64})/) || [])[1]) || "";
 function $(id) { return document.getElementById(id); }
 async function appel(action, extra) {
   var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ action: action, token: token }, extra || {})) });

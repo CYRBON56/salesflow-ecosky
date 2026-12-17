@@ -1,0 +1,46 @@
+// api/campagne-sms.js — 17/12/2026
+// Envoie le SMS d'invitation Skyeco à UN artisan de la campagne (brouillon préparé).
+// Protégé par un jeton (app_secrets.campagne_sms_token) ou le code maître.
+// Paramètres : slug (obligatoire), force=1 pour renvoyer à quelqu'un qui l'a déjà reçu.
+import { sb, telInter, estCodeMaitre, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
+import { sendSms } from "./_sms.js";
+import crypto from "node:crypto";
+
+const BASE = "https://salesflow-ecosky-marketing-rms-ecosky.vercel.app";
+
+function egal(a, b) {
+  const x = Buffer.from(String(a || "")), y = Buffer.from(String(b || ""));
+  return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
+}
+
+export function texteInvitation(entreprise, token) {
+  return `Bonjour, Cyrille Bon, artisan et fondateur de Skyeco. J'ai préparé pour ${entreprise} une application et un site vitrine pour trouver des clients. Vidéo d'1 min : ${BASE}/e/${token} Votre numéro vient d'un annuaire pro. STOP pour ne plus recevoir de messages.`;
+}
+
+export default async function handler(req, res) {
+  const p = { ...(req.query || {}), ...(typeof req.body === "object" && req.body ? req.body : {}) };
+  const [secret] = await sb("app_secrets?cle=eq.campagne_sms_token&select=valeur") || [];
+  const autorise = egal(p.token, secret?.valeur) || (String(p.code || "").trim().length >= 12 && await estCodeMaitre(p.code));
+  if (!autorise) return res.status(401).json({ ok: false, erreur: "Non autorisé" });
+
+  const slug = String(p.slug || "").toLowerCase();
+  if (!/^[a-z0-9-]{2,60}$/.test(slug)) return res.status(400).json({ ok: false, erreur: "slug manquant" });
+  const [a] = await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&select=id,entreprise,telephone,actif,invitation_token,sms_invitation_le`) || [];
+  if (!a) return res.status(404).json({ ok: false, erreur: "Artisan introuvable" });
+  if (a.actif) return res.status(400).json({ ok: false, erreur: "Espace déjà activé" });
+  if (!a.invitation_token) return res.status(400).json({ ok: false, erreur: "Pas de lien d'invitation" });
+  if (!a.telephone) return res.status(400).json({ ok: false, erreur: "Pas de téléphone" });
+  if (a.sms_invitation_le && p.force !== "1" && p.force !== true) return res.status(409).json({ ok: false, erreur: "SMS déjà envoyé le " + a.sms_invitation_le });
+
+  const tel = telInter(a.telephone);
+  const fin = tel.replace(/\D/g, "").slice(-9);
+  const stop = await sb(`sms_stop?telephone=eq.${encodeURIComponent("+33" + fin)}&select=telephone`) || [];
+  if (stop.length) return res.status(400).json({ ok: false, erreur: "Numéro en liste STOP" });
+
+  const texte = texteInvitation(a.entreprise, a.invitation_token);
+  const ok = await sendSms(tel, texte);
+  if (!ok) return res.status(502).json({ ok: false, erreur: "Envoi Twilio impossible" });
+  await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ sms_invitation_le: new Date().toISOString() }) });
+  if (p.recap === "1") await envoyerMail({ to: EMAIL_RMS, subject: `📲 SMS Skyeco envoyé : ${a.entreprise}`, html: `<p>${esc(texte)}</p>` });
+  return res.json({ ok: true, telephone: tel, texte, longueur: texte.length });
+}

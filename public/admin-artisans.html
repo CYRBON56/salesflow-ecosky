@@ -77,16 +77,29 @@ function afficher() {
   $("liste").innerHTML = l.map(function (a) {
     var badges = (a.actif ? '<span class="badge actif">Activé' + (a.invitation_activee_le ? " le " + date(a.invitation_activee_le) : "") + "</span>" : '<span class="badge brouillon">Brouillon</span>')
       + (a.invitation_vue_le && !a.actif ? '<span class="badge vu">Lien ouvert le ' + date(a.invitation_vue_le) + "</span>" : "")
+      + (a.sms_invitation_le ? '<span class="badge vu" style="background:#e6ecff;color:#2f3f9c">SMS envoyé le ' + date(a.sms_invitation_le) + "</span>" : "")
       + (a.source_siren ? '<span class="badge video">Campagne SMS · vidéo ' + (a.invitation_video === "b" ? "B" : "A") + "</span>" : "");
     var t = a.invitation_token ? encodeURIComponent(a.invitation_token) : "";
     var liens = '<button data-ouvrir="' + esc(a.slug) + '">🔑 Ouvrir son espace</button>'
       + '<a target="_blank" href="/vitrine.html?s=' + encodeURIComponent(a.slug) + (t && !a.actif ? "&t=" + t : "") + '">🌐 Vitrine</a>'
       + (t ? '<a target="_blank" href="/essai.html?i=' + t + '&apercu=1">🎬 Page du SMS</a><a target="_blank" href="/visite.html?i=' + t + '">📱 Visite guidée</a>' : "")
-      + (a.telephone ? '<a href="tel:' + esc(a.telephone) + '">📞 Appeler</a>' : "");
+      + (a.telephone ? '<a href="tel:' + esc(a.telephone) + '">📞 Appeler</a>' : "")
+      + (!a.actif && t && a.telephone ? '<button data-sms="' + esc(a.slug) + '" style="background:#2f3f9c">📲 ' + (a.sms_invitation_le ? "Renvoyer le SMS" : "Envoyer le SMS") + "</button>" : "");
     return '<div class="carte"><div class="ligne"><div><div class="nom">' + esc(a.entreprise) + '</div><div class="petit">' + esc(a.zone || "") + (a.telephone ? " · " + esc(a.telephone) : "") + " · identifiant : " + esc(a.slug) + "</div></div></div>" + badges + '<div class="liens">' + liens + "</div></div>";
   }).join("") || '<p class="compte">Aucun espace.</p>';
 }
-$("liste").onclick = function (e) {
+$("liste").onclick = async function (e) {
+  var sm = e.target.getAttribute("data-sms");
+  if (sm) {
+    var a = TOUS.find(function (x) { return x.slug === sm; });
+    if (!confirm("Envoyer le SMS d'invitation à " + a.entreprise + " (" + a.telephone + ") ?")) return;
+    e.target.disabled = true;
+    var r = await fetch("/api/campagne-sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: CODE, slug: sm, force: a.sms_invitation_le ? "1" : "" }) });
+    var j = await r.json().catch(function () { return { ok: false }; });
+    alert(j.ok ? "SMS envoyé." : (j.erreur || "Envoi impossible."));
+    if (j.ok) { a.sms_invitation_le = new Date().toISOString(); afficher(); } else e.target.disabled = false;
+    return;
+  }
   var s = e.target.getAttribute("data-ouvrir"); if (!s) return;
   memo("artisan_slug", s); memo("artisan_code", CODE);
   location.href = "/artisan.html";

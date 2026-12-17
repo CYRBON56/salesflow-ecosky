@@ -43,6 +43,10 @@
   ],
   "rewrites": [
     {
+      "source": "/e/:t",
+      "destination": "/essai.html?i=:t"
+    },
+    {
       "source": "/mobile",
       "destination": "/index.html"
     }
