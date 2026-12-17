@@ -1,6 +1,6 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
-import { ipDe, nbEssais, noterEssai, hashCode, hashMaitre, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
+import { ipDe, nbEssais, noterEssai, hashCode, hashMaitre, estCodeMaitre, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
@@ -248,6 +248,19 @@ async function vitrineInfo(req, res, b) {
     fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], site: (a.vitrine && a.vitrine.site) || "" });
 }
 
+// 17/12/2026 : liste de tous les espaces artisans pour Cyrille (code maître obligatoire)
+async function adminListe(req, res, b) {
+  const ip = ipDe(req);
+  if ((await nbEssais("admin_ip", ip, 15)) >= 5) return res.status(429).json({ ok: false, erreur: "Trop d'essais. Réessayez dans 15 minutes." });
+  const code = String(b.code || "");
+  if (code.trim().length < 12 || !(await estCodeMaitre(code))) {
+    await noterEssai("admin_ip", ip);
+    return res.status(401).json({ ok: false, erreur: "Code maître incorrect." });
+  }
+  const rows = await sb("artisans_clients?select=slug,entreprise,zone,telephone,email,metiers,actif,prospect,source_siren,invitation_token,invitation_video,invitation_vue_le,invitation_activee_le,created_at,essai_debut,abonnement_jusquau,pause_budget&order=created_at.desc&limit=1000");
+  return res.json({ ok: true, artisans: rows || [] });
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ ok: false });
@@ -257,6 +270,7 @@ export default async function handler(req, res) {
     if (b.action === "reset_demander" || b.action === "reset_valider") return await reinitialisation(req, res, b);
     if (["invitation_info", "invitation_rappel", "invitation_activer"].includes(b.action)) return await invitation(req, res, b);
     if (b.action === "vitrine_info") return await vitrineInfo(req, res, b);
+    if (b.action === "admin_liste") return await adminListe(req, res, b);
 
     // 17/12/2026 : anti force brute — 5 échecs par identifiant / 20 par adresse IP sur 15 minutes
     const ip = ipDe(req), slugEssai = String(b.slug || "").toLowerCase().slice(0, 60);

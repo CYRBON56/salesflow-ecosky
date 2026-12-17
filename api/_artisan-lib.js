@@ -83,7 +83,7 @@ function egal(a, b) {
   const x = Buffer.from(String(a || ""), "utf8"), y = Buffer.from(String(b || ""), "utf8");
   return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
 }
-async function estCodeMaitre(code) {
+export async function estCodeMaitre(code) {
   const rows = await sb("app_secrets?cle=eq.code_maitre_artisans&select=valeur");
   return egal(rows?.[0]?.valeur, hashMaitre(code));
 }
@@ -91,11 +91,12 @@ async function estCodeMaitre(code) {
 export async function artisanParIdentifiants(slug, code) {
   if (!slug || !code) return null;
   const rows = await sb(
-    `artisans_clients?slug=eq.${encodeURIComponent(slug)}&actif=eq.true&select=*`
+    `artisans_clients?slug=eq.${encodeURIComponent(slug)}&select=*`
   );
   const a = rows && rows[0];
   if (!a) return null;
-  if (egal(a.code_acces, hashCode(slug, code))) return a;
+  // Un espace pas encore activé (brouillon de campagne) n'est ouvrable qu'avec le code maître
+  if (a.actif && egal(a.code_acces, hashCode(slug, code))) return a;
   if (String(code).trim().length >= 12 && await estCodeMaitre(code)) { a._acces_maitre = true; return a; }
   return null;
 }

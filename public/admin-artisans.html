@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tous les espaces artisans – Skyeco</title>
+<style>
+  :root { --vert:#1f6f43; --encre:#14211a; --gris:#5d6b63; --fond:#f4f6f3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--encre); }
+  main { max-width:760px; margin:0 auto; padding:16px 14px 40px; }
+  h1 { font-size:22px; margin:6px 0 12px; }
+  input, select { width:100%; padding:12px; font-size:16px; border-radius:10px; border:1px solid #cfd8d2; }
+  button { padding:12px 14px; font-size:16px; font-weight:700; border-radius:10px; border:0; background:var(--vert); color:#fff; cursor:pointer; }
+  .carte { background:#fff; border-radius:14px; border:1px solid #e3e8e4; padding:12px; margin-top:10px; }
+  .filtres { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
+  .ligne { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+  .nom { font-weight:700; font-size:16px; }
+  .petit { color:var(--gris); font-size:13px; margin-top:3px; }
+  .badge { display:inline-block; font-size:12px; font-weight:700; padding:3px 8px; border-radius:10px; margin:6px 4px 0 0; }
+  .actif { background:#dff3e6; color:#1f6f43; } .brouillon { background:#eef0ef; color:#555; } .vu { background:#ffe9c9; color:#8a4b00; } .video { background:#e6ecff; color:#2f3f9c; }
+  .liens { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .liens a, .liens button { font-size:14px; padding:8px 10px; border-radius:8px; text-decoration:none; }
+  .liens a { background:#f1f5f2; color:var(--encre); border:1px solid #dfe6e1; }
+  .err { color:#b3261e; margin-top:8px; } .compte { color:var(--gris); font-size:14px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tous les espaces artisans</h1>
+  <div id="vCode" class="carte">
+    <label>Code maître<input id="code" type="password" autocomplete="current-password"></label>
+    <button id="btnCode" style="width:100%;margin-top:10px">Afficher les espaces</button>
+    <div id="errCode" class="err"></div>
+  </div>
+  <div id="vListe" class="hidden">
+    <input id="recherche" placeholder="Rechercher (nom, ville, téléphone)">
+    <div class="filtres">
+      <select id="filtre">
+        <option value="tous">Tous</option>
+        <option value="actifs">Espaces activés</option>
+        <option value="campagne">Brouillons de la campagne SMS</option>
+        <option value="vus">Ont ouvert leur lien sans activer</option>
+      </select>
+      <div class="compte" id="compte" style="align-self:center"></div>
+    </div>
+    <div id="liste"></div>
+  </div>
+</main>
+<script>
+function $(id) { return document.getElementById(id); }
+var TOUS = [], CODE = "";
+function memo(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { return null; } }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function date(d) { return d ? new Date(d).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " " + new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : ""; }
+async function charger() {
+  $("errCode").textContent = ""; $("btnCode").disabled = true;
+  var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "admin_liste", code: CODE }) });
+  var j = await r.json().catch(function () { return { ok: false }; });
+  $("btnCode").disabled = false;
+  if (!j.ok) { $("errCode").textContent = j.erreur || "Erreur, réessayez."; memo("admin_code", ""); $("vCode").classList.remove("hidden"); return; }
+  memo("admin_code", CODE);
+  TOUS = j.artisans; $("vCode").classList.add("hidden"); $("vListe").classList.remove("hidden"); afficher();
+}
+function afficher() {
+  var q = $("recherche").value.trim().toLowerCase(), f = $("filtre").value;
+  var l = TOUS.filter(function (a) {
+    if (f === "actifs" && !a.actif) return false;
+    if (f === "campagne" && !(a.source_siren && !a.actif)) return false;
+    if (f === "vus" && !(a.invitation_vue_le && !a.actif)) return false;
+    if (!q) return true;
+    return [a.entreprise, a.zone, a.telephone, a.slug, a.email].join(" ").toLowerCase().indexOf(q) >= 0;
+  });
+  $("compte").textContent = l.length + " espace" + (l.length > 1 ? "s" : "");
+  $("liste").innerHTML = l.map(function (a) {
+    var badges = (a.actif ? '<span class="badge actif">Activé' + (a.invitation_activee_le ? " le " + date(a.invitation_activee_le) : "") + "</span>" : '<span class="badge brouillon">Brouillon</span>')
+      + (a.invitation_vue_le && !a.actif ? '<span class="badge vu">Lien ouvert le ' + date(a.invitation_vue_le) + "</span>" : "")
+      + (a.source_siren ? '<span class="badge video">Campagne SMS · vidéo ' + (a.invitation_video === "b" ? "B" : "A") + "</span>" : "");
+    var t = a.invitation_token ? encodeURIComponent(a.invitation_token) : "";
+    var liens = '<button data-ouvrir="' + esc(a.slug) + '">🔑 Ouvrir son espace</button>'
+      + '<a target="_blank" href="/vitrine.html?s=' + encodeURIComponent(a.slug) + (t && !a.actif ? "&t=" + t : "") + '">🌐 Vitrine</a>'
+      + (t ? '<a target="_blank" href="/essai.html?i=' + t + '&apercu=1">🎬 Page du SMS</a><a target="_blank" href="/visite.html?i=' + t + '">📱 Visite guidée</a>' : "")
+      + (a.telephone ? '<a href="tel:' + esc(a.telephone) + '">📞 Appeler</a>' : "");
+    return '<div class="carte"><div class="ligne"><div><div class="nom">' + esc(a.entreprise) + '</div><div class="petit">' + esc(a.zone || "") + (a.telephone ? " · " + esc(a.telephone) : "") + " · identifiant : " + esc(a.slug) + "</div></div></div>" + badges + '<div class="liens">' + liens + "</div></div>";
+  }).join("") || '<p class="compte">Aucun espace.</p>';
+}
+$("liste").onclick = function (e) {
+  var s = e.target.getAttribute("data-ouvrir"); if (!s) return;
+  memo("artisan_slug", s); memo("artisan_code", CODE);
+  location.href = "/artisan.html";
+};
+$("btnCode").onclick = function () { CODE = $("code").value.trim(); charger(); };
+$("code").onkeydown = function (e) { if (e.key === "Enter") $("btnCode").click(); };
+$("recherche").oninput = afficher; $("filtre").onchange = afficher;
+CODE = memo("admin_code") || ""; if (CODE) charger();
+</script>
+</body>
+</html>
