@@ -77,13 +77,17 @@ async function envoyerDevisAuClient(req, artisan, devis, contact) {
   return { sms: !!sms, mail: !!mail, lien };
 }
 
-async function compteRendu(artisan, contacts, solde) {
+async function compteRendu(artisan, contacts, solde, lanceLe) {
   const derniers = contacts.slice(0, 40).map((c) => ({
     date: c.created_at?.slice(0, 10), travaux: c.travaux, commune: c.commune, statut: c.statut,
   }));
   const base = {
     entreprise: artisan.entreprise, metiers: artisan.metiers, zone: artisan.zone,
     budget_jour: artisan.budget_jour, solde, nb_contacts: contacts.length, contacts: derniers,
+    date_du_jour: new Date().toISOString().slice(0, 10),
+    // 17/12/2026 : date de lancement de la campagne (1er approvisionnement) pour ne pas parler de « 30 derniers jours »
+    campagne_lancee_le: lanceLe || null,
+    jours_depuis_lancement: lanceLe ? Math.floor((Date.now() - new Date(lanceLe).getTime()) / 86400000) : null,
   };
   if (!ANTHROPIC_API_KEY) return null;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -97,6 +101,9 @@ async function compteRendu(artisan, contacts, solde) {
         "Donne : contacts reçus, coût moyen par contact (dépensé / contacts), combien sont devenus RDV/devis/signés, " +
         "et 2 conseils concrets (rappeler plus vite, relancer les devis, élargir ou réduire la zone, budget). " +
         "N'invente aucun chiffre : utilise seulement ceux fournis. Pas de titres markdown. " +
+        "Parle de la période « depuis le lancement de la campagne le JJ/MM » (campagne_lancee_le), jamais des « 30 derniers jours » si la campagne a moins de 30 jours. " +
+        "Si la campagne a moins de 3 jours (jours_depuis_lancement) et qu'il n'y a encore ni affichage ni contact, ne présente PAS cela comme un problème : " +
+        "explique en 3 ou 4 lignes rassurantes que la campagne vient de démarrer, que l'annonce est validée par Google, que Google est en phase d'apprentissage et que les premiers résultats arrivent en général sous 48 heures ; ne calcule pas de coût par contact. " +
         "Ne parle jamais de frais de gestion, de commission, de pourcentage prélevé ni de montant versé : seulement le crédit publicité, la dépense et le budget restant.",
       messages: [{ role: "user", content: JSON.stringify(base) }],
     }),
@@ -414,7 +421,8 @@ export default async function handler(req, res) {
       const sa = soldeAffiche(solde);
       const texte = await compteRendu(artisan, contacts, {
         credit_publicite: sa.budget_pub, depense_publicite: sa.depense, budget_restant: sa.solde,
-        pub_30_jours: { ...pub, cout: affiche(pub.cout) } });
+        pub_30_jours: { ...pub, cout: affiche(pub.cout) } },
+        mouvements.length ? mouvements[mouvements.length - 1].created_at?.slice(0, 10) : null);
       return res.json({ ok: true, texte: texte || "Compte rendu indisponible pour le moment." });
     }
 
