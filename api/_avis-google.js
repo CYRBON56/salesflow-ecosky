@@ -22,7 +22,7 @@ export async function chercherAvisGoogle({ entreprise, ville }) {
     const nom = p.displayName?.text || "";
     const communs = mots(nom).filter((m) => cherche.includes(m));
     const memeVille = !v || sansAccents(p.formattedAddress).includes(v.split(/[- ]/)[0]);
-    if (communs.length && memeVille) {
+    if (communs.length >= Math.max(Math.ceil(cherche.length / 2), Math.min(2, cherche.length)) && memeVille) {
       return { trouve: true, place_id: p.id, nom, adresse: p.formattedAddress || "", note: p.rating ?? null, nb: p.userRatingCount ?? 0, url: p.googleMapsUri || "", maj: new Date().toISOString() };
     }
   }
