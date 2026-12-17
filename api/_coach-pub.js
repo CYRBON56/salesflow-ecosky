@@ -131,7 +131,7 @@ export async function auditPub(artisan) {
     date: new Date().toISOString(), en_ligne: enLigne,
     score: Math.max(0, Math.min(100, Math.round(nombre(o.score) ?? 50))),
     resume: court(o.resume, 1000),
-    objectif: { budget: 150, demandes: court(o.objectif?.demandes, 30), cout_par_demande: court(o.objectif?.cout_par_demande, 30), explication: court(o.objectif?.explication, 1500) },
+    objectif: { budget: 150, demandes: court(o.objectif?.demandes, 80), cout_par_demande: court(o.objectif?.cout_par_demande, 60), explication: court(o.objectif?.explication, 1500) },
     repartition: { google: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.google) ?? 50))), meta: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.meta) ?? 50))), pourquoi: court(o.repartition?.pourquoi, 1000) },
     mots_cles: (o.mots_cles || []).slice(0, 25).map((k) => ({ texte: court(k.texte, 80).toLowerCase(), type: k.type === "EXACT" ? "EXACT" : "PHRASE", recherches: nombre(k.recherches), cpc: nombre(k.cpc), pourquoi: court(k.pourquoi, 300) })).filter((k) => k.texte),
     exclure: (o.exclure || []).slice(0, 40).map((x) => court(x, 50).toLowerCase()).filter(Boolean),
