@@ -337,6 +337,10 @@
       <div id="coachPub" style="margin-top:12px"></div>
     </div>
     <div class="card">
+      <h2>🌐 Ma vitrine (30 derniers jours)</h2>
+      <div id="statsVitrine" class="detail">Chargement…</div>
+    </div>
+    <div class="card">
       <h2>🧭 Mon coach : mes concurrents</h2>
       <p class="detail" style="font-size:14px;margin-bottom:12px">Le coach cherche les entreprises qui font le même métier près de chez vous, leurs avis Google, et combien coûte un clic sur vos mots-clés.</p>
       <button class="big" id="btnCoach">Voir mes concurrents</button>
@@ -1321,6 +1325,18 @@ async function lancerCoachPub(actualiser) {
   } catch (e) { $("coachPub").innerHTML = '<p class="err">Analyse impossible pour le moment, réessayez plus tard.</p>'; $("btnCoachPub").disabled = false; }
 }
 $("btnCoachPub").onclick = function () { lancerCoachPub(false); };
+
+// 17/12/2026 : compteur de la vitrine
+async function chargerStatsVitrine() {
+  try { var j = await api("vitrine_stats"); if (!j.ok) return;
+    var t = j.stats, taux = t.visites ? Math.round(t.demandes / t.visites * 1000) / 10 : 0;
+    var src = Object.keys(t.par_source || {}).map(function (k) { return (k === "google" ? "Google" : k === "meta" || k === "facebook" ? "Facebook" : k === "direct" ? "Direct" : k) + " : " + t.par_source[k]; }).join(" · ");
+    $("statsVitrine").innerHTML = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;color:#17201b">' +
+      [["👀", t.visites, "visites"], ["✍️", t.formulaires, "formulaires commencés"], ["📩", t.demandes, "demandes"], ["📞", t.appels, "clics Appeler"]].map(function (x) { return '<div style="background:#f5f6f3;border-radius:10px;padding:10px 4px"><div style="font-size:20px">' + x[0] + '</div><b style="font-size:20px">' + x[1] + '</b><div style="font-size:12px;color:#5c6862">' + x[2] + '</div></div>'; }).join("") + '</div>' +
+      '<p style="margin-top:8px">' + (t.visites ? "Sur 100 visiteurs, " + String(taux).replace(".", ",") + " envoient une demande." : "Pas encore de visite comptée (compteur actif depuis le 17/12/2026).") + (src ? '<br>D\'où viennent les visiteurs : ' + esc(src) : "") + '</p>';
+  } catch (e) {}
+}
+Array.prototype.forEach.call(document.querySelectorAll('[data-v="vRapport"]'), function (b) { b.addEventListener("click", chargerStatsVitrine); });
 </script>
 </body>
 </html>

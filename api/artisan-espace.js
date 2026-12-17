@@ -236,6 +236,28 @@ async function invitation(req, res, b) {
   return res.status(400).json({ ok: false });
 }
 
+// 17/12/2026 : compteur de la vitrine (visites, formulaire commencé, demandes, appels) — comptes activés seulement
+async function vitrineEvt(req, res, b) {
+  const slug = String(b.slug || "").trim().toLowerCase(), type = String(b.type || "");
+  if (!/^[a-z0-9-]{2,60}$/.test(slug) || !["visite", "formulaire", "demande", "appel"].includes(type)) return res.status(400).json({ ok: false });
+  const ip = ipDe(req);
+  if ((await nbEssais("vitrine_evt", ip, 60)) > 120) return res.json({ ok: true });
+  await noterEssai("vitrine_evt", ip);
+  const [a] = await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&actif=eq.true&select=id`) || [];
+  if (a) await sb("vitrine_evenements", { method: "POST", prefer: "return=minimal", body: JSON.stringify({ artisan_id: a.id, type, source: String(b.source || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 30) || null }) });
+  return res.json({ ok: true });
+}
+
+export async function statsVitrine(artisanId, jours = 30) {
+  const rows = await sb(`vitrine_evenements?artisan_id=eq.${artisanId}&le=gte.${new Date(Date.now() - jours * 86400000).toISOString()}&select=type,source`) || [];
+  const t = { visites: 0, formulaires: 0, demandes: 0, appels: 0, par_source: {} };
+  for (const r of rows) {
+    const k = { visite: "visites", formulaire: "formulaires", demande: "demandes", appel: "appels" }[r.type]; t[k]++;
+    if (r.type === "visite") { const s = r.source || "direct"; t.par_source[s] = (t.par_source[s] || 0) + 1; }
+  }
+  return t;
+}
+
 // 17/12/2026 : site vitrine automatique (public/vitrine.html) — visible en ligne une fois l'espace activé,
 // sinon seulement en aperçu avec le jeton d'invitation.
 async function vitrineInfo(req, res, b) {
@@ -249,7 +271,7 @@ async function vitrineInfo(req, res, b) {
   return res.json({ ok: true, apercu, entreprise: a.entreprise, telephone: a.telephone || "", ville: a.zone || "",
     metier: (a.metiers || [])[0] || "renovation", logo: a.logo || "", siret: a.siret || "", rayon_km: a.rayon_km || 30,
     fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], site: (a.vitrine && a.vitrine.site) || "",
-    avis: a.avis_google && a.avis_google.trouve && a.avis_google.nb > 0 && a.avis_google.note >= 4 ? { note: a.avis_google.note, nb: a.avis_google.nb, url: a.avis_google.url } : null });
+    avis: a.avis_google && a.avis_google.trouve && a.avis_google.nb > 0 && a.avis_google.note >= 4 ? { note: a.avis_google.note, nb: a.avis_google.nb, url: a.avis_google.url, extraits: (a.avis_google.extraits || []).slice(0, 3) } : null });
 }
 
 // 17/12/2026 : liste de tous les espaces artisans pour Cyrille (code maître obligatoire)
@@ -274,6 +296,7 @@ export default async function handler(req, res) {
     if (b.action === "reset_demander" || b.action === "reset_valider") return await reinitialisation(req, res, b);
     if (["invitation_info", "invitation_rappel", "invitation_activer"].includes(b.action)) return await invitation(req, res, b);
     if (b.action === "vitrine_info") return await vitrineInfo(req, res, b);
+    if (b.action === "vitrine_evt") return await vitrineEvt(req, res, b);
     if (b.action === "admin_liste") return await adminListe(req, res, b);
 
     // 17/12/2026 : anti force brute — 5 échecs par identifiant / 20 par adresse IP sur 15 minutes
@@ -495,6 +518,8 @@ export default async function handler(req, res) {
         body: JSON.stringify({ coach, coach_maj: coach.date }) });
       return res.json({ ok: true, coach, prochaine: new Date(Date.now() + 7 * 86400000).toISOString() });
     }
+
+    if (b.action === "vitrine_stats") return res.json({ ok: true, stats: await statsVitrine(id, 30) });
 
     if (b.action === "coach_pub") {
       // 17/12/2026 : coach pub (expert Google + Meta) — refait au plus une fois par 24 h, gardé 7 jours

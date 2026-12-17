@@ -118,6 +118,12 @@ export async function auditPub(artisan) {
     const parSource = {}; (r || []).forEach((x) => { parSource[x.source || "autre"] = (parSource[x.source || "autre"] || 0) + 1; });
     donnees.demandes_de_devis_30j = { total: (r || []).length, par_source: parSource };
   }).catch(() => {}));
+  // Compteur de la vitrine (visites → formulaire commencé → demande)
+  t.push(sb(`vitrine_evenements?artisan_id=eq.${artisan.id}&le=gte.${new Date(Date.now() - 30 * 86400000).toISOString()}&select=type,source`).then((r) => {
+    const v = { visites: 0, formulaires_commences: 0, demandes: 0, clics_appeler: 0, compteur_depuis: "17/12/2026" };
+    (r || []).forEach((x) => { if (x.type === "visite") v.visites++; else if (x.type === "formulaire") v.formulaires_commences++; else if (x.type === "demande") v.demandes++; else if (x.type === "appel") v.clics_appeler++; });
+    donnees.vitrine_30j = v;
+  }).catch(() => {}));
   await Promise.all(t);
 
   if (!KEY) throw new Error("IA non configurée");

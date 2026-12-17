@@ -29,6 +29,17 @@
   .btn { display:inline-block; padding:16px 22px; border-radius:12px; font-weight:800; font-size:17px; text-decoration:none; border:0; cursor:pointer; text-align:center; }
   .b1 { background:var(--or); color:#2a1d00; box-shadow:0 6px 18px rgba(0,0,0,.25); }
   .b2 { background:rgba(255,255,255,.14); color:#fff; border:2px solid rgba(255,255,255,.7); }
+  .mini { background:rgba(255,255,255,.97); color:#17201b; border-radius:14px; padding:14px; margin-top:16px; max-width:520px; border:0; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+  .mini b { display:block; margin-bottom:8px; font-size:16px; }
+  .miniLigne { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .mini input { margin:0; }
+  .mini .btn { width:100%; margin-top:8px; padding:14px; }
+  @media (max-width:420px) { .miniLigne { grid-template-columns:1fr; } }
+  .avisListe { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:10px; }
+  .avisCarte { background:#fff; border:1px solid #e3e7e4; border-radius:14px; padding:14px; }
+  .avisCarte .e { color:var(--or); letter-spacing:1px; }
+  .avisCarte p { margin:6px 0 8px; font-size:15px; line-height:1.45; }
+  .avisCarte small { color:var(--gris); }
   .rassure { display:flex; flex-wrap:wrap; gap:8px 16px; margin-top:16px; font-size:14px; font-weight:600; opacity:.95; }
   main { max-width:880px; margin:0 auto; padding:10px 18px 30px; }
   h2 { font-size:23px; margin:30px 0 6px; }
@@ -89,6 +100,13 @@
       <a class="btn b1" href="#devis">Recevoir mon devis gratuit</a>
       <a class="btn b2 hidden" id="btnTel" href="#">📞 Appeler l'artisan</a>
     </div>
+    <form class="mini" id="mini">
+      <b>📞 Être rappelé gratuitement</b>
+      <div class="miniLigne"><input id="mNom" placeholder="Votre prénom" required autocomplete="given-name"><input id="mTel" type="tel" inputmode="tel" placeholder="Votre téléphone" required autocomplete="tel"></div>
+      <button class="btn b1" type="submit" id="mEnvoyer">Je veux être rappelé</button>
+      <p class="petit" style="margin:6px 0 0">En envoyant, vous acceptez d'être recontacté au sujet de votre demande. Gratuit et sans engagement.</p>
+      <div id="mRetour"></div>
+    </form>
     <div class="rassure"><span>✅ Devis gratuit</span><span>📍 Artisan local</span><span>⚡ Réponse rapide</span><span>🔒 Sans engagement</span></div>
   </div>
 </header>
@@ -106,6 +124,8 @@
   <div class="services" id="services"></div>
 
   <div id="blocRealisations" class="hidden"><h2>Nos réalisations</h2><div class="galerie" id="galerie"></div></div>
+
+  <div id="blocAvis" class="hidden"><h2>Ce que disent nos clients</h2><p class="intro" id="avisIntro"></p><div class="avisListe" id="avisListe"></div></div>
 
   <h2>Pourquoi nous choisir</h2>
   <div class="atouts">
@@ -184,6 +204,14 @@ function cleMetier(m) {
 }
 var IMG_OK = /^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}|\/[a-z0-9\/_-]+\.(jpe?g|png|webp))$/;
 function $(id) { return document.getElementById(id); }
+var APERCU = true;
+function sourceVisite() { var u = new URLSearchParams(location.search); return u.get("utm_source") || (u.get("fbclid") ? "facebook" : u.get("gclid") || u.get("gbraid") || u.get("wbraid") ? "google" : /facebook|instagram/.test(document.referrer) ? "facebook" : /google\./.test(document.referrer) ? "google" : "direct"); }
+function evt(type) {
+  if (APERCU) return;
+  try { var k = "vt_" + type + "_" + (new URLSearchParams(location.search).get("s") || ""); if (type !== "demande" && sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) {}
+  try { fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+    body: JSON.stringify({ action: "vitrine_evt", slug: (new URLSearchParams(location.search).get("s") || "").toLowerCase(), type: type, source: sourceVisite() }) }); } catch (e) {}
+}
 var q = new URLSearchParams(location.search), slug = (q.get("s") || "").toLowerCase(), token = q.get("t") || "";
 function choisir(service) {
   var sel = $("fTravaux");
@@ -222,6 +250,19 @@ function choisir(service) {
     av.appendChild(et); av.appendChild(document.createTextNode(" " + String(a.avis.note).replace(".", ",") + "/5 · " + a.avis.nb + " avis Google"));
     av.classList.remove("hidden");
   }
+  if (a.avis && (a.avis.extraits || []).length) {
+    $("avisIntro").textContent = "Note de " + String(a.avis.note).replace(".", ",") + "/5 sur " + a.avis.nb + " avis Google.";
+    a.avis.extraits.forEach(function (x) {
+      var d = document.createElement("div"); d.className = "avisCarte";
+      var e = document.createElement("div"); e.className = "e"; e.textContent = "★★★★★".slice(0, Math.round(x.note || 5));
+      var p = document.createElement("p"); p.textContent = "« " + x.texte + (x.texte.length >= 240 ? "…" : "") + " »";
+      var sm = document.createElement("small"); sm.textContent = (x.auteur || "Client") + " · avis Google" + (x.quand ? " · " + x.quand : "");
+      d.appendChild(e); d.appendChild(p); d.appendChild(sm); $("avisListe").appendChild(d);
+    });
+    $("blocAvis").classList.remove("hidden");
+  }
+  APERCU = !!a.apercu;
+  evt("visite");
   if (a.telephone) {
     var tel = "tel:" + a.telephone.replace(/[^0-9+]/g, "");
     $("btnTel").href = tel; $("btnTel").classList.remove("hidden");
@@ -239,23 +280,37 @@ function choisir(service) {
   $("fTravaux").innerHTML = m.services.map(function (s) { return "<option>" + s[0] + "</option>"; }).join("") + "<option>Autre</option>";
   if (ville) $("fCommune").placeholder = "Ex. : " + ville;
   $("pied").textContent = a.entreprise + (a.siret ? " · SIRET " + a.siret : "") + " · Site réalisé avec Skyeco";
-  if (a.apercu) { $("bandeau").classList.remove("hidden"); $("fEnvoyer").disabled = true; $("fEnvoyer").textContent = "Formulaire actif après activation"; }
+  if (a.apercu) { $("bandeau").classList.remove("hidden"); $("fEnvoyer").disabled = true; $("fEnvoyer").textContent = "Formulaire actif après activation"; $("mEnvoyer").disabled = true; $("mEnvoyer").textContent = "Actif après activation"; }
 })();
 if (q.get("retour")) {
   $("btnRetour").classList.remove("hidden");
   if (q.get("retour") !== "app") $("btnRetour").textContent = "← Retour";
   $("btnRetour").onclick = function () { if (history.length > 1) history.back(); else location.href = "/artisan.html"; };
 }
+document.addEventListener("click", function (e) { var l = e.target.closest && e.target.closest('a[href^="tel:"]'); if (l) evt("appel"); });
+["fNom", "fTel", "mNom", "mTel"].forEach(function (i) { $(i).addEventListener("focus", function () { evt("formulaire"); }, { once: true }); });
+$("mini").onsubmit = async function (e) {
+  e.preventDefault();
+  $("mEnvoyer").disabled = true; $("mEnvoyer").textContent = "Envoi…";
+  var r = await fetch("/api/lead-artisan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+    artisan: slug, nom: $("mNom").value, telephone: $("mTel").value, email: "", commune: "", travaux: "Rappel demandé",
+    message: "Demande de rappel depuis le haut de la vitrine.", consentement: true, source: sourceVisite() === "direct" ? "vitrine" : sourceVisite() }) });
+  var j = await r.json().catch(function () { return { ok: false }; });
+  $("mRetour").className = j.ok ? "ok" : "err";
+  $("mRetour").textContent = j.ok ? "✅ Merci ! L'artisan vous rappelle très vite." : (j.erreur || "Envoi impossible, appelez-nous directement.");
+  if (j.ok) { evt("demande"); $("mEnvoyer").textContent = "Demande envoyée ✓"; $("barre").classList.add("hidden"); }
+  else { $("mEnvoyer").disabled = false; $("mEnvoyer").textContent = "Je veux être rappelé"; }
+};
 $("form").onsubmit = async function (e) {
   e.preventDefault();
   $("fEnvoyer").disabled = true; $("fEnvoyer").textContent = "Envoi en cours…";
   var r = await fetch("/api/lead-artisan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
     artisan: slug, nom: $("fNom").value, telephone: $("fTel").value, email: $("fMail").value, commune: $("fCommune").value,
-    travaux: $("fTravaux").value, message: $("fMsg").value, consentement: true, source: q.get("utm_source") || "vitrine" }) });
+    travaux: $("fTravaux").value, message: $("fMsg").value, consentement: true, source: sourceVisite() === "direct" ? "vitrine" : sourceVisite() }) });
   var j = await r.json().catch(function () { return { ok: false }; });
   $("fMsgRetour").className = j.ok ? "ok" : "err";
   $("fMsgRetour").textContent = j.ok ? "✅ Merci ! Votre demande est bien envoyée. L'artisan vous rappelle très vite." : (j.erreur || "Envoi impossible, appelez-nous directement.");
-  if (j.ok) { $("fEnvoyer").textContent = "Demande envoyée ✓"; $("barre").classList.add("hidden"); }
+  if (j.ok) { evt("demande"); $("fEnvoyer").textContent = "Demande envoyée ✓"; $("barre").classList.add("hidden"); }
   else { $("fEnvoyer").disabled = false; $("fEnvoyer").textContent = "Recevoir mon devis gratuit"; }
 };
 </script>
