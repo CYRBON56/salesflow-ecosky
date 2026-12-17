@@ -122,6 +122,12 @@ var q = new URLSearchParams(location.search), slug = (q.get("s") || "").toLowerC
   if (a.logo) { $("logo").src = a.logo; $("logo").hidden = false; }
   $("titre").textContent = m.titre + (a.ville ? " " + aVille(a.ville) + " et alentours" : "");
   $("sousTitre").textContent = m.accroche + ". Devis gratuit, réponse rapide.";
+  if (a.avis && a.avis.note) {
+    var av = document.createElement("a"); av.href = a.avis.url || "#"; av.target = "_blank"; av.rel = "noopener";
+    av.style.cssText = "display:inline-block;margin:4px 0 10px;background:rgba(255,255,255,.95);color:#202124;border-radius:20px;padding:6px 12px;font-weight:700;text-decoration:none;font-size:15px";
+    av.textContent = "⭐ " + String(a.avis.note).replace(".", ",") + " · " + a.avis.nb + " avis Google";
+    $("sousTitre").insertAdjacentElement("afterend", av);
+  }
   if (a.telephone) { $("btnTel").href = "tel:" + a.telephone.replace(/\s/g, ""); $("btnTel").classList.remove("hidden"); }
   Array.prototype.forEach.call(document.querySelectorAll(".ville"), function (e) { if (a.ville) e.textContent = a.ville; });
   $("services").innerHTML = m.services.map(function (s) { return '<div class="service"><b>' + s[0] + '</b><span>' + s[1] + '</span></div>'; }).join("");

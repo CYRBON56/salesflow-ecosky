@@ -39,6 +39,10 @@
     {
       "path": "/api/cron/rappel-essai-devis",
       "schedule": "23 8 * * *"
+    },
+    {
+      "path": "/api/avis-google-maj",
+      "schedule": "15 5 * * *"
     }
   ],
   "rewrites": [

@@ -239,14 +239,15 @@ async function invitation(req, res, b) {
 async function vitrineInfo(req, res, b) {
   const slug = String(b.slug || "").trim().toLowerCase();
   if (!/^[a-z0-9-]{2,60}$/.test(slug)) return res.status(400).json({ ok: false });
-  const rows = await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&select=entreprise,telephone,email,zone,adresse,metiers,actif,invitation_token,logo,siret,vitrine`);
+  const rows = await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&select=entreprise,telephone,email,zone,adresse,metiers,actif,invitation_token,logo,siret,vitrine,avis_google`);
   const a = rows && rows[0];
   if (!a) return res.status(404).json({ ok: false });
   const apercu = !a.actif;
   if (apercu && (!b.token || b.token !== a.invitation_token)) return res.status(404).json({ ok: false });
   return res.json({ ok: true, apercu, entreprise: a.entreprise, telephone: a.telephone || "", ville: a.zone || "",
     metier: (a.metiers || [])[0] || "renovation", logo: a.logo || "", siret: a.siret || "",
-    fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], site: (a.vitrine && a.vitrine.site) || "" });
+    fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], site: (a.vitrine && a.vitrine.site) || "",
+    avis: a.avis_google && a.avis_google.trouve && a.avis_google.nb > 0 ? { note: a.avis_google.note, nb: a.avis_google.nb, url: a.avis_google.url } : null });
 }
 
 // 17/12/2026 : liste de tous les espaces artisans pour Cyrille (code maître obligatoire)
@@ -695,6 +696,7 @@ export default async function handler(req, res) {
     }
 
     const { code_acces, fond, coach, logo, vitrine, ...infos } = artisan;
+    infos.avis = artisan.avis_google && artisan.avis_google.trouve && artisan.avis_google.nb > 0 ? { note: artisan.avis_google.note, nb: artisan.avis_google.nb, url: artisan.avis_google.url } : null;
     infos.vitrine = { site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.a_un_logo = !!logo;
     infos.logo = logo || null; // affiché en haut à gauche de l'appli

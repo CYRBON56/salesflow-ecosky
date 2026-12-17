@@ -285,6 +285,7 @@
       <button type="button" class="sec" id="btnPrix" style="width:100%">💶 Voir et modifier mes prix</button>
       <h2 style="margin-top:18px">Mon site vitrine</h2>
       <p class="detail" style="margin-bottom:8px">Votre site est créé automatiquement. Ajoutez vos propres photos et votre site internet pour l'enrichir. <a href="#" id="lienVitrine2">Voir mon site</a></p>
+      <p class="detail" id="noteGoogle" style="margin:0 0 8px"></p>
       <div class="apercuFond" id="apercuVitrine">Photo du métier (par défaut)</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <label class="btn" style="margin:0;font-size:15px">📷 Photo d'en-tête<input type="file" id="fichierVitrine" accept="image/*" hidden></label>
@@ -885,6 +886,8 @@ function majVitrine(v) {
   v = v || {}; S.vitrine = v;
   $("lienVitrine2").href = "/vitrine.html?s=" + encodeURIComponent(S.slug || "") + "&retour=app";
   $("vSite").value = v.site || "";
+  var av = S.data && S.data.artisan && S.data.artisan.avis;
+  $("noteGoogle").innerHTML = av && av.note ? "⭐ Votre note Google, affichée sur votre site : <b>" + String(av.note).replace(".", ",") + "</b> (" + av.nb + " avis). Mise à jour chaque mois." : "Votre note Google s'affichera ici et sur votre site dès que votre fiche Google aura des avis.";
   var n = v.nb_photos != null ? v.nb_photos : (v.photos || []).length;
   $("nbRealisations").textContent = "Réalisations : " + (n ? n + " photo" + (n > 1 ? "s" : "") + " sur 3" : "aucune photo");
   if (!v.a_fond) { $("apercuVitrine").style.backgroundImage = ""; $("apercuVitrine").textContent = "Photo du métier (par défaut)"; }
