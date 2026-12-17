@@ -56,6 +56,8 @@ META (Facebook/Instagram)
 RÉPARTITION ET OBJECTIF
 - Estime HONNÊTEMENT le nombre de demandes de devis pour 150 € selon le métier, la zone et les prix du clic fournis. Ne promets jamais un résultat garanti. Si 10 demandes pour 150 € n'est pas réaliste pour ce métier, dis-le et explique comment s'en approcher (Meta formulaire instantané, avis Google, rappel rapide, zone resserrée).
 - Si les données réelles de la campagne sont fournies, fais un vrai audit : ce qui marche, ce qui gaspille, quoi couper, quoi renforcer, avec les chiffres.
+- Tiens compte de l'ancienneté de la campagne (google_premier_jour_diffusion, aujourdhui) : avant 7 jours de diffusion, les chiffres sont trop faibles pour conclure, dis-le et ne déclare pas d'échec. Les chiffres Meta fournis couvrent toute la vie des annonces.
+- N'invente AUCUN fait sur l'artisan (années d'expérience, adresse, engins, délais garantis, labels) : utilise seulement les données fournies ou ce que tu as trouvé sur le web à son sujet ; sinon écris des textes sans ces affirmations.
 Tu peux faire 2 ou 3 recherches web pour voir les annonces et les prix des concurrents du secteur.
 
 Écris en français simple, vouvoiement, phrases courtes, aucun jargon sans explication.
@@ -90,13 +92,13 @@ export async function auditPub(artisan) {
   if (artisan.google_campaign && googleAdsConfigure()) {
     const c = compteAds(artisan);
     const au = new Date().toISOString().slice(0, 10), du = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-    t.push(statsParJour(c, du, au).then((s) => { donnees.google_30j = s.reduce((a, j) => ({ impressions: a.impressions + j.impressions, clics: a.clics + j.clics, cout: Math.round((a.cout + j.cout) * 100) / 100, appels: a.appels + j.appels, conversions: a.conversions + j.conversions }), { impressions: 0, clics: 0, cout: 0, appels: 0, conversions: 0 }); }).catch((e) => console.error("coach-pub stats:", e.message)));
+    t.push(statsParJour(c, du, au).then((s) => { const jours = s.filter((j) => j.impressions > 0).map((j) => j.jour).sort(); donnees.google_premier_jour_diffusion = jours[0] || null; donnees.aujourdhui = au; donnees.google_30j = s.reduce((a, j) => ({ impressions: a.impressions + j.impressions, clics: a.clics + j.clics, cout: Math.round((a.cout + j.cout) * 100) / 100, appels: a.appels + j.appels, conversions: a.conversions + j.conversions }), { impressions: 0, clics: 0, cout: 0, appels: 0, conversions: 0 }); }).catch((e) => console.error("coach-pub stats:", e.message)));
     t.push(motsClesPerf(c).then((k) => { donnees.google_mots_cles = k.map(({ texte, type, impressions, clics, cout }) => ({ texte, type, impressions, clics, cout })); }).catch((e) => console.error("coach-pub mots:", e.message)));
     t.push(termesRecherche(c).then((k) => { donnees.google_termes_tapes = k; }).catch((e) => console.error("coach-pub termes:", e.message)));
   }
   // Chiffres réels Meta
   if (artisan.meta_campaign_id) {
-    t.push(annoncesMeta(artisan.meta_campaign_id).then((a) => { donnees.meta_30j = a.map((x) => ({ texte: x.texte.slice(0, 200), impressions: x.impressions, clics_vers_site: x.clics, statut: x.diffusion })); }).catch((e) => console.error("coach-pub meta:", e.message)));
+    t.push(annoncesMeta(artisan.meta_campaign_id, "maximum").then((a) => { donnees.meta_30j = a.map((x) => ({ texte: x.texte.slice(0, 200), impressions: x.impressions, clics_vers_site: x.clics, statut: x.diffusion })); }).catch((e) => console.error("coach-pub meta:", e.message)));
   }
   // Demandes de devis reçues (30 jours)
   t.push(sb(`artisan_contacts?artisan_id=eq.${artisan.id}&created_at=gte.${new Date(Date.now() - 30 * 86400000).toISOString()}&select=source`).then((r) => {
@@ -128,14 +130,14 @@ export async function auditPub(artisan) {
   return {
     date: new Date().toISOString(), en_ligne: enLigne,
     score: Math.max(0, Math.min(100, Math.round(nombre(o.score) ?? 50))),
-    resume: court(o.resume, 600),
-    objectif: { budget: 150, demandes: court(o.objectif?.demandes, 30), cout_par_demande: court(o.objectif?.cout_par_demande, 30), explication: court(o.objectif?.explication, 600) },
-    repartition: { google: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.google) ?? 50))), meta: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.meta) ?? 50))), pourquoi: court(o.repartition?.pourquoi, 400) },
-    mots_cles: (o.mots_cles || []).slice(0, 25).map((k) => ({ texte: court(k.texte, 80).toLowerCase(), type: k.type === "EXACT" ? "EXACT" : "PHRASE", recherches: nombre(k.recherches), cpc: nombre(k.cpc), pourquoi: court(k.pourquoi, 160) })).filter((k) => k.texte),
+    resume: court(o.resume, 1000),
+    objectif: { budget: 150, demandes: court(o.objectif?.demandes, 30), cout_par_demande: court(o.objectif?.cout_par_demande, 30), explication: court(o.objectif?.explication, 1500) },
+    repartition: { google: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.google) ?? 50))), meta: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.meta) ?? 50))), pourquoi: court(o.repartition?.pourquoi, 1000) },
+    mots_cles: (o.mots_cles || []).slice(0, 25).map((k) => ({ texte: court(k.texte, 80).toLowerCase(), type: k.type === "EXACT" ? "EXACT" : "PHRASE", recherches: nombre(k.recherches), cpc: nombre(k.cpc), pourquoi: court(k.pourquoi, 300) })).filter((k) => k.texte),
     exclure: (o.exclure || []).slice(0, 40).map((x) => court(x, 50).toLowerCase()).filter(Boolean),
     titres: (o.titres || []).map((x) => String(x)).filter((x) => [...x].length <= 30).slice(0, 15),
     descriptions: (o.descriptions || []).map((x) => String(x)).filter((x) => [...x].length <= 90).slice(0, 4),
-    meta: { texte: court(o.meta?.texte, 800), titre: court(o.meta?.titre, 40), format: court(o.meta?.format, 60), ciblage: court(o.meta?.ciblage, 300) },
-    actions: (o.actions || []).slice(0, 8).map((a) => ({ titre: court(a.titre, 120), detail: court(a.detail, 400), priorite: [1, 2, 3].includes(a.priorite) ? a.priorite : 2 })),
+    meta: { texte: court(o.meta?.texte, 800), titre: court(o.meta?.titre, 40), format: court(o.meta?.format, 60), ciblage: court(o.meta?.ciblage, 900) },
+    actions: (o.actions || []).slice(0, 8).map((a) => ({ titre: court(a.titre, 120), detail: court(a.detail, 900), priorite: [1, 2, 3].includes(a.priorite) ? a.priorite : 2 })),
   };
 }

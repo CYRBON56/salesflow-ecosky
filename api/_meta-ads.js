@@ -16,9 +16,9 @@ async function graph(chemin, { method = "GET", params = {} } = {}) {
   return j;
 }
 
-export async function annoncesMeta(campaignId) {
+export async function annoncesMeta(campaignId, periode = "last_30d") {
   const j = await graph(`${campaignId}/ads`, { params: {
-    fields: "id,name,status,effective_status,adset_id,creative{id,body,title,link_url,image_url,thumbnail_url,call_to_action_type,object_story_spec},insights.date_preset(last_30d){impressions,inline_link_clicks,spend}",
+    fields: "id,name,status,effective_status,adset_id,creative{id,body,title,link_url,image_url,thumbnail_url,call_to_action_type,object_story_spec},insights.date_preset(${periode}){impressions,inline_link_clicks,spend}",
     limit: "50" } });
   return (j.data || []).filter((a) => a.status !== "DELETED" && a.status !== "ARCHIVED").map((a) => {
     const c = a.creative || {}, ld = c.object_story_spec?.link_data || {};
