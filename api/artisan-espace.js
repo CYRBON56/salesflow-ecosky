@@ -473,6 +473,11 @@ export default async function handler(req, res) {
     }
 
     if (b.action === "coach") {
+      // 17/12/2026 : pas d'analyse des concurrents tant que la publicité n'est pas lancée (aucun approvisionnement, aucune campagne)
+      if (!artisan.google_campaign && !artisan.meta_campaign_id) {
+        const appro = await sb(`artisan_mouvements?artisan_id=eq.${id}&type=eq.approvisionnement&select=id&limit=1`) || [];
+        if (!appro.length) return res.json({ ok: false, bloque: true, erreur: "Votre campagne n'est pas encore en ligne : nous ne pouvons pas encore repérer les concurrents qui font de la publicité sur Google et sur Facebook autour de chez vous. Dès que vous approvisionnez votre budget publicité, le coach analyse vos concurrents." });
+      }
       // Analyse refaite au plus une fois par semaine (coût de la recherche web)
       const age = artisan.coach_maj ? Date.now() - new Date(artisan.coach_maj).getTime() : Infinity;
       const vide = !(artisan.coach?.concurrents || []).length;

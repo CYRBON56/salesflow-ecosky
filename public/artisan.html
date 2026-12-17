@@ -981,7 +981,9 @@ function afficherCoach(j) {
 }
 async function lancerCoach(actualiser) {
   $("btnCoach").disabled = true; $("coach").innerHTML = '<p class="detail">Le coach cherche vos concurrents… (jusqu\'à 1 minute)</p>';
-  try { var j = await api("coach", { actualiser: !!actualiser }); if (!j.ok) throw 0; afficherCoach(j); $("btnCoach").textContent = "Revoir mes concurrents"; }
+  try { var j = await api("coach", { actualiser: !!actualiser });
+    if (j.bloque) { $("coach").innerHTML = '<div style="background:#fff6e5;border:1px solid #f1d39a;border-radius:12px;padding:12px;font-size:15px">🔒 ' + esc(j.erreur) + '</div>'; $("btnCoach").disabled = false; return; }
+    if (!j.ok) throw 0; afficherCoach(j); $("btnCoach").textContent = "Revoir mes concurrents"; }
   catch (e) { $("coach").innerHTML = '<p class="err">Analyse impossible pour le moment, réessayez plus tard.</p>'; }
   $("btnCoach").disabled = false;
 }
