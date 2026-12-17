@@ -107,7 +107,8 @@ var q = new URLSearchParams(location.search), slug = (q.get("s") || "").toLowerC
   var a = await r.json().catch(function () { return { ok: false }; });
   if (!a.ok) { document.body.innerHTML = '<p style="padding:40px;text-align:center;font-family:sans-serif">Page introuvable.</p>'; return; }
   var m = METIERS[a.metier] || METIERS.renovation;
-  document.title = a.entreprise + " – " + m.titre + (a.ville ? " à " + a.ville : "");
+  function aVille(v) { return /^Les /.test(v) ? "aux " + v.slice(4) : /^Le /.test(v) ? "au " + v.slice(3) : "à " + v; }
+  document.title = a.entreprise + " – " + m.titre + (a.ville ? " " + aVille(a.ville) : "");
   document.documentElement.style.setProperty("--c1", m.c1); document.documentElement.style.setProperty("--c2", m.c2);
   var fondUrl = a.fond || ("/vitrine/" + a.metier + ".jpg");
   var img = new Image(); img.onload = function () { $("hero").style.backgroundImage = "url('" + fondUrl + "')"; }; img.src = fondUrl;
@@ -118,7 +119,7 @@ var q = new URLSearchParams(location.search), slug = (q.get("s") || "").toLowerC
   if (a.site && /^https?:\/\//.test(a.site)) { $("lienSite").href = a.site; $("lienSite").textContent = a.site.replace(/^https?:\/\//, "").replace(/\/$/, ""); $("blocSite").classList.remove("hidden"); }
   $("nom").textContent = a.entreprise;
   if (a.logo) { $("logo").src = a.logo; $("logo").hidden = false; }
-  $("titre").textContent = m.titre + (a.ville ? " à " + a.ville + " et alentours" : "");
+  $("titre").textContent = m.titre + (a.ville ? " " + aVille(a.ville) + " et alentours" : "");
   $("sousTitre").textContent = m.accroche + ". Devis gratuit, réponse rapide.";
   if (a.telephone) { $("btnTel").href = "tel:" + a.telephone.replace(/\s/g, ""); $("btnTel").classList.remove("hidden"); }
   Array.prototype.forEach.call(document.querySelectorAll(".ville"), function (e) { if (a.ville) e.textContent = a.ville; });
