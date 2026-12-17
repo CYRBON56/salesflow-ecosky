@@ -247,7 +247,7 @@ async function vitrineInfo(req, res, b) {
   return res.json({ ok: true, apercu, entreprise: a.entreprise, telephone: a.telephone || "", ville: a.zone || "",
     metier: (a.metiers || [])[0] || "renovation", logo: a.logo || "", siret: a.siret || "",
     fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], site: (a.vitrine && a.vitrine.site) || "",
-    avis: a.avis_google && a.avis_google.trouve && a.avis_google.nb > 0 ? { note: a.avis_google.note, nb: a.avis_google.nb, url: a.avis_google.url } : null });
+    avis: a.avis_google && a.avis_google.trouve && a.avis_google.nb > 0 && a.avis_google.note >= 4 ? { note: a.avis_google.note, nb: a.avis_google.nb, url: a.avis_google.url } : null });
 }
 
 // 17/12/2026 : liste de tous les espaces artisans pour Cyrille (code maître obligatoire)

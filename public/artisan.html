@@ -887,7 +887,7 @@ function majVitrine(v) {
   $("lienVitrine2").href = "/vitrine.html?s=" + encodeURIComponent(S.slug || "") + "&retour=app";
   $("vSite").value = v.site || "";
   var av = S.data && S.data.artisan && S.data.artisan.avis;
-  $("noteGoogle").innerHTML = av && av.note ? "⭐ Votre note Google, affichée sur votre site : <b>" + String(av.note).replace(".", ",") + "</b> (" + av.nb + " avis). Mise à jour chaque mois." : "Votre note Google s'affichera ici et sur votre site dès que votre fiche Google aura des avis.";
+  $("noteGoogle").innerHTML = av && av.note ? "⭐ Votre note Google : <b>" + String(av.note).replace(".", ",") + "</b> (" + av.nb + " avis)" + (av.note >= 4 ? ", affichée sur votre site." : ". Elle s'affichera sur votre site à partir de 4 sur 5.") + " Mise à jour chaque mois." : "Votre note Google s'affichera ici et sur votre site dès que votre fiche Google aura des avis.";
   var n = v.nb_photos != null ? v.nb_photos : (v.photos || []).length;
   $("nbRealisations").textContent = "Réalisations : " + (n ? n + " photo" + (n > 1 ? "s" : "") + " sur 3" : "aucune photo");
   if (!v.a_fond) { $("apercuVitrine").style.backgroundImage = ""; $("apercuVitrine").textContent = "Photo du métier (par défaut)"; }
