@@ -77,6 +77,17 @@ export function telInter(t) {
   return d;
 }
 
+// 17/12/2026 : code maître Skyeco (accès à tous les espaces artisans), stocké haché dans app_secrets
+export const hashMaitre = (code) => crypto.createHash("sha256").update(`maitre-skyeco:${String(code).trim()}`).digest("hex");
+function egal(a, b) {
+  const x = Buffer.from(String(a || ""), "utf8"), y = Buffer.from(String(b || ""), "utf8");
+  return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
+}
+async function estCodeMaitre(code) {
+  const rows = await sb("app_secrets?cle=eq.code_maitre_artisans&select=valeur");
+  return egal(rows?.[0]?.valeur, hashMaitre(code));
+}
+
 export async function artisanParIdentifiants(slug, code) {
   if (!slug || !code) return null;
   const rows = await sb(
@@ -84,9 +95,9 @@ export async function artisanParIdentifiants(slug, code) {
   );
   const a = rows && rows[0];
   if (!a) return null;
-  const attendu = Buffer.from(String(a.code_acces || ""), "utf8"), donne = Buffer.from(hashCode(slug, code), "utf8");
-  if (attendu.length !== donne.length || !crypto.timingSafeEqual(attendu, donne)) return null;
-  return a;
+  if (egal(a.code_acces, hashCode(slug, code))) return a;
+  if (String(code).trim().length >= 12 && await estCodeMaitre(code)) { a._acces_maitre = true; return a; }
+  return null;
 }
 
 export function soldeDepuis(mouvements) {

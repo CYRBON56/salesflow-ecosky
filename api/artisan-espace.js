@@ -1,6 +1,6 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
-import { ipDe, nbEssais, noterEssai, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
+import { ipDe, nbEssais, noterEssai, hashCode, hashMaitre, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
@@ -137,6 +137,49 @@ function compteRenduSimple(contacts, solde, lanceLe) {
   return lignes.join("\n");
 }
 
+// 17/12/2026 : réinitialisation du code par SMS. Identifiant « admin » = code maître Skyeco (SMS au 06 de Cyrille)
+async function reinitialisation(req, res, b) {
+  const slug = String(b.slug || "").trim().toLowerCase().slice(0, 60);
+  const ip = ipDe(req);
+  const neutre = { ok: true, message: "Si cet identifiant existe, un code vient d'être envoyé par SMS au numéro enregistré." };
+  if (!/^[a-z0-9-]{2,60}$/.test(slug)) return res.status(400).json({ ok: false, erreur: "Identifiant invalide." });
+  const admin = slug === "admin";
+  if (b.action === "reset_demander") {
+    if ((await nbEssais("reset_slug", slug, 60)) >= 3 || (await nbEssais("reset_ip", ip, 60)) >= 10) {
+      return res.status(429).json({ ok: false, erreur: "Trop de demandes. Réessayez dans une heure." });
+    }
+    await Promise.all([noterEssai("reset_slug", slug), noterEssai("reset_ip", ip)]);
+    let tel = null;
+    if (admin) tel = process.env.TWILIO_TO_NUMBER;
+    else { const [a] = await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&actif=eq.true&select=telephone`) || []; tel = a?.telephone; }
+    if (!tel) return res.json(neutre);
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+    await sb("artisan_reset_codes", { method: "POST", prefer: "return=minimal", body: JSON.stringify({
+      slug, code_hash: hashCode(`reset:${slug}`, code), expire_le: new Date(Date.now() + 15 * 60000).toISOString() }) });
+    await sendSms(telInter(tel), `${admin ? "Code maître Skyeco" : "Votre espace contacts"} : votre code de réinitialisation est ${code}. Il est valable 15 minutes. Ne le communiquez à personne.`);
+    return res.json(neutre);
+  }
+  // reset_valider
+  const nouveau = String(b.nouveau || "").trim();
+  if (nouveau.length < (admin ? 12 : 8)) return res.status(400).json({ ok: false, erreur: `Le nouveau code doit faire au moins ${admin ? 12 : 8} caractères.` });
+  const [d] = await sb(`artisan_reset_codes?slug=eq.${encodeURIComponent(slug)}&utilise=eq.false&expire_le=gte.${new Date().toISOString()}&order=cree_le.desc&limit=1&select=*`) || [];
+  if (!d || d.essais >= 5) return res.status(400).json({ ok: false, erreur: "Code expiré ou incorrect. Redemandez un code." });
+  if (d.code_hash !== hashCode(`reset:${slug}`, String(b.code_sms || ""))) {
+    await sb(`artisan_reset_codes?id=eq.${d.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ essais: d.essais + 1 }) });
+    return res.status(400).json({ ok: false, erreur: "Code SMS incorrect." });
+  }
+  await sb(`artisan_reset_codes?id=eq.${d.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ utilise: true }) });
+  if (admin) {
+    await sb("app_secrets?on_conflict=cle", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ cle: "code_maitre_artisans", valeur: hashMaitre(nouveau) }) });
+  } else {
+    await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ code_acces: hashCode(slug, nouveau) }) });
+  }
+  await envoyerMail({ to: EMAIL_RMS, subject: admin ? "Code maître Skyeco modifié" : `Code réinitialisé par SMS : ${slug}`,
+    html: `<p>${admin ? "Le code maître des espaces artisans" : `Le code d'accès de <b>${esc(slug)}</b>`} vient d'être changé (IP ${esc(ip)}).</p>` });
+  return res.json({ ok: true });
+}
+
 // 17/12/2026 : demande de modification d'annonce envoyée à RMS pour validation (lien à usage unique)
 async function demanderValidation(req, artisan, m) {
   const jeton = crypto.randomBytes(24).toString("hex");
@@ -156,6 +199,9 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ ok: false });
   const b = req.body || {};
   try {
+    // 17/12/2026 : code oublié → code à usage unique par SMS (avant connexion)
+    if (b.action === "reset_demander" || b.action === "reset_valider") return await reinitialisation(req, res, b);
+
     // 17/12/2026 : anti force brute — 5 échecs par identifiant / 20 par adresse IP sur 15 minutes
     const ip = ipDe(req), slugEssai = String(b.slug || "").toLowerCase().slice(0, 60);
     const [echecsSlug, echecsIp] = await Promise.all([nbEssais("connexion_slug", slugEssai, 15), nbEssais("connexion_ip", ip, 15)]);
@@ -185,6 +231,15 @@ export default async function handler(req, res) {
       }), { impressions: 0, clics: 0, appels: 0, cout: 0 });
       return { contacts: contacts || [], mouvements: mouvements || [], pub, devis: devis || [] };
     };
+
+    // 17/12/2026 : l'artisan change son code depuis l'appli (8 caractères minimum)
+    if (b.action === "code_modifier") {
+      const nouveau = String(b.nouveau || "").trim();
+      if (nouveau.length < 8) return res.status(400).json({ ok: false, erreur: "Le nouveau code doit faire au moins 8 caractères." });
+      await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ code_acces: hashCode(artisan.slug, nouveau) }) });
+      await envoyerMail({ to: EMAIL_RMS, subject: `Code d'accès modifié : ${artisan.entreprise}`, html: `<p><b>${esc(artisan.entreprise)}</b> a changé son code d'accès${artisan._acces_maitre ? " (depuis l'accès Skyeco)" : ""}.</p>` });
+      return res.json({ ok: true });
+    }
 
     if (b.action === "statut") {
       if (!STATUTS.includes(b.statut)) return res.status(400).json({ ok: false });

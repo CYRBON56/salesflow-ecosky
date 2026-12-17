@@ -93,9 +93,10 @@
   <section id="vConnexion" class="card">
     <h2>Connexion</h2>
     <label>Identifiant<input id="slug" autocomplete="username" autocapitalize="none"></label>
-    <label>Code d'accès<input id="code" type="password" inputmode="numeric" autocomplete="current-password"></label>
+    <label>Code d'accès<input id="code" type="password" autocomplete="current-password"></label>
     <button class="big" id="btnConnexion">Se connecter</button>
     <div id="errConnexion" class="err"></div>
+    <p style="text-align:center;margin:12px 0 0"><a href="#" id="lienOublie">Code oublié ou à changer ?</a></p>
   </section>
 
   <!-- Contacts -->
@@ -231,6 +232,14 @@
   <!-- Réglages -->
   <section id="vReglages" class="hidden">
     <div class="card">
+      <h2>Mon code d'accès</h2>
+      <p class="detail">Choisissez un code d'au moins 8 caractères (chiffres et lettres possibles), que vous seul connaissez.</p>
+      <label>Nouveau code<input id="cNouveau" type="password" autocomplete="new-password"></label>
+      <label>Confirmez le nouveau code<input id="cConfirme" type="password" autocomplete="new-password"></label>
+      <button class="big" id="btnCode">Changer mon code</button>
+      <div id="cMsg"></div>
+    </div>
+    <div class="card">
       <h2>Mes réglages de pub</h2>
       <label>Métiers (séparés par des virgules)<input id="rMetiers"></label>
       <label>Ville de base<input id="rZone"></label>
@@ -340,6 +349,22 @@
   <div id="annMsg" style="white-space:pre-wrap"></div>
 </dialog>
 
+<dialog id="dlgReset" style="width:min(96vw,440px)">
+  <h2>Code oublié</h2>
+  <div id="rsEtape1">
+    <p class="detail">Indiquez votre identifiant : un code à 6 chiffres vous est envoyé par SMS.</p>
+    <label>Identifiant<input id="rsSlug" autocapitalize="none"></label>
+    <button class="big" id="rsEnvoyer">Recevoir un code par SMS</button>
+  </div>
+  <div id="rsEtape2" class="hidden">
+    <label>Code reçu par SMS<input id="rsCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+    <label>Nouveau code d'accès (8 caractères minimum)<input id="rsNouveau" type="password" autocomplete="new-password"></label>
+    <label>Confirmez le nouveau code<input id="rsConfirme" type="password" autocomplete="new-password"></label>
+    <button class="big" id="rsValider">Enregistrer mon nouveau code</button>
+  </div>
+  <div id="rsMsg" style="margin-top:8px"></div>
+  <button class="sec big" id="rsFermer" type="button" style="margin-top:10px">Fermer</button>
+</dialog>
 <dialog id="dlgMeta" style="width:min(96vw,520px)">
   <h2>Modifier l'annonce Facebook</h2>
   <label>Texte de l'annonce<textarea id="metaTexte" style="min-height:220px;font-size:15px"></textarea></label>
@@ -1010,8 +1035,45 @@ $("prixEnregistrer").onclick = async function () {
   $("prixMsg").className = j.ok ? "ok" : "err"; $("prixMsg").textContent = j.ok ? j.nb + " prix enregistrés." : "Erreur, réessayez.";
 };
 
+// ---------- Code oublié / changement de code (17/12/2026) ----------
+async function apiPublic(action, extra) {
+  var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ action: action }, extra)) });
+  return r.json().catch(function () { return { ok: false }; });
+}
+function ouvrirReset() {
+  $("rsSlug").value = $("slug").value; $("rsEtape1").classList.remove("hidden"); $("rsEtape2").classList.add("hidden");
+  $("rsMsg").textContent = ""; $("rsMsg").className = ""; $("dlgReset").showModal();
+}
+$("lienOublie").onclick = function (e) { e.preventDefault(); ouvrirReset(); };
+$("rsFermer").onclick = function () { $("dlgReset").close(); };
+$("rsEnvoyer").onclick = async function () {
+  var slug = $("rsSlug").value.trim().toLowerCase(); if (!slug) return;
+  this.disabled = true; var j = await apiPublic("reset_demander", { slug: slug }); this.disabled = false;
+  $("rsMsg").className = j.ok ? "ok" : "err"; $("rsMsg").textContent = j.ok ? j.message : (j.erreur || "Erreur, réessayez.");
+  if (j.ok) { $("rsEtape1").classList.add("hidden"); $("rsEtape2").classList.remove("hidden"); }
+};
+$("rsValider").onclick = async function () {
+  var n = $("rsNouveau").value.trim();
+  if (n !== $("rsConfirme").value.trim()) { $("rsMsg").className = "err"; $("rsMsg").textContent = "Les deux codes ne sont pas identiques."; return; }
+  this.disabled = true;
+  var slug = $("rsSlug").value.trim().toLowerCase();
+  var j = await apiPublic("reset_valider", { slug: slug, code_sms: $("rsCode").value.trim(), nouveau: n });
+  this.disabled = false;
+  $("rsMsg").className = j.ok ? "ok" : "err"; $("rsMsg").textContent = j.ok ? "Nouveau code enregistré. Vous pouvez vous connecter." : (j.erreur || "Erreur, réessayez.");
+  if (j.ok && slug !== "admin") { $("slug").value = slug; $("code").value = n; setTimeout(function () { $("dlgReset").close(); connexion(); }, 1000); }
+};
+$("btnCode").onclick = async function () {
+  var n = $("cNouveau").value.trim();
+  if (n.length < 8) { $("cMsg").className = "err"; $("cMsg").textContent = "8 caractères minimum."; return; }
+  if (n !== $("cConfirme").value.trim()) { $("cMsg").className = "err"; $("cMsg").textContent = "Les deux codes ne sont pas identiques."; return; }
+  this.disabled = true; var j = await api("code_modifier", { nouveau: n }); this.disabled = false;
+  $("cMsg").className = j.ok ? "ok" : "err"; $("cMsg").textContent = j.ok ? "Code changé. Utilisez-le pour vos prochaines connexions." : (j.erreur || "Erreur, réessayez.");
+  if (j.ok) { if (!(S.data.artisan && S.data.artisan._acces_maitre)) { S.code = n; memo("artisan_code", n); } $("cNouveau").value = ""; $("cConfirme").value = ""; }
+};
+
 (function init() {
   var p = new URLSearchParams(location.search);
+  if (p.get("reset") === "1") setTimeout(ouvrirReset, 50);
   $("slug").value = p.get("a") || memo("artisan_slug") || "";
   if ($("slug").value) { $("manifest").href = "/api/artisan-manifest?a=" + encodeURIComponent($("slug").value); appliquerFond($("slug").value, "1"); }
   var code = memo("artisan_code");
