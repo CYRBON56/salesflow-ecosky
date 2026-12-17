@@ -16,6 +16,7 @@
   .haut { display:flex; align-items:center; gap:12px; max-width:880px; width:100%; margin:0 auto; }
   .haut img { height:52px; width:auto; max-width:120px; background:#fff; border-radius:8px; padding:4px; }
   .haut .nom { font-weight:800; font-size:19px; }
+  .siteHaut { margin-left:auto; background:rgba(255,255,255,.95); color:#17201b; text-decoration:none; font-weight:700; font-size:14px; padding:8px 12px; border-radius:20px; white-space:nowrap; }
   .accroche { max-width:880px; width:100%; margin:auto auto 0; padding-top:40px; }
   .etiquette { display:inline-block; background:var(--or); color:#2a1d00; font-weight:800; font-size:13px; padding:6px 12px; border-radius:20px; margin-bottom:12px; letter-spacing:.2px; }
   .humour:empty { display:none; }
@@ -78,7 +79,7 @@
 <div class="apercu hidden" id="bandeau">Aperçu de votre site : il sera mis en ligne seulement si vous activez votre espace.</div>
 <button type="button" id="btnRetour" class="hidden">← Retour à mon application</button>
 <header class="hero" id="hero">
-  <div class="haut"><img id="logo" alt="" hidden><div class="nom" id="nom">…</div></div>
+  <div class="haut"><img id="logo" alt="" hidden><div class="nom" id="nom">…</div><a id="siteHaut" class="siteHaut hidden" target="_blank" rel="noopener">🌐 Notre site</a></div>
   <div class="accroche">
     <h1 id="titre">…</h1>
     <p class="humour" id="humour"></p>
@@ -126,7 +127,7 @@
   <details><summary>Combien de temps pour avoir une réponse ?</summary><p>Nous vous rappelons rapidement après votre demande pour faire le point sur votre projet.</p></details>
   <details><summary>Faut-il une visite sur place ?</summary><p>Pour la plupart des travaux, oui : une visite permet un devis juste et précis. Elle est gratuite.</p></details>
 
-  <p id="blocSite" class="hidden" style="text-align:center;margin:18px 0">🌐 Notre site : <a id="lienSite" target="_blank" rel="noopener"></a></p>
+  <p id="blocSite" class="hidden" style="text-align:center;margin:22px 0"><a id="lienSite" target="_blank" rel="noopener" style="display:inline-block;background:#fff;border:2px solid var(--c1);color:var(--c2);font-weight:700;text-decoration:none;padding:12px 18px;border-radius:12px">🌐 Découvrir notre site internet</a></p>
 
   <h2 id="devis">Votre devis gratuit</h2>
   <form id="form">
@@ -208,7 +209,7 @@ function choisir(service) {
     });
     if ($("galerie").children.length) $("blocRealisations").classList.remove("hidden");
   }
-  if (a.site && /^https?:\/\//.test(a.site)) { $("lienSite").href = a.site; $("lienSite").textContent = a.site.replace(/^https?:\/\//, "").replace(/\/$/, ""); $("blocSite").classList.remove("hidden"); }
+  if (a.site && /^https?:\/\//.test(a.site)) { $("lienSite").href = a.site; $("blocSite").classList.remove("hidden"); $("siteHaut").href = a.site; $("siteHaut").classList.remove("hidden"); }
   $("nom").textContent = a.entreprise;
   if (a.logo && IMG_OK.test(a.logo)) { $("logo").src = a.logo; $("logo").hidden = false; }
   $("titre").textContent = m.titre + (ville ? " " + aVille(ville) + " et alentours" : "");
