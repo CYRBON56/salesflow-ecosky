@@ -324,16 +324,26 @@ document.querySelectorAll('[data-carousel]').forEach(function (c) {
   c.addEventListener('pointerdown', function () { clearInterval(auto); });
 });
 
+// Préselection du type de travaux selon l'annonce (?t=assainissement, drainage, terrassement…)
+(function () {
+  var t = new URLSearchParams(location.search).get('t'); if (!t) return;
+  var sel = document.querySelector('#form-devis select[name="travaux"]'); if (!sel) return;
+  [].forEach.call(sel.options, function (o) { if (o.text.toLowerCase().indexOf(t.toLowerCase()) === 0) sel.value = o.text; });
+})();
+
 document.getElementById('form-devis').addEventListener('submit', async function (e) {
   e.preventDefault();
   var f = e.target, msg = document.getElementById('msg'), btn = f.querySelector('button');
   var data = Object.fromEntries(new FormData(f));
+  // 17/12/2026 : la demande arrive dans l'espace artisan de Pouliquen (+ mail et SMS), comme la page de pub
+  var qs = new URLSearchParams(location.search);
+  data.artisan = 'pouliquen'; data.consentement = true; data.source = qs.get('utm_source') || 'vitrine';
   if (!data.nom.trim() || !data.telephone.trim()) {
     msg.className = 'msg err'; msg.textContent = 'Merci d’indiquer au moins votre nom et votre téléphone.'; return;
   }
   btn.disabled = true; btn.textContent = 'Envoi…';
   try {
-    var r = await fetch('/api/contact-pouliquen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    var r = await fetch('/api/lead-artisan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
     var j = await r.json();
     if (!j.ok) throw new Error(j.erreur || 'Erreur');
     f.reset();
