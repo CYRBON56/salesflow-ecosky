@@ -1,0 +1,30 @@
+name: Import video
+on:
+  push:
+    branches: [main]
+    paths: ["videos-import/*.txt"]
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Télécharger et compresser
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          mkdir -p public/videos
+          for f in videos-import/*.txt; do
+            nom=$(basename "$f" .txt)
+            url=$(head -n1 "$f")
+            curl -sSL -o /tmp/src.mp4 "$url"
+            ffmpeg -y -loglevel error -i /tmp/src.mp4 -vf "scale=720:-2" -c:v libx264 -preset veryfast -crf 27 -maxrate 1800k -bufsize 3600k -c:a aac -b:a 96k -movflags +faststart "public/videos/$nom.mp4"
+            ffmpeg -y -loglevel error -ss 2 -i "public/videos/$nom.mp4" -frames:v 1 -q:v 4 "public/videos/$nom.jpg"
+            git rm -q "$f"
+          done
+          ls -la public/videos
+      - name: Publier
+        run: |
+          git config user.name "video-bot"; git config user.email "video-bot@users.noreply.github.com"
+          git add public/videos videos-import
+          git commit -m "Vidéo importée et compressée" && git push
