@@ -18,6 +18,7 @@
   .haut .nom { font-weight:800; font-size:19px; }
   .accroche { max-width:880px; width:100%; margin:auto auto 0; padding-top:40px; }
   .etiquette { display:inline-block; background:var(--or); color:#2a1d00; font-weight:800; font-size:13px; padding:6px 12px; border-radius:20px; margin-bottom:12px; letter-spacing:.2px; }
+  .humour { background:var(--or); color:#2a1d00 !important; font-weight:800; font-size:18px !important; line-height:1.3; padding:10px 14px; border-radius:12px; display:inline-block; margin:0 0 12px !important; opacity:1 !important; box-shadow:0 4px 14px rgba(0,0,0,.25); }
   h1 { font-size:34px; line-height:1.1; margin:0 0 12px; text-shadow:0 2px 12px rgba(0,0,0,.35); }
   .accroche p { font-size:18px; margin:0 0 14px; opacity:.96; }
   .avis { display:inline-flex; align-items:center; gap:6px; margin:2px 0 16px; background:rgba(255,255,255,.96); color:#202124; border-radius:22px; padding:7px 13px; font-weight:700; text-decoration:none; font-size:15px; }
@@ -78,15 +79,15 @@
 <header class="hero" id="hero">
   <div class="haut"><img id="logo" alt="" hidden><div class="nom" id="nom">…</div></div>
   <div class="accroche">
-    <span class="etiquette">✅ Devis gratuit et sans engagement</span>
     <h1 id="titre">…</h1>
+    <p class="humour" id="humour"></p>
     <p id="sousTitre"></p>
     <a class="avis hidden" id="avis" target="_blank" rel="noopener"></a>
     <div class="btns">
       <a class="btn b1" href="#devis">Recevoir mon devis gratuit</a>
       <a class="btn b2 hidden" id="btnTel" href="#">📞 Appeler l'artisan</a>
     </div>
-    <div class="rassure"><span>📍 Artisan local</span><span>⚡ Réponse rapide</span><span>🔒 Sans engagement</span></div>
+    <div class="rassure"><span>✅ Devis gratuit</span><span>📍 Artisan local</span><span>⚡ Réponse rapide</span><span>🔒 Sans engagement</span></div>
   </div>
 </header>
 <main>
@@ -152,23 +153,23 @@
 </div>
 <script>
 var METIERS = {
-  paysage: { titre: "Paysagiste", accroche: "Création et entretien de jardins", c1: "#2f7d32", c2: "#173d18",
+  paysage: { humour: "On taille les haies, pas votre budget !", titre: "Paysagiste", accroche: "Création et entretien de jardins", c1: "#2f7d32", c2: "#173d18",
     services: [["Création de jardins", "Aménagement, plantations, massifs"], ["Entretien", "Tonte, taille de haies, désherbage"], ["Élagage et abattage", "Arbres et arbustes, en sécurité"], ["Engazonnement", "Gazon semé ou en rouleaux"], ["Terrasses et allées", "Bois, pierre, dallage"], ["Clôtures", "Pose de clôtures et brise-vues"]] },
-  chauffage: { titre: "Chauffagiste", accroche: "Chauffage, ventilation et dépannage", c1: "#b3401f", c2: "#5a1f0e",
+  chauffage: { humour: "Nos prix ne vous feront pas froid dans le dos !", titre: "Chauffagiste", accroche: "Chauffage, ventilation et dépannage", c1: "#b3401f", c2: "#5a1f0e",
     services: [["Pompe à chaleur", "Installation et mise en service"], ["Chaudières", "Remplacement et entretien"], ["Entretien annuel", "Contrat d'entretien"], ["Ventilation (VMC)", "Simple et double flux"], ["Dépannage", "Diagnostic et réparation"], ["Radiateurs et planchers", "Émetteurs de chaleur"]] },
-  enr: { titre: "Énergies renouvelables", accroche: "Solaire, pompes à chaleur, granulés", c1: "#d08a00", c2: "#5c3d00",
+  enr: { humour: "Nos prix ne vous mettront pas sous tension !", titre: "Énergies renouvelables", accroche: "Solaire, pompes à chaleur, granulés", c1: "#d08a00", c2: "#5c3d00",
     services: [["Panneaux solaires", "Photovoltaïque et autoconsommation"], ["Pompe à chaleur", "Air/eau, air/air"], ["Poêles à granulés", "Installation et entretien"], ["Chauffe-eau thermodynamique", "Eau chaude économique"], ["Chauffe-eau solaire", "Production d'eau chaude"], ["Conseil", "Étude de votre projet"]] },
-  isolation: { titre: "Isolation", accroche: "Isolation thermique de votre maison", c1: "#2b5c8a", c2: "#12283d",
+  isolation: { humour: "Nos prix ne jettent pas un froid !", titre: "Isolation", accroche: "Isolation thermique de votre maison", c1: "#2b5c8a", c2: "#12283d",
     services: [["Combles", "Combles perdus et aménagés"], ["Murs par l'extérieur", "Isolation et finition"], ["Murs par l'intérieur", "Doublage isolant"], ["Toiture", "Sarking, rampants"], ["Planchers bas", "Sous-sols et vides sanitaires"], ["Étanchéité à l'air", "Confort et économies"]] },
-  menuiserie: { titre: "Menuisier", accroche: "Fenêtres, portes et menuiseries sur mesure", c1: "#7a5230", c2: "#3a2614",
+  menuiserie: { humour: "Chez nous, c'est du sur-mesure, pas de la langue de bois !", titre: "Menuisier", accroche: "Fenêtres, portes et menuiseries sur mesure", c1: "#7a5230", c2: "#3a2614",
     services: [["Fenêtres", "PVC, bois, aluminium"], ["Portes d'entrée", "Sécurité et isolation"], ["Volets", "Roulants et battants"], ["Portes de garage", "Motorisées ou manuelles"], ["Sur mesure", "Placards, escaliers, agencements"], ["Pose et remplacement", "Travail soigné"]] },
-  maconnerie: { titre: "Maçon", accroche: "Maçonnerie, gros œuvre et extensions", c1: "#8a5a2b", c2: "#3d2712",
+  maconnerie: { humour: "Nos devis ne vous mettront pas au pied du mur !", titre: "Maçon", accroche: "Maçonnerie, gros œuvre et extensions", c1: "#8a5a2b", c2: "#3d2712",
     services: [["Extensions et agrandissements", "Garage, pièce en plus, surélévation"], ["Murs et clôtures", "Parpaing, pierre, murets"], ["Dalles et fondations", "Terrasses béton, chapes"], ["Ouvertures", "Création et agrandissement de baies"], ["Rénovation de façade", "Enduits, rejointoiement"], ["Petite maçonnerie", "Seuils, escaliers, réparations"]] },
-  renovation: { titre: "Rénovation", accroche: "Rénovation intérieure et extérieure", c1: "#4a4f9c", c2: "#20234d",
+  renovation: { humour: "On refait votre intérieur, pas vos comptes !", titre: "Rénovation", accroche: "Rénovation intérieure et extérieure", c1: "#4a4f9c", c2: "#20234d",
     services: [["Rénovation intérieure", "Pièces complètes, clé en main"], ["Salle de bain", "Création et rénovation"], ["Cuisine", "Pose et aménagement"], ["Plâtrerie et cloisons", "Plaques de plâtre, isolation"], ["Peinture", "Intérieur et extérieur"], ["Sols", "Carrelage, parquet, revêtements"]] },
-  terrassement: { titre: "Terrassement", accroche: "Terrassement, assainissement et VRD", c1: "#a0611a", c2: "#45280a",
+  terrassement: { humour: "Nos prix ne vous terrasseront pas !", titre: "Terrassement", accroche: "Terrassement, assainissement et VRD", c1: "#a0611a", c2: "#45280a",
     services: [["Terrassement", "Fouilles, nivellement, plateformes"], ["Assainissement individuel", "Fosse, filtre, micro-station"], ["Raccordement tout-à-l'égout", "Branchement au réseau collectif"], ["Drainage", "Drains, gestion des eaux pluviales"], ["Viabilisation", "Réseaux eau, électricité, télécom"], ["Accès et allées", "Empierrement, enrobé, cours"]] },
-  assainissement: { titre: "Assainissement", accroche: "Assainissement individuel et raccordement", c1: "#1d6f7a", c2: "#0b3238",
+  assainissement: { humour: "Chez nous, tout est clair comme de l'eau de roche !", titre: "Assainissement", accroche: "Assainissement individuel et raccordement", c1: "#1d6f7a", c2: "#0b3238",
     services: [["Fosse toutes eaux", "Installation et remplacement"], ["Filtre compact", "Filières agréées"], ["Micro-station", "Installation et entretien"], ["Raccordement tout-à-l'égout", "Branchement au réseau"], ["Mise aux normes", "Suite au contrôle SPANC"], ["Étude de sol", "Choix de la bonne filière"]] }
 };
 var ALIAS = { "terrassement": "terrassement", "vrd": "terrassement", "drainage": "terrassement", "assainissement": "assainissement", "anc": "assainissement", "raccordement": "assainissement",
@@ -210,6 +211,7 @@ function choisir(service) {
   $("nom").textContent = a.entreprise;
   if (a.logo && IMG_OK.test(a.logo)) { $("logo").src = a.logo; $("logo").hidden = false; }
   $("titre").textContent = m.titre + (ville ? " " + aVille(ville) + " et alentours" : "");
+  $("humour").textContent = "😉 N'ayez pas peur de demander un devis : " + m.humour.charAt(0).toLowerCase() + m.humour.slice(1);
   $("sousTitre").textContent = m.accroche + ". Un artisan de confiance près de chez vous.";
   if (a.avis && a.avis.note) {
     var n = Number(a.avis.note), pleines = Math.round(n);
