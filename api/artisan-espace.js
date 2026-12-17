@@ -369,7 +369,7 @@ export default async function handler(req, res) {
       }
       if ("photos" in b) {
         const ph = Array.isArray(b.photos) ? b.photos.filter(Boolean).slice(0, 3) : [];
-        if (ph.some((x) => !imgOk(x))) return res.status(400).json({ ok: false, erreur: "Une photo est trop lourde ou dans un format non accepté." });
+        if (ph.some((x) => !imgOk(x) && !(v.photos || []).includes(x))) return res.status(400).json({ ok: false, erreur: "Une photo est trop lourde ou dans un format non accepté." });
         v.photos = ph;
       }
       if (b.ajout_photo) {
