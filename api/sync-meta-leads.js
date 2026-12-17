@@ -28,7 +28,8 @@ const META_PAGE_TOKEN = process.env.META_PAGE_TOKEN;
 const META_PAGE_ID = process.env.META_PAGE_ID || "243043852219845";
 // 02/12/2026 : plusieurs Pages possibles (Ecosky + Skyeco). META_PAGE_IDS="id1,id2"
 // Par défaut : Page Ecosky + Page Skyeco (formulaire « Skyeco Assistant Pro »).
-const PAGE_IDS = (process.env.META_PAGE_IDS || `${META_PAGE_ID},550170114850081,1355079881017723`).split(",").map((x) => x.trim()).filter(Boolean);
+// 17/12/2026 : Page Skyeco (550170114850081) en premier, car c'est la seule campagne active
+const PAGE_IDS = (process.env.META_PAGE_IDS || `550170114850081,${META_PAGE_ID},1355079881017723`).split(",").map((x) => x.trim()).filter(Boolean);
 const estSkyeco = (texte) => /skyeco|assistant pro/i.test(String(texte || ""));
 const SYNC_SECRET = process.env.SYNC_SECRET;
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -190,7 +191,8 @@ export default async function handler(req, res) {
       } catch (e2) {}
     }
     const forms = await graph(`${PAGE}/leadgen_forms?fields=id,name,status&limit=100`);
-    for (const form of forms.data || []) {
+    // 17/12/2026 : seulement les formulaires actifs (les archivés multipliaient les appels → blocage Meta #80005)
+    for (const form of (forms.data || []).filter((f) => !f.status || f.status === "ACTIVE")) {
       rapport.formulaires++;
       const filtre = encodeURIComponent(JSON.stringify([{ field: "time_created", operator: "GREATER_THAN", value: depuis }]));
       let url = `${form.id}/leads?fields=id,created_time,field_data,ad_name,campaign_name&limit=100&filtering=${filtre}`;
