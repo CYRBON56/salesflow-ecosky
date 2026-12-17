@@ -4,7 +4,7 @@ import { ipDe, nbEssais, noterEssai, hashCode, hashMaitre, estCodeMaitre, slugDe
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { majRayon, googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
-import { annoncesMeta, annonceDeLaCampagne, statutAnnonceMeta, modifierAnnonceMeta } from "./_meta-ads.js";
+import { annoncesMeta, annonceDeLaCampagne, statutAnnonceMeta, modifierAnnonceMeta, majRayonMeta } from "./_meta-ads.js";
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
 import { analyseCoach } from "./_coach.js";
 import { auditPub } from "./_coach-pub.js";
@@ -234,6 +234,23 @@ async function invitation(req, res, b) {
     return res.json({ ok: true, slug: a.slug });
   }
   return res.status(400).json({ ok: false });
+}
+
+// 17/12/2026 : « lundi-vendredi 7h-19h », « du lundi au samedi de 8h à 18h30 », « 7j/7 8h-20h » → { jours, debut, fin }
+function lireHoraires(txt) {
+  const t = String(txt || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const J = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+  const hs = [...t.matchAll(/(\d{1,2})\s*h/g)].map((m) => Number(m[1]));
+  if (hs.length < 2 || !(hs[0] >= 0 && hs[1] <= 24 && hs[1] > hs[0])) return null;
+  let jours;
+  if (/7\s*j|tous les jours|7\/7/.test(t)) jours = [1, 2, 3, 4, 5, 6, 7];
+  else {
+    const trouves = J.map((j, i) => ({ i: i + 1, p: t.indexOf(j) })).filter((x) => x.p >= 0).sort((a, b) => a.p - b.p);
+    if (trouves.length >= 2 && /(-|au|a)\s*/.test(t)) { const a = trouves[0].i, b = trouves[trouves.length - 1].i; jours = []; for (let k = a; k <= b; k++) jours.push(k); }
+    else if (trouves.length === 1) jours = [trouves[0].i];
+    else return null;
+  }
+  return { jours, debut: hs[0], fin: hs[1] };
 }
 
 // 17/12/2026 : compteur de la vitrine (visites, formulaire commencé, demandes, appels) — comptes activés seulement
@@ -602,6 +619,7 @@ export default async function handler(req, res) {
           const km = Math.round(Number(p.km));
           if (!(km >= 10 && km <= 100)) throw new Error("Rayon non valide.");
           if (enGoogle) await majRayon(compte, km, artisan.rayon_km);
+          if (artisan.meta_campaign_id) await majRayonMeta(artisan.meta_campaign_id, km);
           maj.rayon_km = km;
           if (artisan.annonce && !artisan.google_campaign) maj.annonce = JSON.parse(JSON.stringify(artisan.annonce).replace(/\b\d{2,3} km\b/g, `${km} km`));
           message = `Rayon passé à ${km} km.`;
@@ -818,6 +836,29 @@ export default async function handler(req, res) {
       if ("rayon_km" in maj && Number(maj.rayon_km) !== Number(artisan.rayon_km) && artisan.google_campaign && artisan.google_customer_id && googleAdsConfigure()) {
         try { maj._rayon_google = await majRayon(compteAds(artisan), maj.rayon_km, artisan.rayon_km); }
         catch (e) { console.error("rayon Google Ads:", e.message); maj._rayon_google = "erreur : " + e.message.slice(0, 200); }
+      }
+      // 17/12/2026 : rayon aussi sur Facebook / Instagram
+      if ("rayon_km" in maj && Number(maj.rayon_km) !== Number(artisan.rayon_km) && artisan.meta_campaign_id) {
+        try { maj._rayon_meta = await majRayonMeta(artisan.meta_campaign_id, maj.rayon_km); }
+        catch (e) { console.error("rayon Meta:", e.message); maj._rayon_meta = "erreur : " + e.message.slice(0, 200); }
+      }
+      // 17/12/2026 : mots-clés ajoutés / retirés → appliqués tout de suite sur la campagne Google
+      if ("mots_cles_plus" in maj && artisan.google_campaign && googleAdsConfigure()) {
+        const lst = (x) => String(x || "").split(/[,\n]/).map((t) => t.trim().toLowerCase()).filter(Boolean);
+        const avant = lst(artisan.mots_cles_plus), apres = lst(maj.mots_cles_plus);
+        const ajout = apres.filter((m) => !avant.includes(m)), retrait = avant.filter((m) => !apres.includes(m));
+        try {
+          if (ajout.length) maj._mots_ajoutes_google = await ajouterMotsCles(compteAds(artisan), ajout);
+          if (retrait.length) maj._mots_pauses_google = await pauserMotsCles(compteAds(artisan), retrait);
+        } catch (e) { console.error("mots-clés Google:", e.message); maj._mots_google = "erreur : " + e.message.slice(0, 200); }
+      }
+      // 17/12/2026 : horaires (« lundi-vendredi 7h-19h », « lundi au samedi de 8h à 18h ») → plages Google
+      if ("horaires" in maj && maj.horaires !== artisan.horaires && artisan.google_campaign && googleAdsConfigure()) {
+        const h = lireHoraires(maj.horaires);
+        if (h) {
+          try { maj._horaires_google = await horairesDiffusion(compteAds(artisan), h.jours, h.debut, h.fin); }
+          catch (e) { console.error("horaires Google:", e.message); maj._horaires_google = "erreur : " + e.message.slice(0, 200); }
+        } else maj._horaires_google = "non compris : à régler à la main";
       }
       // Brouillon d'annonce : « XX km » mis à jour aussi
       if ("rayon_km" in maj && artisan.annonce && artisan.annonce.statut === "BROUILLON" && Number(maj.rayon_km) !== Number(artisan.rayon_km)) {

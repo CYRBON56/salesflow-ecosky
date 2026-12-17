@@ -55,3 +55,19 @@ export async function modifierAnnonceMeta(ad, { texte, titre, description }) {
   await graph(`${ad.id}`, { method: "POST", params: { creative: JSON.stringify({ creative_id: c.id }) } });
   return c.id;
 }
+
+// 17/12/2026 : rayon de diffusion Meta (km, 1 à 80) sur tous les ensembles de publicités de la campagne
+export async function majRayonMeta(campaignId, km) {
+  const r = Math.max(1, Math.min(80, Math.round(Number(km) || 30)));
+  const j = await graph(`${campaignId}/adsets`, { params: { fields: "id,targeting", limit: "50" } });
+  let n = 0;
+  for (const a of j.data || []) {
+    const t = a.targeting || {}, g = t.geo_locations || {};
+    if (!Array.isArray(g.custom_locations) || !g.custom_locations.length) continue;
+    g.custom_locations = g.custom_locations.map((c) => ({ ...c, radius: r, distance_unit: "kilometer" }));
+    t.geo_locations = g;
+    await graph(a.id, { method: "POST", params: { targeting: JSON.stringify(t) } });
+    n++;
+  }
+  return n;
+}
