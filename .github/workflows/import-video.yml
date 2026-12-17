@@ -17,6 +17,11 @@ jobs:
           for f in videos-import/*.txt; do
             nom=$(basename "$f" .txt)
             url=$(head -n1 "$f")
+            if [ "${nom#brut-}" != "$nom" ]; then
+              mkdir -p media-brut
+              curl -sSL -o "media-brut/${nom#brut-}.mp4" "$url"
+              git rm -q "$f"; continue
+            fi
             if [ "${nom#vitrine-}" != "$nom" ]; then
               mkdir -p public/vitrine
               curl -sSL -o /tmp/src.img "$url"
