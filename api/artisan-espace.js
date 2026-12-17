@@ -209,7 +209,7 @@ async function invitation(req, res, b) {
       await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ invitation_vue_le: new Date().toISOString() }) });
       await envoyerMail({ to: EMAIL_RMS, subject: `👀 Invitation ouverte : ${a.entreprise}`, html: `<p><b>${esc(a.entreprise)}</b> (${esc(a.telephone || "")}) vient d'ouvrir sa page de présentation Skyeco (vidéo ${a.invitation_video === "b" ? "B" : "A"}).</p>` });
     }
-    return res.json({ ok: true, entreprise: a.entreprise, slug: a.slug, ville: a.zone || "", video: a.invitation_video === "b" ? "b" : "a" });
+    return res.json({ ok: true, entreprise: a.entreprise, slug: a.slug, ville: a.zone || "", metier: (a.metiers || [])[0] || "renovation", video: a.invitation_video === "b" ? "b" : "a" });
   }
 
   if (b.action === "invitation_rappel") {

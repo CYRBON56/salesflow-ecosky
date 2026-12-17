@@ -60,7 +60,7 @@ async function appel(action, extra) {
 }
 (async function () {
   if (!token) { $("btnVisio").classList.add("hidden"); return; }
-  $("btnAppli").href = "/artisan.html?invitation=" + encodeURIComponent(token);
+  $("btnAppli").href = "/visite.html?i=" + encodeURIComponent(token);
   var j = await appel("invitation_info", { apercu: new URLSearchParams(location.search).get("apercu") === "1" });
   if (j.ok) {
     if (j.video === "b") { $("video").src = "/videos/pitch-skyeco-b.mp4"; $("video").poster = "/videos/pitch-skyeco-b.jpg"; }
