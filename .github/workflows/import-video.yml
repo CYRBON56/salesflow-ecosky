@@ -17,12 +17,18 @@ jobs:
           for f in videos-import/*.txt; do
             nom=$(basename "$f" .txt)
             url=$(head -n1 "$f")
+            if [ "${nom#vitrine-}" != "$nom" ]; then
+              mkdir -p public/vitrine
+              curl -sSL -o /tmp/src.img "$url"
+              ffmpeg -y -loglevel error -i /tmp/src.img -vf "scale=1600:-2" -q:v 4 "public/vitrine/${nom#vitrine-}.jpg"
+              git rm -q "$f"; continue
+            fi
             curl -sSL -o /tmp/src.mp4 "$url"
             ffmpeg -y -loglevel error -i /tmp/src.mp4 -vf "scale=720:-2" -c:v libx264 -preset veryfast -crf 27 -maxrate 1800k -bufsize 3600k -c:a aac -b:a 96k -movflags +faststart "public/videos/$nom.mp4"
             ffmpeg -y -loglevel error -ss 2 -i "public/videos/$nom.mp4" -frames:v 1 -q:v 4 "public/videos/$nom.jpg"
             git rm -q "$f"
           done
-          ls -la public/videos
+          ls -la public/videos public/vitrine 2>/dev/null || true
       - name: Publier
         run: |
           git config user.name "video-bot"; git config user.email "video-bot@users.noreply.github.com"
