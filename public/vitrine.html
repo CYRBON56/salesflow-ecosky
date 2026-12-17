@@ -111,10 +111,13 @@ var q = new URLSearchParams(location.search), slug = (q.get("s") || "").toLowerC
   function aVille(v) { return /^Les /.test(v) ? "aux " + v.slice(4) : /^Le /.test(v) ? "au " + v.slice(3) : "à " + v; }
   document.title = a.entreprise + " – " + m.titre + (a.ville ? " " + aVille(a.ville) : "");
   document.documentElement.style.setProperty("--c1", m.c1); document.documentElement.style.setProperty("--c2", m.c2);
-  var fondUrl = a.fond || ("/vitrine/" + a.metier + ".jpg");
+  var fondUrl = (a.fond && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/.test(a.fond)) ? a.fond : ("/vitrine/" + (/^[a-z]+$/.test(a.metier) ? a.metier : "renovation") + ".jpg");
   var img = new Image(); img.onload = function () { $("hero").style.backgroundImage = "url('" + fondUrl + "')"; }; img.src = fondUrl;
   if (a.photos && a.photos.length) {
-    $("galerie").innerHTML = a.photos.map(function (p) { return '<img src="' + p + '" alt="Réalisation" loading="lazy">'; }).join("");
+    a.photos.forEach(function (p) {
+      if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/.test(p)) return;
+      var im = document.createElement("img"); im.src = p; im.alt = "Réalisation"; im.loading = "lazy"; $("galerie").appendChild(im);
+    });
     $("blocRealisations").classList.remove("hidden");
   }
   if (a.site && /^https?:\/\//.test(a.site)) { $("lienSite").href = a.site; $("lienSite").textContent = a.site.replace(/^https?:\/\//, "").replace(/\/$/, ""); $("blocSite").classList.remove("hidden"); }

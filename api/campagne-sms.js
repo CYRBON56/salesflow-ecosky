@@ -18,7 +18,8 @@ export function texteInvitation(entreprise, token) {
 }
 
 export default async function handler(req, res) {
-  const p = { ...(req.query || {}), ...(typeof req.body === "object" && req.body ? req.body : {}) };
+  if (req.method !== "POST") return res.status(405).json({ ok: false });
+  const p = typeof req.body === "object" && req.body ? req.body : {}; // jeton jamais dans l'URL (journaux)
   const [secret] = await sb("app_secrets?cle=eq.campagne_sms_token&select=valeur") || [];
   const autorise = egal(p.token, secret?.valeur) || (String(p.code || "").trim().length >= 12 && await estCodeMaitre(p.code));
   if (!autorise) return res.status(401).json({ ok: false, erreur: "Non autorisé" });

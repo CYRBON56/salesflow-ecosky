@@ -275,7 +275,10 @@ export default async function handler(req, res) {
     if (b.action === "admin_liste") return await adminListe(req, res, b);
 
     // 17/12/2026 : anti force brute — 5 échecs par identifiant / 20 par adresse IP sur 15 minutes
-    const ip = ipDe(req), slugEssai = String(b.slug || "").toLowerCase().slice(0, 60);
+    const brutId = String(b.slug || "").toLowerCase().slice(0, 60);
+    // Un numéro de téléphone compte pour un seul identifiant, quel que soit son format (06…, +33…, espaces)
+    const slugEssai = /[a-z]/.test(brutId) ? brutId : "tel:" + brutId.replace(/\D/g, "").slice(-9);
+    const ip = ipDe(req);
     const [echecsSlug, echecsIp] = await Promise.all([nbEssais("connexion_slug", slugEssai, 15), nbEssais("connexion_ip", ip, 15)]);
     if (echecsSlug >= 5 || echecsIp >= 20) {
       return res.status(429).json({ ok: false, erreur: "Trop d'essais. Réessayez dans 15 minutes." });
@@ -337,7 +340,7 @@ export default async function handler(req, res) {
 
     if (b.action === "logo") {
       const img = String(b.image || "");
-      if (img && (!/^data:image\/(jpeg|png);base64,/.test(img) || img.length > 400000)) {
+      if (img && (!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/]+={0,2}$/.test(img) || img.length > 400000)) {
         return res.status(400).json({ ok: false, erreur: "Logo trop lourd ou format non accepté (JPG ou PNG)." });
       }
       await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ logo: img || null }) });
@@ -347,7 +350,7 @@ export default async function handler(req, res) {
     if (b.action === "fond") {
       // Image de fond personnalisée (déjà réduite par le téléphone) ; vide = supprimer
       const img = String(b.image || "");
-      if (img && (!/^data:image\/(jpeg|png|webp);base64,/.test(img) || img.length > 900000)) {
+      if (img && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/.test(img) || img.length > 900000)) {
         return res.status(400).json({ ok: false, erreur: "Image trop lourde ou format non accepté." });
       }
       await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal",
@@ -359,7 +362,7 @@ export default async function handler(req, res) {
       // 17/12/2026 : l'artisan enrichit son site vitrine (photo d'en-tête, 3 réalisations max, lien vers son site)
       const rows = await sb(`artisans_clients?id=eq.${id}&select=vitrine`);
       const v = (rows && rows[0] && rows[0].vitrine) || {};
-      const imgOk = (x) => typeof x === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(x) && x.length <= 600000;
+      const imgOk = (x) => typeof x === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/.test(x) && x.length <= 600000;
       if ("fond" in b) {
         if (b.fond && !imgOk(b.fond)) return res.status(400).json({ ok: false, erreur: "Image trop lourde ou format non accepté." });
         v.fond = b.fond || null;
