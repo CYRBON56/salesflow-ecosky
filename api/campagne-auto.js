@@ -144,7 +144,8 @@ export default async function handler(req, res) {
     let i = 0;
     for (const c of cands) {
       if (aEnvoyer.length >= quota) break;
-      const a = await preparer(c, i++ % 2 === 0 ? "a" : "b");
+      let a = null;
+      try { a = await preparer(c, i++ % 2 === 0 ? "a" : "b"); } catch (e) { console.error("campagne-auto preparer", c.siren, e?.message); }
       if (a) { aEnvoyer.push(a); bilan.prepares++; } else bilan.ecartes++;
       await pause(250);
     }
