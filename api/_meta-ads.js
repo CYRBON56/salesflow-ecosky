@@ -58,7 +58,7 @@ export async function modifierAnnonceMeta(ad, { texte, titre, description }) {
 
 export async function diagMeta(campaignId) {
   const out = {};
-  try { out.annonces = (await annoncesMeta(campaignId)).length; } catch (e) { out.lecture = e.message; }
+  try { out.annonces = await annoncesMeta(campaignId); } catch (e) { out.lecture = e.message; }
   try { const p = await graph(`me/permissions`); out.permissions = (p.data || []).filter((x) => x.status === "granted").map((x) => x.permission); } catch (e) { out.perm = e.message; }
   try { await graph(`${META_AD_ACCOUNT}`, { params: { fields: "name,account_status" } }).then((a) => { out.compte = a.name; }); } catch (e) { out.compte_err = e.message; }
   return out;

@@ -4,6 +4,7 @@ import { sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EM
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
+import { annoncesMeta, annonceDeLaCampagne, statutAnnonceMeta, modifierAnnonceMeta } from "./_meta-ads.js";
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
 import { analyseCoach } from "./_coach.js";
 import { PRIX_TP } from "./_prix-tp.js";
@@ -241,6 +242,28 @@ export default async function handler(req, res) {
           .map((texte) => ({ texte, impressions: null, clics: null, cout: null }));
       }
       return res.json({ ok: true, direct, erreur, annonces, motsCles });
+    }
+
+    // 17/12/2026 : annonces Facebook / Instagram de l'artisan (liste, pause/relance, modification du texte)
+    if (b.action === "meta_annonces") {
+      if (!artisan.meta_campaign_id) return res.json({ ok: true, annonces: [] });
+      try { return res.json({ ok: true, annonces: await annoncesMeta(artisan.meta_campaign_id) }); }
+      catch (e) { console.error("meta_annonces:", e.message); return res.json({ ok: true, annonces: [], erreur: "Facebook momentanément indisponible" }); }
+    }
+    if (b.action === "meta_statut" || b.action === "meta_modifier") {
+      const adId = String(b.ad_id || "");
+      if (!artisan.meta_campaign_id || !/^\d+$/.test(adId) || !(await annonceDeLaCampagne(adId, artisan.meta_campaign_id))) {
+        return res.status(403).json({ ok: false, erreur: "Annonce introuvable" });
+      }
+      try {
+        if (b.action === "meta_statut") { await statutAnnonceMeta(adId, !!b.actif); return res.json({ ok: true }); }
+        const texte = String(b.texte || "").trim().slice(0, 1500), titre = String(b.titre || "").trim().slice(0, 80), description = String(b.description || "").trim().slice(0, 120);
+        if (!texte || !titre) return res.status(400).json({ ok: false, erreur: "Texte et titre obligatoires" });
+        const ad = (await annoncesMeta(artisan.meta_campaign_id)).find((x) => x.id === adId);
+        if (!ad) return res.status(404).json({ ok: false, erreur: "Annonce introuvable" });
+        await modifierAnnonceMeta(ad, { texte, titre, description });
+        return res.json({ ok: true });
+      } catch (e) { console.error(b.action, e.message); return res.status(502).json({ ok: false, erreur: "Facebook a refusé la modification : " + e.message.replace(/^Meta : /, "").slice(0, 200) }); }
     }
 
     if (b.action === "coach") {

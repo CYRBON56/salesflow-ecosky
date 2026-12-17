@@ -140,6 +140,10 @@
       <h2>Mon annonce Google</h2>
       <div id="annonces"><div class="vide">Chargement…</div></div>
     </div>
+    <div class="card hidden" id="metaCarte">
+      <h2>Mes annonces Facebook et Instagram</h2>
+      <div id="metaAnnonces"><div class="vide">Chargement…</div></div>
+    </div>
     <div class="card">
       <h2>Mes mots-clés (30 derniers jours)</h2>
       <div id="motsCles"></div>
@@ -336,6 +340,15 @@
   <div id="annMsg" style="white-space:pre-wrap"></div>
 </dialog>
 
+<dialog id="dlgMeta" style="width:min(96vw,520px)">
+  <h2>Modifier l'annonce Facebook</h2>
+  <label>Texte de l'annonce<textarea id="metaTexte" style="min-height:220px;font-size:15px"></textarea></label>
+  <label>Titre (sous la photo, 40 caractères conseillés)<input id="metaTitre" maxlength="80"></label>
+  <label>Description (petite ligne grise)<input id="metaDesc" maxlength="120"></label>
+  <p class="detail" style="margin-bottom:10px">La photo et le lien ne changent pas. Après modification, Facebook revérifie l'annonce (quelques heures).</p>
+  <div style="display:flex;gap:8px"><button id="metaEnregistrer" class="big">Enregistrer</button><button class="sec big" id="metaAnnuler" type="button">Annuler</button></div>
+  <div id="metaMsg" style="white-space:pre-wrap"></div>
+</dialog>
 <dialog id="dlgSms">
   <h2>SMS à <span id="smsNom"></span></h2>
   <label>Message<textarea id="smsTexte"></textarea></label>
@@ -576,7 +589,62 @@ async function chargerPub() {
       return "<tr><td>" + esc(k.texte) + "</td><td>" + n(k.impressions) + "</td><td>" + n(k.clics) + "</td><td>" + (k.cout == null ? "–" : euro(k.cout)) + "</td></tr>";
     }).join("") + "</table>" : '<div class="vide">Aucun mot-clé pour le moment.</div>';
   } catch (e) { $("annonces").innerHTML = '<div class="vide">Impossible de charger l\'annonce pour le moment.</div>'; }
+  chargerMeta();
 }
+
+// ---------- Annonces Facebook / Instagram (17/12/2026) ----------
+async function chargerMeta() {
+  try {
+    var j = await api("meta_annonces");
+    if (!j.ok || (!j.annonces.length && !j.erreur)) { $("metaCarte").classList.add("hidden"); return; }
+    $("metaCarte").classList.remove("hidden");
+    S.metaAnnonces = j.annonces;
+    var boutons = { GET_QUOTE: "Obtenir un devis", LEARN_MORE: "En savoir plus", CONTACT_US: "Nous contacter", CALL_NOW: "Appeler", SIGN_UP: "S'inscrire" };
+    $("metaAnnonces").innerHTML = (j.erreur ? '<p class="err">' + esc(j.erreur) + '</p>' : "") + j.annonces.map(function (a) {
+      var actif = a.statut === "ACTIVE";
+      var etat = !actif ? "⏸️ en pause" : a.diffusion === "ACTIVE" ? "🟢 en ligne" : /REVIEW|PENDING/.test(a.diffusion) ? "🕒 en vérification par Facebook" : a.diffusion === "DISAPPROVED" ? "❌ refusée par Facebook" : "🟢 en ligne";
+      return '<div style="border:1px solid #e3e1db;border-radius:10px;overflow:hidden;margin-bottom:12px;background:#fff">' +
+        '<div style="padding:10px 12px 6px"><div class="detail" style="margin:0">Sponsorisé · ' + etat + '</div></div>' +
+        '<div style="padding:0 12px 10px;font-size:14px;white-space:pre-line">' + esc(a.texte) + '</div>' +
+        (a.image ? '<img src="' + esc(a.image) + '" alt="" style="width:100%;display:block;max-height:320px;object-fit:cover">' : "") +
+        '<div style="display:flex;align-items:center;gap:10px;background:#f0f2f5;padding:10px 12px"><div style="flex:1"><div style="font-weight:700">' + esc(a.titre) + '</div><div class="detail" style="margin:0">' + esc(a.description) + '</div></div>' +
+        '<div style="background:#e4e6eb;border-radius:6px;padding:7px 10px;font-weight:700;font-size:13px;white-space:nowrap">' + esc(boutons[a.bouton] || "En savoir plus") + '</div></div>' +
+        '<div style="padding:10px 12px"><div class="detail" style="margin:0 0 8px">' + a.impressions.toLocaleString("fr-FR") + ' affichages · ' + a.clics.toLocaleString("fr-FR") + ' clics (30 derniers jours)</div>' +
+        '<div style="display:flex;gap:8px"><button class="sec" style="flex:1" data-meta-modif="' + esc(a.id) + '">✏️ Modifier</button>' +
+        '<button class="sec" style="flex:1" data-meta-statut="' + esc(a.id) + '" data-actif="' + (actif ? "0" : "1") + '">' + (actif ? "⏸️ Mettre en pause" : "▶️ Relancer") + '</button></div></div></div>';
+    }).join("");
+  } catch (e) { $("metaCarte").classList.add("hidden"); }
+}
+document.addEventListener("click", async function (e) {
+  var st = e.target.closest("[data-meta-statut]");
+  if (st) {
+    var relancer = st.dataset.actif === "1";
+    if (!relancer && !confirm("Mettre cette annonce en pause ? Elle ne sera plus diffusée jusqu'à ce que vous la relanciez.")) return;
+    st.disabled = true; st.textContent = "…";
+    var j = await api("meta_statut", { ad_id: st.dataset.metaStatut, actif: relancer });
+    if (!j.ok) { alert(j.erreur || "Impossible pour le moment."); }
+    chargerMeta();
+  }
+  var md = e.target.closest("[data-meta-modif]");
+  if (md) {
+    var a = (S.metaAnnonces || []).find(function (x) { return x.id === md.dataset.metaModif; });
+    if (!a) return;
+    S.metaEnCours = a;
+    $("metaTexte").value = a.texte; $("metaTitre").value = a.titre; $("metaDesc").value = a.description;
+    $("metaMsg").textContent = ""; $("metaMsg").className = "";
+    $("dlgMeta").showModal();
+  }
+});
+$("metaAnnuler").addEventListener("click", function () { $("dlgMeta").close(); });
+$("metaEnregistrer").addEventListener("click", async function () {
+  var b = $("metaEnregistrer");
+  if (!$("metaTexte").value.trim() || !$("metaTitre").value.trim()) { $("metaMsg").className = "err"; $("metaMsg").textContent = "Le texte et le titre sont obligatoires."; return; }
+  b.disabled = true; b.textContent = "Enregistrement…";
+  var j = await api("meta_modifier", { ad_id: S.metaEnCours.id, texte: $("metaTexte").value, titre: $("metaTitre").value, description: $("metaDesc").value });
+  b.disabled = false; b.textContent = "Enregistrer";
+  if (j.ok) { $("metaMsg").className = "ok"; $("metaMsg").textContent = "Annonce modifiée. Facebook la revérifie (quelques heures)."; setTimeout(function () { $("dlgMeta").close(); chargerMeta(); }, 1200); }
+  else { $("metaMsg").className = "err"; $("metaMsg").textContent = j.erreur || "Échec de la modification."; }
+});
 
 
 document.addEventListener("click", async function (e) {
