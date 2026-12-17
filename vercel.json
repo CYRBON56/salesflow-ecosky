@@ -43,6 +43,14 @@
     {
       "path": "/api/avis-google-maj",
       "schedule": "15 5 * * *"
+    },
+    {
+      "path": "/api/campagne-auto",
+      "schedule": "0 9 * * 1-6"
+    },
+    {
+      "path": "/api/campagne-auto",
+      "schedule": "0 17 * * 1-6"
     }
   ],
   "rewrites": [
@@ -89,6 +97,9 @@
   "functions": {
     "api/artisan-espace.js": {
       "maxDuration": 60
+    },
+    "api/campagne-auto.js": {
+      "maxDuration": 300
     }
   }
 }
