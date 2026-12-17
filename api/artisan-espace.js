@@ -7,7 +7,7 @@ import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, com
 import { annoncesMeta, annonceDeLaCampagne, statutAnnonceMeta, modifierAnnonceMeta } from "./_meta-ads.js";
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
 import { analyseCoach } from "./_coach.js";
-import { PRIX_TP } from "./_prix-tp.js";
+import { GRILLES, grillePourMetier } from "./_prix-metiers.js";
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const STATUTS = ["nouveau", "appelé", "rdv", "devis envoyé", "signé", "perdu"];
@@ -512,13 +512,19 @@ export default async function handler(req, res) {
       let rows = await sb(`artisan_prix?artisan_id=eq.${id}&order=ordre.asc&select=id,designation,unite,pu_ht,tva`);
       if (!rows?.length) {
         await sb("artisan_prix", { method: "POST", prefer: "return=minimal",
-          body: JSON.stringify(PRIX_TP.map(([designation, unite, pu_ht, tva], i) => ({ artisan_id: id, ordre: i, designation, unite, pu_ht, tva }))) });
+          body: JSON.stringify(GRILLES[grillePourMetier((artisan.metiers || [])[0])].lignes.map(([designation, unite, pu_ht, tva], i) => ({ artisan_id: id, ordre: i, designation, unite, pu_ht, tva }))) });
         rows = await sb(`artisan_prix?artisan_id=eq.${id}&order=ordre.asc&select=id,designation,unite,pu_ht,tva`);
       }
       return rows || [];
     };
 
-    if (b.action === "prix") return res.json({ ok: true, prix: await basePrix() });
+    if (b.action === "prix") return res.json({ ok: true, prix: await basePrix(),
+      grilles: Object.entries(GRILLES).map(([cle, g]) => ({ cle, nom: g.nom })), grille: grillePourMetier((artisan.metiers || [])[0]) });
+    if (b.action === "prix_modele") {
+      const g = GRILLES[String(b.grille || "")];
+      if (!g) return res.status(400).json({ ok: false });
+      return res.json({ ok: true, lignes: g.lignes.map(([designation, unite, pu_ht, tva]) => ({ designation, unite, pu_ht, tva })) });
+    }
 
     if (b.action === "prix_enregistrer") {
       const lignes = (Array.isArray(b.prix) ? b.prix : []).map((l, i) => ({

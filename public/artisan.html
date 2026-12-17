@@ -391,6 +391,8 @@
   <p class="detail" style="margin-bottom:8px">Prix indicatifs de départ : ajustez-les à vos tarifs.</p>
   <div id="prixListe" style="max-height:60vh;overflow:auto"></div>
   <button type="button" class="sec" id="prixAjouter" style="width:100%;margin:8px 0">+ Ajouter un prix</button>
+  <div style="display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:8px"><select id="prixGrille"></select><button type="button" class="sec" id="prixAjouterGrille" style="padding:8px 10px">+ Ajouter cette grille</button></div>
+  <p class="detail" style="margin:-2px 0 8px">Vous faites plusieurs métiers ? Ajoutez la grille type d'un autre métier, puis ajustez les prix.</p>
   <div style="display:flex;gap:8px"><button class="big" id="prixEnregistrer">Enregistrer</button><button class="sec big" type="button" id="prixFermer">Fermer</button></div>
   <div id="prixMsg"></div>
 </dialog>
@@ -1172,6 +1174,14 @@ function lignePrix(p) {
 $("btnPrix").onclick = async function () {
   $("prixListe").innerHTML = '<p class="detail">Chargement…</p>'; $("prixMsg").textContent = ""; $("dlgPrix").showModal();
   var j = await api("prix"); $("prixListe").innerHTML = ""; (j.prix || []).forEach(lignePrix);
+  $("prixGrille").innerHTML = (j.grilles || []).map(function (g) { return '<option value="' + esc(g.cle) + '">Grille ' + esc(g.nom) + "</option>"; }).join("");
+  var autre = (j.grilles || []).find(function (g) { return g.cle !== j.grille; }); if (autre) $("prixGrille").value = autre.cle;
+};
+$("prixAjouterGrille").onclick = async function () {
+  var j = await api("prix_modele", { grille: $("prixGrille").value });
+  if (!j.ok) return;
+  j.lignes.forEach(lignePrix); $("prixListe").scrollTop = 1e6;
+  $("prixMsg").className = "ok"; $("prixMsg").textContent = j.lignes.length + " prix ajoutés. Pensez à enregistrer.";
 };
 $("prixAjouter").onclick = function () { lignePrix(); $("prixListe").scrollTop = 1e6; };
 $("prixFermer").onclick = function () { $("dlgPrix").close(); };
