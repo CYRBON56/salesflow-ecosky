@@ -328,7 +328,8 @@ document.querySelectorAll('[data-carousel]').forEach(function (c) {
 (function () {
   var t = new URLSearchParams(location.search).get('t'); if (!t) return;
   var sel = document.querySelector('#form-devis select[name="travaux"]'); if (!sel) return;
-  [].forEach.call(sel.options, function (o) { if (o.text.toLowerCase().indexOf(t.toLowerCase()) === 0) sel.value = o.text; });
+  var o = [].find.call(sel.options, function (o) { return o.text.toLowerCase().indexOf(t.toLowerCase()) >= 0; });
+  if (o) sel.value = o.text;
 })();
 
 document.getElementById('form-devis').addEventListener('submit', async function (e) {
