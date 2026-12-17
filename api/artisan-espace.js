@@ -89,7 +89,7 @@ async function compteRendu(artisan, contacts, solde, lanceLe) {
     campagne_lancee_le: lanceLe || null,
     jours_depuis_lancement: lanceLe ? Math.floor((Date.now() - new Date(lanceLe).getTime()) / 86400000) : null,
   };
-  if (!ANTHROPIC_API_KEY) return null;
+  if (!ANTHROPIC_API_KEY) { console.error("IA compte rendu: clé ANTHROPIC_API_KEY absente"); return null; }
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -110,7 +110,30 @@ async function compteRendu(artisan, contacts, solde, lanceLe) {
   });
   if (!r.ok) { console.error("IA compte rendu:", await r.text()); return null; }
   const j = await r.json();
-  return (j.content || []).map((x) => x.text || "").join("").trim();
+  const t = (j.content || []).map((x) => x.text || "").join("").trim();
+  if (!t) console.error("IA compte rendu: réponse vide", JSON.stringify(j).slice(0, 300));
+  return t;
+}
+
+// 17/12/2026 : compte rendu de secours, sans IA, si l'IA ne répond pas
+function compteRenduSimple(contacts, solde, lanceLe) {
+  const fr = (d) => d ? d.split("-").reverse().slice(0, 2).join("/") : "";
+  const jours = lanceLe ? Math.floor((Date.now() - new Date(lanceLe).getTime()) / 86400000) : null;
+  const pub = solde.pub_30_jours || {};
+  const e = (n) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).replace(".", ",") + " €";
+  const lignes = [];
+  lignes.push(lanceLe ? `Votre campagne a été lancée le ${fr(lanceLe)}.` : "Votre campagne est en ligne.");
+  if (!contacts.length && !Number(pub.impressions) && jours !== null && jours < 3) {
+    lignes.push("L'annonce est validée par Google, qui est en phase d'apprentissage : il apprend à qui montrer votre annonce.");
+    lignes.push("Les premiers affichages et les premiers contacts arrivent en général sous 48 heures.");
+  } else {
+    lignes.push(`Affichages de votre annonce : ${Number(pub.impressions) || 0}, clics : ${Number(pub.clics || pub.clicks) || 0}.`);
+    lignes.push(`Contacts reçus : ${contacts.length}.`);
+    if (contacts.length && Number(solde.depense_publicite)) lignes.push(`Coût moyen par contact : ${e(Number(solde.depense_publicite) / contacts.length)}.`);
+    lignes.push("Conseil : rappelez chaque nouveau contact le plus vite possible, idéalement dans l'heure.");
+  }
+  lignes.push(`Crédit publicité : ${e(solde.credit_publicite)}, dépensé : ${e(solde.depense_publicite)}, reste : ${e(solde.budget_restant)}.`);
+  return lignes.join("\n");
 }
 
 export default async function handler(req, res) {
@@ -419,11 +442,12 @@ export default async function handler(req, res) {
     if (b.action === "compte_rendu") {
       // Jamais la part de gestion (30 %) ni le montant versé : seulement le crédit pub, la dépense et le reste
       const sa = soldeAffiche(solde);
-      const texte = await compteRendu(artisan, contacts, {
-        credit_publicite: sa.budget_pub, depense_publicite: sa.depense, budget_restant: sa.solde,
-        pub_30_jours: { ...pub, cout: affiche(pub.cout) } },
-        mouvements.length ? mouvements[mouvements.length - 1].created_at?.slice(0, 10) : null);
-      return res.json({ ok: true, texte: texte || "Compte rendu indisponible pour le moment." });
+      const lanceLe = mouvements.length ? mouvements[mouvements.length - 1].created_at?.slice(0, 10) : null;
+      const donnees = { credit_publicite: sa.budget_pub, depense_publicite: sa.depense, budget_restant: sa.solde,
+        pub_30_jours: { ...pub, cout: affiche(pub.cout) } };
+      let texte = null;
+      try { texte = await compteRendu(artisan, contacts, donnees, lanceLe); } catch (e) { console.error("IA compte rendu:", e); }
+      return res.json({ ok: true, texte: texte || compteRenduSimple(contacts, donnees, lanceLe) });
     }
 
     const { code_acces, fond, coach, logo, ...infos } = artisan;
