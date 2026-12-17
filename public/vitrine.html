@@ -221,7 +221,7 @@ function choisir(service) {
 }
 (async function () {
   var a;
-  if (q.get("demo")) a = { ok: true, apercu: true, demo: true, entreprise: "Votre entreprise", ville: "chez vous", metier: "maconnerie", telephone: "", avis: { note: 4.9, nb: 32, url: "", extraits: [] } };
+  if (q.get("demo")) a = { ok: true, apercu: true, demo: true, entreprise: "Votre entreprise", ville: "", metier: "maconnerie", telephone: "", avis: { note: 4.9, nb: 32, url: "", extraits: [] } };
   else {
     var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "vitrine_info", slug: slug, token: token }) });
     a = await r.json().catch(function () { return { ok: false }; });
