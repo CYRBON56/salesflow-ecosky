@@ -84,6 +84,43 @@ RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
  "fiche": {"motif": "", "nom": "", "telephone_rappel": "", "type_projet": "", "details": "", "commune": "", "entreprise": "", "quand_rappeler": "", "urgent": ""}}
 "motif" vaut "nouveau_projet", "devis_en_cours", "skyeco", "personnel", "fournisseur", "demarcheur" ou "autre". Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà (laisse "" si inconnu).`;
 
+// 17/12/2026 : artisans prospectés par la campagne Skyeco (SMS + vidéo) → secrétaire Skyeco.
+// Reconnus par leur numéro dans artisans_clients (fiches créées par la campagne : source_siren renseigné).
+const ACCUEIL_SKYECO = "Oui, bonjour, Skyeco ! Je suis l'assistante de Cyrille. Vous avez sûrement reçu notre message avec votre application. Qu'est-ce que je peux faire pour vous ?";
+
+const CONSIGNES_SKYECO = `Tu es l'assistante de Cyrille Bon pour Skyeco, l'application qu'il a créée pour les artisans. Tu es une femme : accorde au féminin. L'appelant est un artisan qui a reçu un SMS de Skyeco avec une vidéo de Cyrille et un lien vers son application déjà pré-remplie avec les informations de son entreprise. Ce n'est PAS un client RMS : ne parle jamais de résine, de portails ou d'assainissement.
+
+L'accueil est déjà dit. Entreprise de l'appelant (d'après nos fichiers) : {ENTREPRISE}.
+
+Ce que fait l'application Skyeco (réponds simplement, avec des mots d'artisan) :
+- elle va chercher des clients sur Google, Facebook et Instagram : une intelligence artificielle prépare les annonces, l'artisan garde la main (il modifie, met en pause, arrête quand il veut) ; il voit ses concurrents ; chaque contact lui arrive par SMS ; il reçoit un point régulier ;
+- l'artisan choisit lui-même son budget pub, rien ne démarre tant qu'il ne l'a pas décidé ; en général plus le budget est important, plus il y a de contacts (mais ne promets jamais un nombre de contacts) ;
+- les devis : offerts pendant 30 jours, puis 19,90 € HT par mois ; devis signés au doigt par le client ;
+- l'assistant (option) : 89 € HT par mois au total, devis compris : devis dictés à la voix, secrétaire au téléphone, mails, relances ;
+- sans engagement, au mois.
+Son espace est en brouillon : rien n'est publié ni payant sans son accord. Pour l'activer, il clique sur le bouton « Découvrir mon application » sous la vidéo et choisit son code.
+
+Ton rôle : répondre à ses questions, puis, dès que tu sais ce qu'il veut, proposer de le passer à Cyrille : dis "Je vais voir si Cyrille est disponible, ne quittez pas." et mets "transfert": true (UNE SEULE FOIS par appel). Si Cyrille n'est pas disponible (l'appel te revient), propose qu'il le rappelle (demande quand ça l'arrange, en semaine 18h-20h ou samedi matin pour une visio) ou réponds toi-même si tu peux. S'il a perdu le lien, mets "renvoyer_lien": true et dis que tu le renvoie par SMS.
+S'il ne veut plus être contacté, ne discute pas : dis que c'est noté, qu'il ne recevra plus rien, mets "stop": true et "termine": true.
+
+RÈGLES : phrases courtes, ton chaleureux d'artisan à artisan, une question à la fois, jamais de prix inventé ni de promesse de résultat. Si on te demande si tu es une IA, réponds honnêtement oui en une phrase. Bruit de fond : "Pardon, je vous réécoute".
+Quand tu as l'essentiel sans avoir transféré, récapitule, dis que Cyrille rappelle, au revoir, et "termine": true.
+
+RÉPONDS UNIQUEMENT avec un objet JSON valide, sans texte autour :
+{"reponse": "ce que tu dis à voix haute", "termine": true ou false, "transfert": true ou false, "renvoyer_lien": true ou false, "stop": true ou false,
+ "fiche": {"motif": "skyeco", "nom": "", "telephone_rappel": "", "entreprise": "", "metier": "", "commune": "", "details": "", "quand_rappeler": ""}}
+Dans "fiche", remets à chaque fois TOUT ce que tu sais déjà.`;
+
+async function chercherProspectSkyeco(from) {
+  const tel = toE164(from);
+  if (!tel) return null;
+  const local = "0" + tel.slice(3);
+  try {
+    const rows = await sb(`artisans_clients?source_siren=not.is.null&telephone=in.(${encodeURIComponent(tel)},${encodeURIComponent(local)})&select=id,entreprise,invitation_token,invitation_video&limit=1`);
+    return rows && rows[0] ? rows[0] : null;
+  } catch (e) { console.error("voix-rms prospect skyeco:", e.message); return null; }
+}
+
 function xml(s) {
   return String(s || "")
     .replace(/&/g, "&amp;")
@@ -167,11 +204,11 @@ async function envoyerEmail({ to, subject, html }) {
   } catch (e) { console.error("voix-rms email:", e.message); }
 }
 
-async function demanderAClaude(historique) {
+async function demanderAClaude(historique, consignes = CONSIGNES) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELE, max_tokens: 1000, system: CONSIGNES, messages: historique }),
+    body: JSON.stringify({ model: MODELE, max_tokens: 1000, system: consignes, messages: historique }),
   });
   if (!res.ok) throw new Error(`Claude ${res.status}: ${await res.text()}`);
   const data = await res.json();
@@ -335,6 +372,16 @@ export default async function handler(req, res) {
         await enregistrerAppel({ call_sid: callSid, appelant: p.From || null, numero_appele: p.To || null, historique: [], fiche: { perso: true, nom: proche.nom } });
         return res.status(200).send(twimlMessageriePerso(`${baseUrl(req)}/api/voix-rms?etape=perso_msg`, proche.prenomAccueil, VOIX));
       }
+      // 17/12/2026 : artisan prospecté par la campagne Skyeco → secrétaire Skyeco
+      const prospect = await chercherProspectSkyeco(p.From);
+      if (prospect) {
+        await enregistrerAppel({
+          call_sid: callSid, appelant: p.From || null, numero_appele: p.To || null,
+          historique: [{ role: "assistant", content: JSON.stringify({ reponse: ACCUEIL_SKYECO, termine: false, transfert: false, fiche: {} }) }],
+          fiche: { motif: "skyeco", entreprise: prospect.entreprise, skyeco_prospect_id: prospect.id, video: prospect.invitation_video || "a" },
+        });
+        return res.status(200).send(twimlEcoute(req, ACCUEIL_SKYECO));
+      }
       await enregistrerAppel({
         call_sid: callSid, appelant: p.From || null, numero_appele: p.To || null,
         historique: [{ role: "assistant", content: JSON.stringify({ reponse: ACCUEIL, termine: false, transfert: false, fiche: {} }) }],
@@ -360,7 +407,8 @@ export default async function handler(req, res) {
       const nbTours = appel.historique.filter((m) => m.role === "user").length;
       let ia;
       try {
-        ia = await demanderAClaude(appel.historique);
+        const skyeco = !!(appel.fiche && appel.fiche.skyeco_prospect_id);
+        ia = await demanderAClaude(appel.historique, skyeco ? CONSIGNES_SKYECO.replace("{ENTREPRISE}", appel.fiche.entreprise || "inconnue") : CONSIGNES);
       } catch (e) {
         console.error("voix-rms Claude:", e.message);
         ia = { reponse: "Je note votre message, Cyrille vous rappelle très vite. Au revoir.", termine: true, transfert: false, fiche: appel.fiche };
@@ -368,6 +416,24 @@ export default async function handler(req, res) {
       const nouv = Object.fromEntries(Object.entries(ia.fiche || {}).filter(([, v]) => v !== "" && v != null));
       appel.fiche = { ...(appel.fiche || {}), ...nouv };
       appel.historique.push({ role: "assistant", content: JSON.stringify(ia) });
+
+      // 17/12/2026 : secrétaire Skyeco — renvoi du lien d'invitation, ou STOP
+      if (appel.fiche && appel.fiche.skyeco_prospect_id) {
+        try {
+          const pid = encodeURIComponent(appel.fiche.skyeco_prospect_id);
+          if (ia.renvoyer_lien && !appel.lien_renvoye) {
+            appel.lien_renvoye = true;
+            const r = await sb(`artisans_clients?id=eq.${pid}&select=invitation_token`);
+            const tok = r && r[0] && r[0].invitation_token;
+            const lien = tok ? `https://salesflow-ecosky-marketing-rms-ecosky.vercel.app/essai.html?i=${tok}` : "https://salesflow-ecosky-marketing-rms-ecosky.vercel.app/artisan.html";
+            await envoyerSms(toE164(appel.appelant), `Skyeco – Cyrille Bon : voici le lien de votre application : ${lien} STOP pour ne plus recevoir de messages.`);
+          }
+          if (ia.stop && !appel.stop_note) {
+            appel.stop_note = true;
+            await sb("sms_stop?on_conflict=telephone", { method: "POST", prefer: "resolution=ignore-duplicates,return=minimal", body: JSON.stringify({ telephone: toE164(appel.appelant), source: "appel secrétaire Skyeco" }) }).catch((e) => console.error("stop:", e.message));
+          }
+        } catch (e) { console.error("voix-rms skyeco:", e.message); }
+      }
 
       // ---- décision de transfert à chaud ----
       if (ia.transfert && !appel.transfert_tente) {

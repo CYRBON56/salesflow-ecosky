@@ -62,6 +62,11 @@ export default async function handler(req, res) {
   // Les réponses de Cyrille lui-même ne sont pas traitées
   if (TWILIO_TO_NUMBER && fin && TWILIO_TO_NUMBER.replace(/\D/g, "").endsWith(fin)) return xml(res);
 
+  // 17/12/2026 : STOP → numéro ajouté à la liste d'exclusion SMS (campagnes Skyeco)
+  if (/^\s*stop\b/i.test(message) && fin.length === 9) {
+    try { await sb("sms_stop?on_conflict=telephone", { method: "POST", prefer: "resolution=ignore-duplicates,return=minimal", body: JSON.stringify({ telephone: "+33" + fin, source: "SMS STOP" }) }); } catch (e) { console.error("sms_stop:", e.message); }
+  }
+
   let lead = null;
   try {
     if (fin.length === 9) {
