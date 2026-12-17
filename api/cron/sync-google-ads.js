@@ -11,6 +11,39 @@ import { sendSms } from "../_sms.js";
 const jourISO = (d) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(d);
 const heureParis = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).format(new Date()));
 
+// 17/12/2026 : dépenses Meta Ads de la campagne de l'artisan (via Windsor), comptées dans son solde
+async function statsMeta(campaignId, du, au) {
+  const key = process.env.WINDSOR_API_KEY;
+  if (!key || !campaignId) return [];
+  const url = `https://connectors.windsor.ai/facebook?api_key=${encodeURIComponent(key)}&date_from=${du}&date_to=${au}` +
+    `&fields=date,campaign_id,spend,impressions,link_clicks`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Windsor Meta ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  const j = await r.json();
+  const lignes = (Array.isArray(j) ? j : j.data || []).filter((l) => String(l.campaign_id) === String(campaignId));
+  const parJour = {};
+  for (const l of lignes) {
+    const d = (parJour[l.date] ||= { jour: l.date, impressions: 0, clics: 0, cout: 0 });
+    d.impressions += Number(l.impressions) || 0; d.clics += Number(l.link_clicks) || 0; d.cout += Number(l.spend) || 0;
+  }
+  return Object.values(parJour).map((d) => ({ ...d, cout: Math.round(d.cout * 100) / 100 }));
+}
+
+async function enregistrerMeta(a, du, au) {
+  const stats = await statsMeta(a.meta_campaign_id, du, au);
+  for (const s of stats) {
+    await sb("artisan_stats_ads?on_conflict=artisan_id,jour,source", {
+      method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ artisan_id: a.id, source: "meta", jour: s.jour, impressions: s.impressions, clics: s.clics, cout: s.cout }),
+    });
+    const ref = `meta:${s.jour}`;
+    await sb(`artisan_mouvements?artisan_id=eq.${a.id}&ref_externe=eq.${encodeURIComponent(ref)}`, { method: "DELETE", prefer: "return=minimal" });
+    if (s.cout > 0) await sb("artisan_mouvements", { method: "POST", prefer: "return=minimal",
+      body: JSON.stringify({ artisan_id: a.id, type: "depense_pub", montant: s.cout, libelle: `Meta Ads ${s.jour}`, ref_externe: ref }) });
+  }
+  return stats.reduce((t, s) => t + s.cout, 0);
+}
+
 // On ne relance que les campagnes que NOUS avons mises en pause faute de budget
 async function relancerSiPauseBudget(a) {
   if (!a.pause_budget) return false;
@@ -53,6 +86,10 @@ export default async function handler(req, res) {
           });
         }
       }
+      if (a.meta_campaign_id) {
+        try { ligne.meta_7j = await enregistrerMeta(a, jourISO(debut), jourISO(fin)); }
+        catch (e) { ligne.erreur_meta = String(e.message || e).slice(0, 200); }
+      }
       const mouvements = await sb(`artisan_mouvements?artisan_id=eq.${a.id}&select=*`);
       const solde = soldeDepuis(mouvements);
       ligne.solde = solde.solde;
@@ -65,6 +102,8 @@ export default async function handler(req, res) {
         const n = await statutCampagnes(compteAds(a), "PAUSED");
         if (n) await majArtisan({ pause_budget: true });
         ligne.action = n ? `${n} campagne(s) en pause (budget épuisé)` : "déjà en pause";
+        // Meta ne peut pas être mis en pause d'ici : alerte à RMS pour le faire à la main
+        if (a.meta_campaign_id && !a.pause_budget) ligne.action += ` ; ⚠️ METTRE EN PAUSE la campagne Meta ${a.meta_campaign_id}`;
         if (n && a.telephone) {
           await sendSms(telInter(a.telephone), `Votre budget publicité est épuisé : vos annonces sont en pause. Réapprovisionnez depuis votre espace pour recevoir de nouveaux contacts.`);
         }
@@ -95,7 +134,7 @@ export default async function handler(req, res) {
     rapport.push(ligne);
   }
 
-  if (matin || rapport.some((l) => l.erreur || /pause|limité/.test(l.action || ""))) await envoyerMail({
+  if (matin || rapport.some((l) => l.erreur || l.erreur_meta || /pause|limité/.test(l.action || ""))) await envoyerMail({
     to: EMAIL_RMS,
     subject: `Synchro Google Ads : ${rapport.length} artisan(s)`,
     html: `<pre style="font-size:13px">${esc(JSON.stringify(rapport, null, 2))}</pre>`,
