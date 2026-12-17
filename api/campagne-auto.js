@@ -136,7 +136,7 @@ export default async function handler(req, res) {
 
   // 1. espaces déjà prêts, pas encore contactés
   const prets = await sb(`artisans_clients?prospect=eq.true&actif=eq.false&source_siren=not.is.null&sms_invitation_le=is.null&invitation_token=not.is.null&telephone=not.is.null&slug=not.like.*test*&select=id,entreprise,telephone,invitation_token,invitation_video,zone&order=created_at.asc&limit=${quota}`) || [];
-  const aEnvoyer = [...prets];
+  const aEnvoyer = essai && b.nouveaux ? [] : [...prets];
 
   // 2. compléter avec de nouvelles entreprises
   if (aEnvoyer.length < quota) {
