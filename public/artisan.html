@@ -391,7 +391,7 @@ async function connexion() {
     if (j.artisan.a_un_fond) appliquerFond(S.slug, j.artisan.fond_maj || "1");
     $("vConnexion").classList.add("hidden"); $("nav").classList.remove("hidden"); voir("vContacts");
   } catch (e) {
-    $("errConnexion").textContent = e.message === "401" ? "Identifiant ou code incorrect." : "Connexion impossible, réessayez.";
+    $("errConnexion").textContent = e.message === "401" ? "Identifiant ou code incorrect." : /Trop d'essais/.test(e.message) ? e.message : "Connexion impossible, réessayez.";
   }
   $("btnConnexion").disabled = false;
 }
