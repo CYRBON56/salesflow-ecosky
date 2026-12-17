@@ -1071,6 +1071,16 @@ $("btnCode").onclick = async function () {
   if (j.ok) { if (!(S.data.artisan && S.data.artisan._acces_maitre)) { S.code = n; memo("artisan_code", n); } $("cNouveau").value = ""; $("cConfirme").value = ""; }
 };
 
+// 17/12/2026 : bouton « œil » pour afficher / masquer chaque code
+document.querySelectorAll('input[type="password"]').forEach(function (inp) {
+  var w = document.createElement("span"); w.style.cssText = "position:relative;display:block";
+  inp.parentNode.insertBefore(w, inp); w.appendChild(inp); inp.style.paddingRight = "48px";
+  var b = document.createElement("button"); b.type = "button"; b.textContent = "👁️"; b.setAttribute("aria-label", "Afficher le code");
+  b.style.cssText = "position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;padding:0;margin:0;background:none;border:0;font-size:20px;cursor:pointer;box-shadow:none";
+  b.onclick = function () { var vis = inp.type === "password"; inp.type = vis ? "text" : "password"; b.textContent = vis ? "🙈" : "👁️"; b.setAttribute("aria-label", vis ? "Masquer le code" : "Afficher le code"); };
+  w.appendChild(b);
+});
+
 (function init() {
   var p = new URLSearchParams(location.search);
   if (p.get("reset") === "1") setTimeout(ouvrirReset, 50);
