@@ -35,14 +35,14 @@ export function nomPropre(brut) {
   for (const [re, r] of ACCENTS) n = n.replace(re, r);
   return n.slice(0, 60) || String(brut).slice(0, 60);
 }
-function villePropre(c) {
+export function villePropre(c) {
   return String(c || "").toLowerCase().split(/([- ])/).map((p, i) => (/^[- ]$/.test(p) ? p : (i > 0 && PETITS.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1))))
     .join("").replace(/\bD'(\w)/g, (m, l) => "d'" + l.toUpperCase()).replace(/^Saint /, "Saint-");
 }
 const metierDe = (nom) => (/RENOV/i.test(nom) && !/MA[CÇ]ON|GROS|CONSTRU/i.test(nom) ? "renovation" : "maconnerie");
 const aVille = (v) => (/^Les /.test(v) ? "aux " + v.slice(4) : /^Le /.test(v) ? "au " + v.slice(3) : "à " + v);
 
-function annonce(slug, ent, ville, m) {
+export function annonce(slug, ent, ville, m) {
   const a = aVille(ville), p = "près de " + ville;
   const cand = m === "maconnerie"
     ? [ent, "Maçon " + a, "Maçon " + p, "Devis Maçonnerie Gratuit", "Artisan Maçon Local", "Extension et Agrandissement", "Murs, Clôtures et Murets", "Dalle et Terrasse Béton", "Rénovation de Façade", "Petite Maçonnerie", "Ouverture de Mur Porteur", "Devis Gratuit Sans Engagement", "Rappel Rapide par l'Artisan", "Intervention à 30 km", "Artisan " + p]
@@ -64,13 +64,13 @@ function annonce(slug, ent, ville, m) {
     meta: { texte, titre: m === "maconnerie" ? "Devis maçonnerie gratuit" : "Devis rénovation gratuit", description: (m === "maconnerie" ? "Artisan maçon " : "Artisan rénovation ") + a, bouton: "GET_QUOTE", image: `${BASE}/vitrine/${m}.jpg` },
   };
 }
-const MOTS = {
+export const MOTS = {
   maconnerie: "maçon, maçonnerie, entreprise de maçonnerie, artisan maçon, devis maçonnerie, extension maison, agrandissement maison, construction garage, mur de clôture, muret, dalle béton, terrasse béton, chape béton, fondations, ouverture mur porteur, rénovation façade, ravalement façade, enduit façade, petite maçonnerie",
   renovation: "rénovation maison, rénovation appartement, entreprise rénovation, artisan rénovation, rénovation salle de bain, rénovation cuisine, travaux de rénovation, peinture intérieure, pose carrelage, faïence, cloison placo, faux plafond, devis rénovation",
 };
-const MOINS = "emploi, recrutement, offre d'emploi, formation, salaire, stage, apprentissage, location, occasion, pdf, définition, cours, bricolage, tuto, leroy merlin, castorama, brico dépôt, point p";
+export const MOINS = "emploi, recrutement, offre d'emploi, formation, salaire, stage, apprentissage, location, occasion, pdf, définition, cours, bricolage, tuto, leroy merlin, castorama, brico dépôt, point p";
 
-async function registre(siren) {
+export async function registre(siren) {
   for (let essai = 0; essai < 3; essai++) {
     const r = await fetch(`https://recherche-entreprises.api.gouv.fr/search?q=${siren}&per_page=1`);
     if (r.status === 429) { await pause(1500); continue; }

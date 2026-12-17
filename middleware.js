@@ -23,7 +23,7 @@ export const config = {
     // /details-projet.html, /signature-devis.html, /devis-manuel.html,
     // les fichiers statiques (images, css, js compilés par Vite), et les
     // routes internes Next/Vercel.
-    "/((?!api/|catalogues/|estimation\\.html|estimation-anc\\.html|pub-choix\\.html|details-projet\\.html|signature-devis\\.html|devis-manuel\\.html|photos\\.html|confidentialite\\.html|chauffage-morbihan\\.html|chauffage-morbihan-confidentialite\\.html|pouliquen-tp\\.html|artisan\\.html|e/|essai\\.html|visite\\.html|vitrine\\.html|vitrine/|videos/|demande-devis\\.html|devis-signature\\.html|pouliquen/|assets/|favicon|manifest\\.webmanifest|pac\\.webmanifest|.*\\.(?:png|jpg|jpeg|svg|css|js|ico)$).*)",
+    "/((?!api/|catalogues/|estimation\\.html|estimation-anc\\.html|pub-choix\\.html|details-projet\\.html|signature-devis\\.html|devis-manuel\\.html|photos\\.html|confidentialite\\.html|chauffage-morbihan\\.html|chauffage-morbihan-confidentialite\\.html|pouliquen-tp\\.html|artisan\\.html|e/|essai\\.html|inscription|inscription\\.html|visite\\.html|vitrine\\.html|vitrine/|videos/|demande-devis\\.html|devis-signature\\.html|pouliquen/|assets/|favicon|manifest\\.webmanifest|pac\\.webmanifest|.*\\.(?:png|jpg|jpeg|svg|css|js|ico)$).*)",
     // Protège spécifiquement ces routes admin, même si elles sont sous /api/.
     "/api/leads-admin",
     "/api/leads-anc-en-attente",

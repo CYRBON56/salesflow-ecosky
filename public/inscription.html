@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skyeco – Votre application et vos annonces pour trouver des clients</title>
+<meta name="description" content="Artisan : recevez votre application, votre site vitrine et vos annonces Google et Facebook prêtes en 1 minute. Il suffit de votre SIRET.">
+<style>
+  :root { --c1:#1f6f43; --c2:#0f3d25; --or:#f5b301; --gris:#5c6862; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; color:#17201b; background:#f5f6f3; }
+  header { background:linear-gradient(160deg,var(--c1),var(--c2)); color:#fff; padding:22px 18px 26px; text-align:center; }
+  .logo { font-weight:800; font-size:18px; letter-spacing:.5px; opacity:.95; }
+  h1 { font-size:27px; line-height:1.15; margin:14px auto 8px; max-width:560px; }
+  header p { margin:0 auto; max-width:520px; font-size:16px; opacity:.95; }
+  main { max-width:560px; margin:0 auto; padding:16px 16px 40px; }
+  video { width:100%; border-radius:16px; background:#000; display:block; box-shadow:0 8px 24px rgba(0,0,0,.15); margin-top:-6px; }
+  .carte { background:#fff; border-radius:16px; padding:18px; border:2px solid var(--c1); margin-top:16px; box-shadow:0 8px 24px rgba(0,0,0,.06); }
+  .carte h2 { margin:0 0 4px; font-size:21px; }
+  .carte p.i { margin:0 0 14px; color:var(--gris); font-size:15px; }
+  label { display:block; font-weight:700; font-size:14px; margin-bottom:12px; }
+  input { width:100%; margin-top:5px; padding:14px; font-size:17px; border:1px solid #cdd5d0; border-radius:10px; font-family:inherit; }
+  button { width:100%; padding:17px; font-size:18px; font-weight:800; border:0; border-radius:12px; background:var(--or); color:#2a1d00; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.15); }
+  button:disabled { opacity:.6; }
+  .petit { color:var(--gris); font-size:12px; line-height:1.5; margin:10px 0 0; }
+  .ok { color:var(--c1); font-weight:700; margin-top:12px; }
+  .err { color:#b3261e; font-weight:600; margin-top:12px; }
+  .liste { list-style:none; padding:0; margin:18px 0 0; }
+  .liste li { background:#fff; border-radius:12px; padding:12px 14px; margin-bottom:8px; border-left:4px solid var(--c1); font-size:15px; }
+  .liste b { display:block; }
+  footer { text-align:center; color:var(--gris); font-size:12px; padding:10px 16px 30px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">SKYECO</div>
+  <h1>Artisan : vos clients vous trouvent sur Google et Facebook</h1>
+  <p>Votre application, votre site vitrine et vos annonces prêtes en 1 minute. Il suffit de votre numéro SIRET.</p>
+</header>
+<main>
+  <video id="video" src="/videos/visite-skyeco.mp4" poster="/videos/visite-skyeco.jpg" controls playsinline preload="metadata"></video>
+
+  <form class="carte" id="form">
+    <h2>Créer mon application gratuitement</h2>
+    <p class="i">Nous retrouvons votre entreprise dans le registre officiel et nous préparons tout pour vous.</p>
+    <label>Numéro SIRET<input id="siret" inputmode="numeric" autocomplete="off" placeholder="14 chiffres" required></label>
+    <label>Votre portable<input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="06 12 34 56 78" required></label>
+    <button type="submit" id="go">Créer mon application</button>
+    <p class="petit">Gratuit et sans engagement. Rien n'est publié tant que vous ne l'avez pas décidé : vos annonces démarrent seulement quand vous choisissez votre budget. Vous recevrez le lien de votre application par SMS. Répondez STOP pour ne plus recevoir de messages.</p>
+    <div id="retour"></div>
+  </form>
+
+  <ul class="liste">
+    <li><b>📱 Votre application</b>Vos demandes de devis, vos contacts, vos devis et vos annonces au même endroit.</li>
+    <li><b>🌐 Votre site vitrine</b>Créé automatiquement avec votre métier, vos avis Google et un formulaire de devis.</li>
+    <li><b>📣 Vos annonces Google et Facebook</b>Déjà écrites pour votre métier et votre secteur. Vous les modifiez quand vous voulez.</li>
+    <li><b>📩 Les demandes arrivent par SMS</b>Vous rappelez le client, vous faites votre devis, c'est tout.</li>
+  </ul>
+</main>
+<footer>Skyeco · Une question ? Cyrille Bon, 06 45 68 83 94</footer>
+<script>
+function $(id) { return document.getElementById(id); }
+var src = new URLSearchParams(location.search).get("utm_source") || (/tiktok/.test(document.referrer) ? "tiktok" : "direct");
+$("form").onsubmit = async function (e) {
+  e.preventDefault();
+  $("go").disabled = true; $("go").textContent = "Nous préparons votre application…";
+  $("retour").className = ""; $("retour").textContent = "";
+  try {
+    var r = await fetch("/api/inscription", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ siret: $("siret").value, telephone: $("tel").value, source: src }) });
+    var j = await r.json().catch(function () { return { ok: false }; });
+    if (j.ok && j.token) { $("retour").className = "ok"; $("retour").textContent = "✅ C'est prêt ! On vous emmène découvrir votre application…"; location.href = "/visite.html?i=" + encodeURIComponent(j.token); return; }
+    if (j.ok) { $("retour").className = "ok"; $("retour").textContent = "✅ " + (j.message || "C'est envoyé par SMS."); return; }
+    $("retour").className = "err"; $("retour").textContent = j.erreur || "Impossible pour le moment, réessayez.";
+    if (j.connexion) { var a = document.createElement("a"); a.href = "/artisan.html"; a.textContent = " Me connecter"; $("retour").appendChild(a); }
+  } catch (x) { $("retour").className = "err"; $("retour").textContent = "Connexion impossible, réessayez."; }
+  $("go").disabled = false; $("go").textContent = "Créer mon application";
+};
+</script>
+</body>
+</html>

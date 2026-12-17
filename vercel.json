@@ -55,6 +55,10 @@
   ],
   "rewrites": [
     {
+      "source": "/inscription",
+      "destination": "/inscription.html"
+    },
+    {
       "source": "/e/:t",
       "destination": "/essai.html?i=:t"
     },
@@ -103,6 +107,9 @@
     },
     "api/coach-pub-run.js": {
       "maxDuration": 300
+    },
+    "api/inscription.js": {
+      "maxDuration": 60
     }
   }
 }
