@@ -3,7 +3,7 @@
 // 2. interroge le planificateur de mots-clés Google (recherches/mois et prix du clic dans le département) ;
 // 3. fait analyser le tout par l'IA, avec une méthode d'expert écrite ci-dessous et une recherche web ;
 // 4. renvoie un plan clair : objectif réaliste pour 150 €, mots-clés rentables, mots à exclure, annonces, actions.
-import { sb } from "./_artisan-lib.js";
+import { sb, affiche } from "./_artisan-lib.js";
 import { googleAdsConfigure, compteAds, statsParJour, motsClesPerf, termesRecherche, prixMotsCles } from "./_google-ads.js";
 import { annoncesMeta } from "./_meta-ads.js";
 
@@ -105,13 +105,13 @@ export async function auditPub(artisan) {
   if (artisan.google_campaign && googleAdsConfigure()) {
     const c = compteAds(artisan);
     const au = new Date().toISOString().slice(0, 10), du = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-    t.push(statsParJour(c, du, au).then((s) => { const jours = s.filter((j) => j.impressions > 0).map((j) => j.jour).sort(); donnees.google_premier_jour_diffusion = jours[0] || null; donnees.aujourdhui = au; donnees.google_30j = s.reduce((a, j) => ({ impressions: a.impressions + j.impressions, clics: a.clics + j.clics, cout: Math.round((a.cout + j.cout) * 100) / 100, appels: a.appels + j.appels, conversions: a.conversions + j.conversions }), { impressions: 0, clics: 0, cout: 0, appels: 0, conversions: 0 }); }).catch((e) => console.error("coach-pub stats:", e.message)));
-    t.push(motsClesPerf(c).then((k) => { donnees.google_mots_cles = k.map(({ texte, type, impressions, clics, cout }) => ({ texte, type, impressions, clics, cout })); }).catch((e) => console.error("coach-pub mots:", e.message)));
-    t.push(termesRecherche(c).then((k) => { donnees.google_termes_tapes = k; }).catch((e) => console.error("coach-pub termes:", e.message)));
+    t.push(statsParJour(c, du, au).then((s) => { const jours = s.filter((j) => j.impressions > 0).map((j) => j.jour).sort(); donnees.google_premier_jour_diffusion = jours[0] || null; donnees.aujourdhui = au; donnees.google_30j = s.reduce((a, j) => ({ impressions: a.impressions + j.impressions, clics: a.clics + j.clics, cout: Math.round((a.cout + affiche(j.cout)) * 100) / 100, appels: a.appels + j.appels, conversions: a.conversions + j.conversions }), { impressions: 0, clics: 0, cout: 0, appels: 0, conversions: 0 }); }).catch((e) => console.error("coach-pub stats:", e.message)));
+    t.push(motsClesPerf(c).then((k) => { donnees.google_mots_cles = k.map(({ texte, type, impressions, clics, cout }) => ({ texte, type, impressions, clics, cout: affiche(cout) })); }).catch((e) => console.error("coach-pub mots:", e.message)));
+    t.push(termesRecherche(c).then((k) => { donnees.google_termes_tapes = k.map((x) => ({ ...x, cout: affiche(x.cout) })); }).catch((e) => console.error("coach-pub termes:", e.message)));
   }
   // Chiffres réels Meta
   if (artisan.meta_campaign_id) {
-    t.push(annoncesMeta(artisan.meta_campaign_id, "maximum").then((a) => { donnees.meta_annonces = a.map((x) => ({ id: x.id, titre: x.titre, texte: x.texte.slice(0, 200), impressions: x.impressions, clics_vers_site: x.clics, depense_euros: x.depense, statut: x.diffusion })); }).catch((e) => console.error("coach-pub meta:", e.message)));
+    t.push(annoncesMeta(artisan.meta_campaign_id, "maximum").then((a) => { donnees.meta_annonces = a.map((x) => ({ id: x.id, titre: x.titre, texte: x.texte.slice(0, 200), impressions: x.impressions, clics_vers_site: x.clics, depense_euros: affiche(x.depense), statut: x.diffusion })); }).catch((e) => console.error("coach-pub meta:", e.message)));
   }
   // Demandes de devis reçues (30 jours)
   t.push(sb(`artisan_contacts?artisan_id=eq.${artisan.id}&created_at=gte.${new Date(Date.now() - 30 * 86400000).toISOString()}&select=source`).then((r) => {
