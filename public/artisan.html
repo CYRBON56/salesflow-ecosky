@@ -133,6 +133,21 @@
       </div>
       <div class="card"><h2>Mes devis</h2><div id="devisListe"><div class="detail">Chargement…</div></div></div>
     </div>
+    <div class="card" id="assistantCarte">
+      <h2>🤖 Passez à l'assistant</h2>
+      <p style="font-size:15px;margin:4px 0 10px">Le devis, vous l'avez déjà. Avec l'assistant, vous ne tapez plus rien : <b>il travaille pour vous, 7j/7</b>.</p>
+      <ul style="padding-left:18px;font-size:15px;line-height:1.7;margin:6px 0 12px">
+        <li>🎤 <b>Devis dictés</b> sur le chantier : il les rédige avec vos prix, vous relisez et vous envoyez</li>
+        <li>📞 <b>Secrétaire au téléphone</b> quand vous ne décrochez pas : elle prend le nom et la demande, et vous prévient (voix d'homme ou de femme)</li>
+        <li>📧 <b>Vos mails</b> : un résumé chaque matin et des réponses prêtes à valider</li>
+        <li>🔁 <b>Relances</b> des devis sans réponse et de vos clients</li>
+        <li>🧠 <b>Il apprend votre métier</b> : donnez-lui quelques anciens devis, il s'adapte à vos prix</li>
+        <li>🔓 <b>Au mois, sans engagement</b> : vous arrêtez d'un clic</li>
+      </ul>
+      <div id="assistantPrix" style="background:#eef6ff;border-radius:10px;padding:12px;font-size:15px;margin-bottom:12px"><b>89 € HT / mois</b>, devis compris.</div>
+      <button class="big" id="btnAssistant">Activer mon assistant</button>
+      <div id="assistantMsg"></div>
+    </div>
   </section>
 
   <!-- Annonce et mots-clés -->
@@ -912,6 +927,7 @@ function etatDevisUI(ab) {
   $("devisAbo").textContent = texteAbo(ab);
   $("btnAboDevis").classList.toggle("hidden", !!ab.non_commence || (ab.actif && ab.essai === false));
   $("btnNouveauDevis").disabled = !ab.actif;
+  majAssistant(ab);
   $("devisClient").innerHTML = (S.data.contacts || []).map(function (c) { return '<option value="' + c.id + '">' + esc(c.nom) + (c.commune ? " – " + esc(c.commune) : "") + '</option>'; }).join("") || '<option value="">Aucun contact pour le moment</option>';
 }
 async function chargerDevisAccueil() {
@@ -936,6 +952,22 @@ $("btnEssai").onclick = async function () {
 };
 $("btnNouveauDevis").onclick = function () { var id = $("devisClient").value; if (!id) { $("devisMsg").className = "err"; $("devisMsg").textContent = "Choisissez d'abord un client."; return; } ouvrirDevis(id); };
 $("btnAboDevis").onclick = function () { sAbonner(); };
+
+// ---------- Assistant (89 € HT/mois, devis compris) ----------
+function majAssistant(ab) {
+  ab = ab || {};
+  var abonneDevis = ab.actif && ab.essai === false;
+  $("assistantPrix").innerHTML = abonneDevis
+    ? "Vous payez déjà le devis (19,90 €) : l'assistant ne vous coûte que <b>69,10 € HT de plus par mois</b> (89 € HT au total, devis compris)."
+    : "<b>89 € HT / mois</b>, devis compris. Si vous prenez seulement le devis : 19,90 € HT / mois.";
+}
+$("btnAssistant").onclick = async function () {
+  this.disabled = true;
+  var j = await api("assistant_demande");
+  this.disabled = false;
+  $("assistantMsg").className = j.ok ? "ok" : "err";
+  $("assistantMsg").textContent = j.ok ? "✅ Demande envoyée : Skyeco vous appelle pour activer votre assistant avec vous." : (j.erreur || "Envoi impossible, réessayez.");
+};
 
 // ---------- Abonnement devis ----------
 function texteAbo(ab) {

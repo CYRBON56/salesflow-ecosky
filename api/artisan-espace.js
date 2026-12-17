@@ -460,6 +460,16 @@ export default async function handler(req, res) {
       return res.json({ ok: true, lien: rows?.[0]?.valeur || null, abonnement: await etatAbonnement(artisan) });
     }
 
+    if (b.action === "assistant_demande") {
+      const abo = await etatAbonnement(artisan);
+      const abonneDevis = abo.actif && abo.essai === false;
+      await envoyerMail({ to: EMAIL_RMS, subject: `🤖 Assistant demandé : ${artisan.entreprise}`,
+        html: `<p><b>${esc(artisan.entreprise)}</b> a cliqué sur « Activer mon assistant » dans son espace artisan.</p>
+<p>Téléphone : ${esc(artisan.telephone || "")}<br>Prix annoncé : ${abonneDevis ? "69,10 € HT/mois en plus de son abonnement devis (89 € HT au total)" : "89 € HT/mois, devis compris"}.</p>
+<p>À rappeler pour l'activation.</p>` });
+      return res.json({ ok: true });
+    }
+
     if (b.action === "devis_creer") {
       const abo = await etatAbonnement(artisan);
       if (abo.non_commence) return res.status(402).json({ ok: false, code: "essai", erreur: "Démarrez votre essai gratuit de 30 jours dans l'onglet Devis." });
