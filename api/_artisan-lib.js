@@ -88,8 +88,24 @@ export async function estCodeMaitre(code) {
   return egal(rows?.[0]?.valeur, hashMaitre(code));
 }
 
+// 17/12/2026 : l'artisan peut se connecter avec son numéro de portable à la place de l'identifiant
+export async function slugDepuisIdentifiant(id) {
+  const brut = String(id || "").trim();
+  if (/[a-z]/i.test(brut)) return brut.toLowerCase();
+  const chiffres = brut.replace(/\D/g, "");
+  if (chiffres.length < 9 || chiffres.length > 13) return brut.toLowerCase();
+  const fin = chiffres.slice(-9);
+  const rows = await sb(`artisans_clients?telephone=not.is.null&select=slug,telephone,actif`) || [];
+  const trouves = rows.filter((r) => String(r.telephone).replace(/\D/g, "").slice(-9) === fin);
+  const actifs = trouves.filter((r) => r.actif);
+  const choix = actifs.length ? actifs : trouves;
+  return choix.length === 1 ? choix[0].slug : null; // plusieurs espaces sur le même numéro : identifiant obligatoire
+}
+
 export async function artisanParIdentifiants(slug, code) {
   if (!slug || !code) return null;
+  slug = await slugDepuisIdentifiant(slug);
+  if (!slug) return null;
   const rows = await sb(
     `artisans_clients?slug=eq.${encodeURIComponent(slug)}&select=*`
   );

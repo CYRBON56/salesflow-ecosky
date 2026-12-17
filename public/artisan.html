@@ -93,7 +93,7 @@
   <section id="vActivation" class="card hidden">
     <h2 id="actTitre">Bienvenue</h2>
     <p style="font-size:15px">Votre espace est déjà prêt avec les informations de votre entreprise. Il ne reste qu'à choisir votre code d'accès.</p>
-    <p style="font-size:15px">Votre identifiant : <b id="actSlug"></b> (notez-le)</p>
+    <p style="font-size:15px">Pour vous reconnecter : votre numéro de portable ou votre identifiant <b id="actSlug"></b>, avec le code que vous allez choisir.</p>
     <label>Choisissez votre code (8 caractères minimum)<input id="actCode" type="password" autocomplete="new-password"></label>
     <label>Confirmez le code<input id="actCode2" type="password" autocomplete="new-password"></label>
     <button class="big" id="btnActiver">Activer mon espace</button>
@@ -103,7 +103,7 @@
   <!-- Connexion -->
   <section id="vConnexion" class="card">
     <h2>Connexion</h2>
-    <label>Identifiant<input id="slug" autocomplete="username" autocapitalize="none"></label>
+    <label>Identifiant ou n° de portable<input id="slug" autocomplete="username" autocapitalize="none" placeholder="Ex. : 06 12 34 56 78"></label>
     <label>Code d'accès<input id="code" type="password" autocomplete="current-password"></label>
     <button class="big" id="btnConnexion">Se connecter</button>
     <div id="errConnexion" class="err"></div>
@@ -409,7 +409,7 @@
   <h2>Code oublié</h2>
   <div id="rsEtape1">
     <p class="detail">Indiquez votre identifiant : un code à 6 chiffres vous est envoyé par SMS.</p>
-    <label>Identifiant<input id="rsSlug" autocapitalize="none"></label>
+    <label>Identifiant ou n° de portable<input id="rsSlug" autocapitalize="none"></label>
     <button class="big" id="rsEnvoyer">Recevoir un code par SMS</button>
   </div>
   <div id="rsEtape2" class="hidden">
@@ -467,12 +467,13 @@ async function connexion() {
   try {
     var j = await api("donnees");
     if (!j.ok) throw new Error(j.erreur || "Erreur");
+    if (j.artisan && j.artisan.slug) { S.slug = j.artisan.slug; $("slug").value = S.slug; }
     memo("artisan_slug", S.slug); memo("artisan_code", S.code);
     S.data = j; afficher(); afficherChoix();
     if (j.artisan.a_un_fond) appliquerFond(S.slug, j.artisan.fond_maj || "1");
     $("vConnexion").classList.add("hidden"); $("nav").classList.remove("hidden"); voir("vContacts");
   } catch (e) {
-    $("errConnexion").textContent = e.message === "401" ? "Identifiant ou code incorrect." : /Trop d'essais/.test(e.message) ? e.message : "Connexion impossible, réessayez.";
+    $("errConnexion").textContent = e.message === "401" ? "Identifiant, numéro ou code incorrect." : /Trop d'essais/.test(e.message) ? e.message : "Connexion impossible, réessayez.";
   }
   $("btnConnexion").disabled = false;
 }

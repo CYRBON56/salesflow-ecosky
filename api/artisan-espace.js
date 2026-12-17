@@ -1,6 +1,6 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
-import { ipDe, nbEssais, noterEssai, hashCode, hashMaitre, estCodeMaitre, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
+import { ipDe, nbEssais, noterEssai, hashCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
@@ -139,9 +139,10 @@ function compteRenduSimple(contacts, solde, lanceLe) {
 
 // 17/12/2026 : réinitialisation du code par SMS. Identifiant « admin » = code maître Skyeco (SMS au 06 de Cyrille)
 async function reinitialisation(req, res, b) {
-  const slug = String(b.slug || "").trim().toLowerCase().slice(0, 60);
+  const slug = String((await slugDepuisIdentifiant(String(b.slug || "").slice(0, 60))) || "").slice(0, 60);
   const ip = ipDe(req);
   const neutre = { ok: true, message: "Si cet identifiant existe, un code vient d'être envoyé par SMS au numéro enregistré." };
+  if (!slug) return b.action === "reset_demander" ? res.json(neutre) : res.status(400).json({ ok: false, erreur: "Code expiré ou incorrect. Redemandez un code." });
   if (!/^[a-z0-9-]{2,60}$/.test(slug)) return res.status(400).json({ ok: false, erreur: "Identifiant invalide." });
   const admin = slug === "admin";
   if (b.action === "reset_demander") {
