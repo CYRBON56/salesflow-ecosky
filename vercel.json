@@ -100,6 +100,9 @@
     },
     "api/campagne-auto.js": {
       "maxDuration": 300
+    },
+    "api/coach-pub-run.js": {
+      "maxDuration": 300
     }
   }
 }
