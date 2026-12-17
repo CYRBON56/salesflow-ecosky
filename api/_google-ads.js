@@ -322,3 +322,17 @@ export async function budgetJourCampagne(compte, euros) {
     update: { resourceName: budget, amountMicros: String(Math.max(1, Math.floor(euros)) * 1e6) }, updateMask: "amount_micros" }] });
   return true;
 }
+
+// 17/12/2026 : liste les annonces (RSA) de la campagne de l'artisan avec leur URL finale
+export async function annoncesUrls(compte) {
+  const lignes = await gaql(compte, `
+    SELECT ad_group.name, ad_group_ad.ad.resource_name, ad_group_ad.ad.final_urls, ad_group_ad.status
+    FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED'${filtre(compte)}`);
+  return lignes.map((x) => ({ groupe: x.adGroup?.name, ressource: x.adGroupAd?.ad?.resourceName,
+    url: (x.adGroupAd?.ad?.finalUrls || [])[0] || "", statut: x.adGroupAd?.status }));
+}
+// Change l'URL finale d'une annonce (garde son id et ses statistiques)
+export async function changerUrlFinale(compte, adResourceName, url) {
+  await appel(compte, "ads:mutate", { operations: [{
+    update: { resourceName: adResourceName, finalUrls: [url] }, updateMask: "final_urls" }] });
+}
