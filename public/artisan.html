@@ -112,6 +112,7 @@
 
   <!-- Contacts -->
   <section id="vContacts" class="hidden">
+    <button type="button" class="sec" id="btnAide" style="width:100%;margin-bottom:8px">❓ Comment ça marche ?</button>
     <button type="button" data-nouveau-client style="width:100%;margin-bottom:12px">👤 Ajouter un client</button>
     <div class="chiffres" style="margin-bottom:12px">
       <div class="chiffre"><b id="kNb">0</b><span>contacts reçus</span></div>
@@ -336,6 +337,20 @@
   <button data-v="vRapport"><span>📊</span>Rapport</button>
 </nav>
 
+<dialog id="dlgAide" style="width:min(96vw,560px)">
+  <h2>Comment ça marche ?</h2>
+  <div style="font-size:15px;line-height:1.55;max-height:70vh;overflow:auto">
+    <p><b>1. Votre site vitrine</b><br>Nous créons votre site avec votre nom, votre métier et votre ville. Les clients y trouvent vos prestations et vous demandent un devis. <a href="#" id="lienVitrine" target="_blank">Voir mon site</a></p>
+    <p><b>2. On vous amène des clients</b><br>Une intelligence artificielle prépare vos annonces sur Google, Facebook et Instagram, dans votre secteur. Les personnes intéressées arrivent sur votre site et remplissent la demande de devis.</p>
+    <p><b>3. Vous recevez chaque contact</b><br>Par SMS et ici, dans l'onglet Contacts : nom, téléphone, commune, projet. Vous rappelez, vous faites votre devis.</p>
+    <p><b>4. Vous gardez la main</b><br>Vous choisissez votre budget, vous modifiez vos annonces, vous mettez en pause ou arrêtez quand vous voulez. Vous voyez vos concurrents et un compte rendu régulier.</p>
+    <p><b>5. Combien de contacts ?</b><br>À titre indicatif, avec un budget de 150 €, on compte en moyenne entre 5 et 8 demandes de contact. C'est une moyenne, pas une garantie : ça dépend de votre métier, de votre secteur et de la saison.</p>
+    <p><b>6. Vos devis</b><br>Devis avec votre logo, envoyés par SMS et mail, signés au doigt par le client. Offerts pendant 30 jours, puis 19,90 € HT par mois.</p>
+    <p><b>7. L'assistant (option)</b><br>Devis dictés à la voix, secrétaire au téléphone, mails, relances : 89 € HT par mois au total, devis compris.</p>
+    <p><b>Une question ?</b> Appelez Cyrille au <a href="tel:+33645688394">06 45 68 83 94</a>.</p>
+  </div>
+  <button class="big" type="button" id="aideFermer">J'ai compris</button>
+</dialog>
 <dialog id="dlgIos">
   <h2>Installer l'appli sur iPhone</h2>
   <p style="margin:10px 0;font-size:16px;line-height:1.6">1. Touchez le bouton <b>Partager</b> ⬆️ en bas de Safari<br>2. Choisissez <b>« Sur l'écran d'accueil »</b><br>3. Touchez <b>Ajouter</b></p>
@@ -963,6 +978,10 @@ $("btnEssai").onclick = async function () {
 };
 $("btnNouveauDevis").onclick = function () { var id = $("devisClient").value; if (!id) { $("devisMsg").className = "err"; $("devisMsg").textContent = "Choisissez d'abord un client."; return; } ouvrirDevis(id); };
 $("btnAboDevis").onclick = function () { sAbonner(); };
+
+// ---------- Aide « Comment ça marche ? » ----------
+$("btnAide").onclick = function () { $("lienVitrine").href = "/vitrine.html?s=" + encodeURIComponent(S.slug); $("dlgAide").showModal(); };
+$("aideFermer").onclick = function () { $("dlgAide").close(); };
 
 // ---------- Activation par lien d'invitation ----------
 (async function () {

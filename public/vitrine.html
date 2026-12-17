@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Artisan</title>
+<style>
+  :root { --c1:#1f6f43; --c2:#0f3d25; --encre:#17201b; --gris:#5c6862; --fond:#f5f6f3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; color:var(--encre); background:var(--fond); }
+  .apercu { background:#fff3cd; color:#6b4e00; text-align:center; padding:10px 14px; font-size:14px; font-weight:600; }
+  header.hero { position:relative; color:#fff; padding:28px 20px 34px; background:linear-gradient(135deg,var(--c1),var(--c2)); background-size:cover; background-position:center; }
+  header.hero::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.6)); }
+  header.hero > * { position:relative; }
+  .haut { display:flex; align-items:center; gap:12px; max-width:880px; margin:0 auto; }
+  .haut img { height:52px; width:auto; max-width:120px; background:#fff; border-radius:8px; padding:4px; }
+  .haut .nom { font-weight:800; font-size:20px; }
+  .accroche { max-width:880px; margin:26px auto 0; }
+  h1 { font-size:30px; line-height:1.15; margin:0 0 10px; }
+  .accroche p { font-size:17px; margin:0 0 18px; opacity:.95; }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; }
+  .btn { display:inline-block; padding:15px 20px; border-radius:12px; font-weight:700; font-size:17px; text-decoration:none; border:0; cursor:pointer; }
+  .b1 { background:#fff; color:var(--c2); }
+  .b2 { background:rgba(255,255,255,.15); color:#fff; border:2px solid rgba(255,255,255,.6); }
+  main { max-width:880px; margin:0 auto; padding:22px 18px 40px; }
+  h2 { font-size:22px; margin:26px 0 12px; }
+  .services { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+  .service { background:#fff; border-radius:14px; padding:16px; border:1px solid #e3e7e4; }
+  .service b { display:block; font-size:16px; margin-bottom:4px; }
+  .service span { color:var(--gris); font-size:14px; }
+  .atouts { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+  .atout { background:#fff; border-radius:12px; padding:12px 14px; border-left:4px solid var(--c1); font-size:15px; }
+  form { background:#fff; border-radius:16px; padding:18px; border:1px solid #e3e7e4; }
+  label { display:block; font-weight:600; font-size:14px; margin-bottom:12px; }
+  input, select, textarea { width:100%; margin-top:5px; padding:12px; font-size:16px; border:1px solid #cdd5d0; border-radius:10px; font-family:inherit; }
+  textarea { min-height:90px; }
+  .envoyer { width:100%; background:var(--c1); color:#fff; font-size:18px; padding:16px; }
+  .petit { color:var(--gris); font-size:12px; line-height:1.5; }
+  .ok { color:var(--c1); font-weight:700; margin-top:10px; }
+  .err { color:#b3261e; margin-top:10px; }
+  footer { text-align:center; color:var(--gris); font-size:12px; padding:20px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="apercu hidden" id="bandeau">Aperçu de votre site : il sera mis en ligne seulement si vous activez votre espace.</div>
+<header class="hero" id="hero">
+  <div class="haut"><img id="logo" alt="" hidden><div class="nom" id="nom">…</div></div>
+  <div class="accroche">
+    <h1 id="titre">…</h1>
+    <p id="sousTitre"></p>
+    <div class="btns">
+      <a class="btn b1" href="#devis">Demander un devis gratuit</a>
+      <a class="btn b2 hidden" id="btnTel" href="#">📞 Appeler</a>
+    </div>
+  </div>
+</header>
+<main>
+  <h2>Nos prestations</h2>
+  <div class="services" id="services"></div>
+  <h2>Pourquoi nous choisir</h2>
+  <div class="atouts">
+    <div class="atout">🤝 Un interlocuteur unique, du devis à la fin du chantier</div>
+    <div class="atout">📄 Devis gratuit et détaillé</div>
+    <div class="atout">📍 Artisan local, intervention rapide autour de <span class="ville">chez vous</span></div>
+    <div class="atout">✅ Travail soigné et garanti</div>
+  </div>
+  <h2 id="devis">Demande de devis gratuit</h2>
+  <form id="form">
+    <label>Votre nom<input id="fNom" required autocomplete="name"></label>
+    <label>Téléphone<input id="fTel" type="tel" required autocomplete="tel"></label>
+    <label>E-mail (facultatif)<input id="fMail" type="email" autocomplete="email"></label>
+    <label>Commune des travaux<input id="fCommune" required></label>
+    <label>Type de travaux<select id="fTravaux"></select></label>
+    <label>Votre projet en quelques mots<textarea id="fMsg"></textarea></label>
+    <label style="font-weight:400;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="fOk" required style="width:auto;margin-top:3px"> <span class="petit">J'accepte d'être recontacté au sujet de ma demande. Mes données ne sont utilisées que pour y répondre.</span></label>
+    <button class="btn envoyer" type="submit" id="fEnvoyer">Envoyer ma demande</button>
+    <div id="fMsgRetour"></div>
+  </form>
+</main>
+<footer id="pied"></footer>
+<script>
+var METIERS = {
+  paysage: { titre: "Paysagiste", accroche: "Création et entretien de jardins", c1: "#2f7d32", c2: "#173d18",
+    services: [["Création de jardins", "Aménagement, plantations, massifs"], ["Entretien", "Tonte, taille de haies, désherbage"], ["Élagage et abattage", "Arbres et arbustes, en sécurité"], ["Engazonnement", "Gazon semé ou en rouleaux"], ["Terrasses et allées", "Bois, pierre, dallage"], ["Clôtures", "Pose de clôtures et brise-vues"]] },
+  chauffage: { titre: "Chauffagiste", accroche: "Chauffage, ventilation et dépannage", c1: "#b3401f", c2: "#5a1f0e",
+    services: [["Pompe à chaleur", "Installation et mise en service"], ["Chaudières", "Remplacement et entretien"], ["Entretien annuel", "Contrat d'entretien"], ["Ventilation (VMC)", "Simple et double flux"], ["Dépannage", "Diagnostic et réparation"], ["Radiateurs et planchers", "Émetteurs de chaleur"]] },
+  enr: { titre: "Énergies renouvelables", accroche: "Solaire, pompes à chaleur, granulés", c1: "#d08a00", c2: "#5c3d00",
+    services: [["Panneaux solaires", "Photovoltaïque et autoconsommation"], ["Pompe à chaleur", "Air/eau, air/air"], ["Poêles à granulés", "Installation et entretien"], ["Chauffe-eau thermodynamique", "Eau chaude économique"], ["Chauffe-eau solaire", "Production d'eau chaude"], ["Conseil", "Étude de votre projet"]] },
+  isolation: { titre: "Isolation", accroche: "Isolation thermique de votre maison", c1: "#2b5c8a", c2: "#12283d",
+    services: [["Combles", "Combles perdus et aménagés"], ["Murs par l'extérieur", "Isolation et finition"], ["Murs par l'intérieur", "Doublage isolant"], ["Toiture", "Sarking, rampants"], ["Planchers bas", "Sous-sols et vides sanitaires"], ["Étanchéité à l'air", "Confort et économies"]] },
+  menuiserie: { titre: "Menuisier", accroche: "Fenêtres, portes et menuiseries sur mesure", c1: "#7a5230", c2: "#3a2614",
+    services: [["Fenêtres", "PVC, bois, aluminium"], ["Portes d'entrée", "Sécurité et isolation"], ["Volets", "Roulants et battants"], ["Portes de garage", "Motorisées ou manuelles"], ["Sur mesure", "Placards, escaliers, agencements"], ["Pose et remplacement", "Travail soigné"]] },
+  renovation: { titre: "Rénovation", accroche: "Rénovation intérieure et extérieure", c1: "#4a4f9c", c2: "#20234d",
+    services: [["Rénovation intérieure", "Pièces complètes, clé en main"], ["Salle de bain", "Création et rénovation"], ["Cuisine", "Pose et aménagement"], ["Plâtrerie et cloisons", "Plaques de plâtre, isolation"], ["Peinture", "Intérieur et extérieur"], ["Sols", "Carrelage, parquet, revêtements"]] }
+};
+function $(id) { return document.getElementById(id); }
+var q = new URLSearchParams(location.search), slug = (q.get("s") || "").toLowerCase(), token = q.get("t") || "";
+(async function () {
+  var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "vitrine_info", slug: slug, token: token }) });
+  var a = await r.json().catch(function () { return { ok: false }; });
+  if (!a.ok) { document.body.innerHTML = '<p style="padding:40px;text-align:center;font-family:sans-serif">Page introuvable.</p>'; return; }
+  var m = METIERS[a.metier] || METIERS.renovation;
+  document.title = a.entreprise + " – " + m.titre + (a.ville ? " à " + a.ville : "");
+  document.documentElement.style.setProperty("--c1", m.c1); document.documentElement.style.setProperty("--c2", m.c2);
+  var img = new Image(); img.onload = function () { $("hero").style.backgroundImage = "url('/vitrine/" + a.metier + ".jpg')"; }; img.src = "/vitrine/" + a.metier + ".jpg";
+  $("nom").textContent = a.entreprise;
+  if (a.logo) { $("logo").src = a.logo; $("logo").hidden = false; }
+  $("titre").textContent = m.titre + (a.ville ? " à " + a.ville + " et alentours" : "");
+  $("sousTitre").textContent = m.accroche + ". Devis gratuit, réponse rapide.";
+  if (a.telephone) { $("btnTel").href = "tel:" + a.telephone.replace(/\s/g, ""); $("btnTel").classList.remove("hidden"); }
+  Array.prototype.forEach.call(document.querySelectorAll(".ville"), function (e) { if (a.ville) e.textContent = a.ville; });
+  $("services").innerHTML = m.services.map(function (s) { return '<div class="service"><b>' + s[0] + '</b><span>' + s[1] + '</span></div>'; }).join("");
+  $("fTravaux").innerHTML = m.services.map(function (s) { return "<option>" + s[0] + "</option>"; }).join("") + "<option>Autre</option>";
+  $("pied").textContent = a.entreprise + (a.siret ? " · SIRET " + a.siret : "") + " · Site réalisé avec Skyeco";
+  if (a.apercu) { $("bandeau").classList.remove("hidden"); $("fEnvoyer").disabled = true; $("fEnvoyer").textContent = "Formulaire actif après activation"; }
+})();
+$("form").onsubmit = async function (e) {
+  e.preventDefault();
+  $("fEnvoyer").disabled = true;
+  var r = await fetch("/api/lead-artisan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+    artisan: slug, nom: $("fNom").value, telephone: $("fTel").value, email: $("fMail").value, commune: $("fCommune").value,
+    travaux: $("fTravaux").value, message: $("fMsg").value, consentement: true, source: q.get("utm_source") || "vitrine" }) });
+  var j = await r.json().catch(function () { return { ok: false }; });
+  $("fMsgRetour").className = j.ok ? "ok" : "err";
+  $("fMsgRetour").textContent = j.ok ? "✅ Merci, votre demande est bien envoyée. Vous serez recontacté rapidement." : (j.erreur || "Envoi impossible, appelez-nous directement.");
+  if (!j.ok) $("fEnvoyer").disabled = false;
+};
+</script>
+</body>
+</html>

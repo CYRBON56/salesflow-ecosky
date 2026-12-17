@@ -233,6 +233,20 @@ async function invitation(req, res, b) {
   return res.status(400).json({ ok: false });
 }
 
+// 17/12/2026 : site vitrine automatique (public/vitrine.html) — visible en ligne une fois l'espace activé,
+// sinon seulement en aperçu avec le jeton d'invitation.
+async function vitrineInfo(req, res, b) {
+  const slug = String(b.slug || "").trim().toLowerCase();
+  if (!/^[a-z0-9-]{2,60}$/.test(slug)) return res.status(400).json({ ok: false });
+  const rows = await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&select=entreprise,telephone,email,zone,adresse,metiers,actif,invitation_token,logo,siret`);
+  const a = rows && rows[0];
+  if (!a) return res.status(404).json({ ok: false });
+  const apercu = !a.actif;
+  if (apercu && (!b.token || b.token !== a.invitation_token)) return res.status(404).json({ ok: false });
+  return res.json({ ok: true, apercu, entreprise: a.entreprise, telephone: a.telephone || "", ville: a.zone || "",
+    metier: (a.metiers || [])[0] || "renovation", logo: a.logo || "", siret: a.siret || "" });
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ ok: false });
@@ -241,6 +255,7 @@ export default async function handler(req, res) {
     // 17/12/2026 : code oublié → code à usage unique par SMS (avant connexion)
     if (b.action === "reset_demander" || b.action === "reset_valider") return await reinitialisation(req, res, b);
     if (["invitation_info", "invitation_rappel", "invitation_activer"].includes(b.action)) return await invitation(req, res, b);
+    if (b.action === "vitrine_info") return await vitrineInfo(req, res, b);
 
     // 17/12/2026 : anti force brute — 5 échecs par identifiant / 20 par adresse IP sur 15 minutes
     const ip = ipDe(req), slugEssai = String(b.slug || "").toLowerCase().slice(0, 60);
