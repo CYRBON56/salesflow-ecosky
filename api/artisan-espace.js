@@ -239,13 +239,13 @@ async function invitation(req, res, b) {
 async function vitrineInfo(req, res, b) {
   const slug = String(b.slug || "").trim().toLowerCase();
   if (!/^[a-z0-9-]{2,60}$/.test(slug)) return res.status(400).json({ ok: false });
-  const rows = await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&select=entreprise,telephone,email,zone,adresse,metiers,actif,invitation_token,logo,siret,vitrine,avis_google`);
+  const rows = await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&select=entreprise,telephone,email,zone,adresse,metiers,actif,invitation_token,logo,siret,vitrine,avis_google,rayon_km`);
   const a = rows && rows[0];
   if (!a) return res.status(404).json({ ok: false });
   const apercu = !a.actif;
   if (apercu && (!b.token || b.token !== a.invitation_token)) return res.status(404).json({ ok: false });
   return res.json({ ok: true, apercu, entreprise: a.entreprise, telephone: a.telephone || "", ville: a.zone || "",
-    metier: (a.metiers || [])[0] || "renovation", logo: a.logo || "", siret: a.siret || "",
+    metier: (a.metiers || [])[0] || "renovation", logo: a.logo || "", siret: a.siret || "", rayon_km: a.rayon_km || 30,
     fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], site: (a.vitrine && a.vitrine.site) || "",
     avis: a.avis_google && a.avis_google.trouve && a.avis_google.nb > 0 && a.avis_google.note >= 4 ? { note: a.avis_google.note, nb: a.avis_google.nb, url: a.avis_google.url } : null });
 }

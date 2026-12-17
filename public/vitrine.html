@@ -5,85 +5,151 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Artisan</title>
 <style>
-  :root { --c1:#1f6f43; --c2:#0f3d25; --encre:#17201b; --gris:#5c6862; --fond:#f5f6f3; }
+  :root { --c1:#1f6f43; --c2:#0f3d25; --encre:#17201b; --gris:#5c6862; --fond:#f5f6f3; --or:#f5b301; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; color:var(--encre); background:var(--fond); }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; color:var(--encre); background:var(--fond); padding-bottom:84px; }
   .apercu { background:#fff3cd; color:#6b4e00; text-align:center; padding:10px 14px; font-size:14px; font-weight:600; }
-  header.hero { position:relative; color:#fff; padding:28px 20px 34px; background:linear-gradient(135deg,var(--c1),var(--c2)); background-size:cover; background-position:center; }
-  header.hero::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.6)); }
+  header.hero { position:relative; color:#fff; padding:22px 20px 30px; background:linear-gradient(135deg,var(--c1),var(--c2)); background-size:cover; background-position:center; min-height:78vh; display:flex; flex-direction:column; }
+  header.hero::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.30),rgba(0,0,0,.72)); }
   header.hero > * { position:relative; }
+  .haut { display:flex; align-items:center; gap:12px; max-width:880px; width:100%; margin:0 auto; }
+  .haut img { height:52px; width:auto; max-width:120px; background:#fff; border-radius:8px; padding:4px; }
+  .haut .nom { font-weight:800; font-size:19px; }
+  .accroche { max-width:880px; width:100%; margin:auto auto 0; padding-top:40px; }
+  .etiquette { display:inline-block; background:var(--or); color:#2a1d00; font-weight:800; font-size:13px; padding:6px 12px; border-radius:20px; margin-bottom:12px; letter-spacing:.2px; }
+  h1 { font-size:34px; line-height:1.1; margin:0 0 12px; text-shadow:0 2px 12px rgba(0,0,0,.35); }
+  .accroche p { font-size:18px; margin:0 0 14px; opacity:.96; }
+  .avis { display:inline-flex; align-items:center; gap:6px; margin:2px 0 16px; background:rgba(255,255,255,.96); color:#202124; border-radius:22px; padding:7px 13px; font-weight:700; text-decoration:none; font-size:15px; }
+  .avis .etoiles { color:var(--or); letter-spacing:1px; }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; }
+  .btn { display:inline-block; padding:16px 22px; border-radius:12px; font-weight:800; font-size:17px; text-decoration:none; border:0; cursor:pointer; text-align:center; }
+  .b1 { background:var(--or); color:#2a1d00; box-shadow:0 6px 18px rgba(0,0,0,.25); }
+  .b2 { background:rgba(255,255,255,.14); color:#fff; border:2px solid rgba(255,255,255,.7); }
+  .rassure { display:flex; flex-wrap:wrap; gap:8px 16px; margin-top:16px; font-size:14px; font-weight:600; opacity:.95; }
+  main { max-width:880px; margin:0 auto; padding:10px 18px 30px; }
+  h2 { font-size:23px; margin:30px 0 6px; }
+  .intro { color:var(--gris); margin:0 0 14px; font-size:15px; }
+  .etapes { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+  .etape { background:#fff; border-radius:14px; padding:16px; border:1px solid #e3e7e4; }
+  .etape .n { display:inline-flex; width:30px; height:30px; border-radius:50%; background:var(--c1); color:#fff; font-weight:800; align-items:center; justify-content:center; margin-bottom:8px; }
+  .etape b { display:block; margin-bottom:3px; }
+  .etape span { color:var(--gris); font-size:14px; }
+  .services { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:10px; }
+  .service { background:#fff; border-radius:14px; padding:15px 16px; border:1px solid #e3e7e4; text-align:left; font:inherit; color:inherit; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; }
+  .service:hover, .service:focus { border-color:var(--c1); outline:none; }
+  .service b { display:block; font-size:16px; margin-bottom:3px; }
+  .service span { color:var(--gris); font-size:14px; }
+  .service i { font-style:normal; color:var(--c1); font-weight:800; font-size:13px; white-space:nowrap; }
   .galerie { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
   .galerie img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:12px; display:block; }
-  .haut { display:flex; align-items:center; gap:12px; max-width:880px; margin:0 auto; }
-  .haut img { height:52px; width:auto; max-width:120px; background:#fff; border-radius:8px; padding:4px; }
-  .haut .nom { font-weight:800; font-size:20px; }
-  .accroche { max-width:880px; margin:26px auto 0; }
-  h1 { font-size:30px; line-height:1.15; margin:0 0 10px; }
-  .accroche p { font-size:17px; margin:0 0 18px; opacity:.95; }
-  .btns { display:flex; gap:10px; flex-wrap:wrap; }
-  .btn { display:inline-block; padding:15px 20px; border-radius:12px; font-weight:700; font-size:17px; text-decoration:none; border:0; cursor:pointer; }
-  .b1 { background:#fff; color:var(--c2); }
-  .b2 { background:rgba(255,255,255,.15); color:#fff; border:2px solid rgba(255,255,255,.6); }
-  main { max-width:880px; margin:0 auto; padding:22px 18px 40px; }
-  h2 { font-size:22px; margin:26px 0 12px; }
-  .services { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
-  .service { background:#fff; border-radius:14px; padding:16px; border:1px solid #e3e7e4; }
-  .service b { display:block; font-size:16px; margin-bottom:4px; }
-  .service span { color:var(--gris); font-size:14px; }
   .atouts { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
-  .atout { background:#fff; border-radius:12px; padding:12px 14px; border-left:4px solid var(--c1); font-size:15px; }
-  form { background:#fff; border-radius:16px; padding:18px; border:1px solid #e3e7e4; }
+  .atout { background:#fff; border-radius:12px; padding:13px 14px; border-left:4px solid var(--c1); font-size:15px; }
+  .bandeauCta { margin:28px 0 0; background:linear-gradient(135deg,var(--c1),var(--c2)); color:#fff; border-radius:16px; padding:20px; text-align:center; }
+  .bandeauCta b { display:block; font-size:20px; margin-bottom:6px; }
+  .bandeauCta p { margin:0 0 14px; opacity:.95; }
+  details { background:#fff; border:1px solid #e3e7e4; border-radius:12px; padding:13px 15px; margin-bottom:8px; }
+  summary { font-weight:700; cursor:pointer; }
+  details p { color:var(--gris); margin:8px 0 0; font-size:15px; }
+  form { background:#fff; border-radius:16px; padding:18px; border:2px solid var(--c1); box-shadow:0 8px 24px rgba(0,0,0,.06); }
+  .formTete { margin:0 0 14px; font-size:15px; color:var(--gris); }
   label { display:block; font-weight:600; font-size:14px; margin-bottom:12px; }
-  input, select, textarea { width:100%; margin-top:5px; padding:12px; font-size:16px; border:1px solid #cdd5d0; border-radius:10px; font-family:inherit; }
-  textarea { min-height:90px; }
-  .envoyer { width:100%; background:var(--c1); color:#fff; font-size:18px; padding:16px; }
+  input, select, textarea { width:100%; margin-top:5px; padding:13px; font-size:16px; border:1px solid #cdd5d0; border-radius:10px; font-family:inherit; background:#fff; }
+  textarea { min-height:80px; }
+  .deux { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+  @media (max-width:520px) { .deux { grid-template-columns:1fr; } h1 { font-size:29px; } header.hero { min-height:72vh; } }
+  .envoyer { width:100%; background:var(--c1); color:#fff; font-size:18px; padding:17px; }
   .petit { color:var(--gris); font-size:12px; line-height:1.5; }
-  .ok { color:var(--c1); font-weight:700; margin-top:10px; }
+  .ok { color:var(--c1); font-weight:700; margin-top:10px; font-size:17px; }
   .err { color:#b3261e; margin-top:10px; }
-  footer { text-align:center; color:var(--gris); font-size:12px; padding:20px; }
-  .hidden { display:none; }
+  footer { text-align:center; color:var(--gris); font-size:12px; padding:20px 20px 10px; }
+  .hidden { display:none !important; }
+  .barre { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; gap:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:rgba(255,255,255,.97); box-shadow:0 -4px 16px rgba(0,0,0,.12); }
+  .barre a { flex:1; padding:14px 10px; font-size:16px; border-radius:12px; font-weight:800; text-decoration:none; text-align:center; }
+  .barre .t { background:#fff; color:var(--c2); border:2px solid var(--c1); }
+  .barre .d { background:var(--c1); color:#fff; }
+  @media (min-width:900px) { .barre { left:auto; right:18px; bottom:18px; border-radius:16px; width:420px; } }
+  #btnRetour { position:fixed; left:12px; bottom:86px; z-index:50; background:#14211a; color:#fff; border:0; border-radius:30px; padding:11px 16px; font-size:15px; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.3); }
 </style>
 </head>
 <body>
 <div class="apercu hidden" id="bandeau">Aperçu de votre site : il sera mis en ligne seulement si vous activez votre espace.</div>
-<button type="button" id="btnRetour" class="hidden" style="position:fixed;left:12px;bottom:14px;z-index:50;background:#14211a;color:#fff;border:0;border-radius:30px;padding:12px 18px;font-size:16px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3)">← Retour à mon application</button>
+<button type="button" id="btnRetour" class="hidden">← Retour à mon application</button>
 <header class="hero" id="hero">
   <div class="haut"><img id="logo" alt="" hidden><div class="nom" id="nom">…</div></div>
   <div class="accroche">
+    <span class="etiquette">✅ Devis gratuit et sans engagement</span>
     <h1 id="titre">…</h1>
     <p id="sousTitre"></p>
+    <a class="avis hidden" id="avis" target="_blank" rel="noopener"></a>
     <div class="btns">
-      <a class="btn b1" href="#devis">Demander un devis gratuit</a>
-      <a class="btn b2 hidden" id="btnTel" href="#">📞 Appeler</a>
+      <a class="btn b1" href="#devis">Recevoir mon devis gratuit</a>
+      <a class="btn b2 hidden" id="btnTel" href="#">📞 Appeler l'artisan</a>
     </div>
+    <div class="rassure"><span>📍 Artisan local</span><span>⚡ Réponse rapide</span><span>🔒 Sans engagement</span></div>
   </div>
 </header>
 <main>
+  <h2>Comment ça marche</h2>
+  <p class="intro">Simple et rapide : 2 minutes suffisent.</p>
+  <div class="etapes">
+    <div class="etape"><span class="n">1</span><b>Décrivez votre projet</b><span>Quelques lignes dans le formulaire, ou un appel.</span></div>
+    <div class="etape"><span class="n">2</span><b>L'artisan vous rappelle</b><span>Pour bien comprendre vos besoins, et passer sur place si besoin.</span></div>
+    <div class="etape"><span class="n">3</span><b>Vous recevez votre devis</b><span>Détaillé, gratuit. Vous décidez ensuite, sans aucune obligation.</span></div>
+  </div>
+
   <h2>Nos prestations</h2>
+  <p class="intro">Touchez une prestation pour demander votre devis.</p>
   <div class="services" id="services"></div>
+
   <div id="blocRealisations" class="hidden"><h2>Nos réalisations</h2><div class="galerie" id="galerie"></div></div>
+
   <h2>Pourquoi nous choisir</h2>
   <div class="atouts">
-    <div class="atout">🤝 Un interlocuteur unique, du devis à la fin du chantier</div>
-    <div class="atout">📄 Devis gratuit et détaillé</div>
-    <div class="atout">📍 Artisan local, intervention rapide autour de <span class="ville">chez vous</span></div>
-    <div class="atout">✅ Travail soigné et garanti</div>
+    <div class="atout">🤝 Un seul interlocuteur, du devis à la fin du chantier</div>
+    <div class="atout">📄 Devis clair et détaillé, sans surprise</div>
+    <div class="atout">📍 Entreprise locale, intervention autour de <span class="ville">chez vous</span></div>
+    <div class="atout">🛡️ Travail soigné, assuré et garanti</div>
   </div>
+
+  <div class="bandeauCta">
+    <b>Un projet en tête ?</b>
+    <p>Demandez votre devis aujourd'hui : c'est gratuit et vous n'êtes engagé à rien.</p>
+    <a class="btn b1" href="#devis">Je demande mon devis</a>
+  </div>
+
+  <h2>Questions fréquentes</h2>
+  <details><summary>Le devis est-il vraiment gratuit ?</summary><p>Oui. Le devis est gratuit et sans engagement : vous êtes libre de l'accepter ou non.</p></details>
+  <details><summary>Dans quelle zone intervenez-vous ?</summary><p id="faqZone">Nous intervenons localement, autour de notre secteur.</p></details>
+  <details><summary>Combien de temps pour avoir une réponse ?</summary><p>Nous vous rappelons rapidement après votre demande pour faire le point sur votre projet.</p></details>
+  <details><summary>Faut-il une visite sur place ?</summary><p>Pour la plupart des travaux, oui : une visite permet un devis juste et précis. Elle est gratuite.</p></details>
+
   <p id="blocSite" class="hidden" style="text-align:center;margin:18px 0">🌐 Notre site : <a id="lienSite" target="_blank" rel="noopener"></a></p>
-  <h2 id="devis">Demande de devis gratuit</h2>
+
+  <h2 id="devis">Votre devis gratuit</h2>
   <form id="form">
-    <label>Votre nom<input id="fNom" required autocomplete="name"></label>
-    <label>Téléphone<input id="fTel" type="tel" required autocomplete="tel"></label>
-    <label>E-mail (facultatif)<input id="fMail" type="email" autocomplete="email"></label>
-    <label>Commune des travaux<input id="fCommune" required></label>
+    <p class="formTete">Remplissez ces quelques champs : l'artisan vous recontacte rapidement.</p>
     <label>Type de travaux<select id="fTravaux"></select></label>
-    <label>Votre projet en quelques mots<textarea id="fMsg"></textarea></label>
+    <div class="deux">
+      <label>Votre nom<input id="fNom" required autocomplete="name"></label>
+      <label>Téléphone<input id="fTel" type="tel" required autocomplete="tel" inputmode="tel"></label>
+    </div>
+    <div class="deux">
+      <label>Commune des travaux<input id="fCommune" required autocomplete="address-level2"></label>
+      <label>E-mail (facultatif)<input id="fMail" type="email" autocomplete="email"></label>
+    </div>
+    <label>Votre projet en quelques mots (facultatif)<textarea id="fMsg" placeholder="Ex. : dimensions, délais souhaités, photos à envoyer…"></textarea></label>
     <label style="font-weight:400;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="fOk" required style="width:auto;margin-top:3px"> <span class="petit">J'accepte d'être recontacté au sujet de ma demande. Mes données ne sont utilisées que pour y répondre.</span></label>
-    <button class="btn envoyer" type="submit" id="fEnvoyer">Envoyer ma demande</button>
+    <button class="btn envoyer" type="submit" id="fEnvoyer">Recevoir mon devis gratuit</button>
+    <p class="petit" style="text-align:center;margin:10px 0 0">🔒 Gratuit · Sans engagement · Vos données restent confidentielles</p>
     <div id="fMsgRetour"></div>
   </form>
 </main>
 <footer id="pied"></footer>
+<div class="barre" id="barre">
+  <a class="t hidden" id="barreTel" href="#">📞 Appeler</a>
+  <a class="d" href="#devis">Devis gratuit</a>
+</div>
 <script>
 var METIERS = {
   paysage: { titre: "Paysagiste", accroche: "Création et entretien de jardins", c1: "#2f7d32", c2: "#173d18",
@@ -99,42 +165,75 @@ var METIERS = {
   maconnerie: { titre: "Maçon", accroche: "Maçonnerie, gros œuvre et extensions", c1: "#8a5a2b", c2: "#3d2712",
     services: [["Extensions et agrandissements", "Garage, pièce en plus, surélévation"], ["Murs et clôtures", "Parpaing, pierre, murets"], ["Dalles et fondations", "Terrasses béton, chapes"], ["Ouvertures", "Création et agrandissement de baies"], ["Rénovation de façade", "Enduits, rejointoiement"], ["Petite maçonnerie", "Seuils, escaliers, réparations"]] },
   renovation: { titre: "Rénovation", accroche: "Rénovation intérieure et extérieure", c1: "#4a4f9c", c2: "#20234d",
-    services: [["Rénovation intérieure", "Pièces complètes, clé en main"], ["Salle de bain", "Création et rénovation"], ["Cuisine", "Pose et aménagement"], ["Plâtrerie et cloisons", "Plaques de plâtre, isolation"], ["Peinture", "Intérieur et extérieur"], ["Sols", "Carrelage, parquet, revêtements"]] }
+    services: [["Rénovation intérieure", "Pièces complètes, clé en main"], ["Salle de bain", "Création et rénovation"], ["Cuisine", "Pose et aménagement"], ["Plâtrerie et cloisons", "Plaques de plâtre, isolation"], ["Peinture", "Intérieur et extérieur"], ["Sols", "Carrelage, parquet, revêtements"]] },
+  terrassement: { titre: "Terrassement", accroche: "Terrassement, assainissement et VRD", c1: "#a0611a", c2: "#45280a",
+    services: [["Terrassement", "Fouilles, nivellement, plateformes"], ["Assainissement individuel", "Fosse, filtre, micro-station"], ["Raccordement tout-à-l'égout", "Branchement au réseau collectif"], ["Drainage", "Drains, gestion des eaux pluviales"], ["Viabilisation", "Réseaux eau, électricité, télécom"], ["Accès et allées", "Empierrement, enrobé, cours"]] },
+  assainissement: { titre: "Assainissement", accroche: "Assainissement individuel et raccordement", c1: "#1d6f7a", c2: "#0b3238",
+    services: [["Fosse toutes eaux", "Installation et remplacement"], ["Filtre compact", "Filières agréées"], ["Micro-station", "Installation et entretien"], ["Raccordement tout-à-l'égout", "Branchement au réseau"], ["Mise aux normes", "Suite au contrôle SPANC"], ["Étude de sol", "Choix de la bonne filière"]] }
 };
+var ALIAS = { "terrassement": "terrassement", "vrd": "terrassement", "drainage": "terrassement", "assainissement": "assainissement", "anc": "assainissement", "raccordement": "assainissement",
+  "maçonnerie": "maconnerie", "maconnerie": "maconnerie", "maçon": "maconnerie", "paysagiste": "paysage", "rénovation": "renovation", "chauffagiste": "chauffage", "menuisier": "menuiserie" };
+function cleMetier(m) {
+  m = String(m || "").toLowerCase().trim();
+  if (METIERS[m]) return m;
+  for (var k in ALIAS) if (m.indexOf(k) === 0) return ALIAS[k];
+  return "renovation";
+}
+var IMG_OK = /^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}|\/[a-z0-9\/_-]+\.(jpe?g|png|webp))$/;
 function $(id) { return document.getElementById(id); }
 var q = new URLSearchParams(location.search), slug = (q.get("s") || "").toLowerCase(), token = q.get("t") || "";
+function choisir(service) {
+  var sel = $("fTravaux");
+  for (var i = 0; i < sel.options.length; i++) if (sel.options[i].text === service) sel.selectedIndex = i;
+  $("devis").scrollIntoView({ behavior: "smooth" });
+  setTimeout(function () { $("fNom").focus({ preventScroll: true }); }, 500);
+}
 (async function () {
   var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "vitrine_info", slug: slug, token: token }) });
   var a = await r.json().catch(function () { return { ok: false }; });
   if (!a.ok) { document.body.innerHTML = '<p style="padding:40px;text-align:center;font-family:sans-serif">Page introuvable.</p>'; return; }
-  var m = METIERS[a.metier] || METIERS.renovation;
+  var cle = cleMetier(a.metier), m = METIERS[cle];
+  var ville = String(a.ville || "").replace(/\s*\(.*\)\s*$/, "").trim();
   function aVille(v) { return /^Les /.test(v) ? "aux " + v.slice(4) : /^Le /.test(v) ? "au " + v.slice(3) : "à " + v; }
-  document.title = a.entreprise + " – " + m.titre + (a.ville ? " " + aVille(a.ville) : "");
+  document.title = a.entreprise + " – " + m.titre + (ville ? " " + aVille(ville) : "") + " – Devis gratuit";
   document.documentElement.style.setProperty("--c1", m.c1); document.documentElement.style.setProperty("--c2", m.c2);
-  var fondUrl = (a.fond && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/.test(a.fond)) ? a.fond : ("/vitrine/" + (/^[a-z]+$/.test(a.metier) ? a.metier : "renovation") + ".jpg");
+  var fondUrl = (a.fond && IMG_OK.test(a.fond)) ? a.fond : ("/vitrine/" + cle + ".jpg");
   var img = new Image(); img.onload = function () { $("hero").style.backgroundImage = "url('" + fondUrl + "')"; }; img.src = fondUrl;
   if (a.photos && a.photos.length) {
     a.photos.forEach(function (p) {
-      if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/.test(p)) return;
+      if (!IMG_OK.test(p)) return;
       var im = document.createElement("img"); im.src = p; im.alt = "Réalisation"; im.loading = "lazy"; $("galerie").appendChild(im);
     });
-    $("blocRealisations").classList.remove("hidden");
+    if ($("galerie").children.length) $("blocRealisations").classList.remove("hidden");
   }
   if (a.site && /^https?:\/\//.test(a.site)) { $("lienSite").href = a.site; $("lienSite").textContent = a.site.replace(/^https?:\/\//, "").replace(/\/$/, ""); $("blocSite").classList.remove("hidden"); }
   $("nom").textContent = a.entreprise;
-  if (a.logo) { $("logo").src = a.logo; $("logo").hidden = false; }
-  $("titre").textContent = m.titre + (a.ville ? " " + aVille(a.ville) + " et alentours" : "");
-  $("sousTitre").textContent = m.accroche + ". Devis gratuit, réponse rapide.";
+  if (a.logo && IMG_OK.test(a.logo)) { $("logo").src = a.logo; $("logo").hidden = false; }
+  $("titre").textContent = m.titre + (ville ? " " + aVille(ville) + " et alentours" : "");
+  $("sousTitre").textContent = m.accroche + ". Un artisan de confiance près de chez vous.";
   if (a.avis && a.avis.note) {
-    var av = document.createElement("a"); av.href = a.avis.url || "#"; av.target = "_blank"; av.rel = "noopener";
-    av.style.cssText = "display:inline-block;margin:4px 0 10px;background:rgba(255,255,255,.95);color:#202124;border-radius:20px;padding:6px 12px;font-weight:700;text-decoration:none;font-size:15px";
-    av.textContent = "⭐ " + String(a.avis.note).replace(".", ",") + " · " + a.avis.nb + " avis Google";
-    $("sousTitre").insertAdjacentElement("afterend", av);
+    var n = Number(a.avis.note), pleines = Math.round(n);
+    var av = $("avis"); av.href = /^https:\/\//.test(a.avis.url || "") ? a.avis.url : "#";
+    var et = document.createElement("span"); et.className = "etoiles"; et.textContent = "★★★★★".slice(0, pleines) + "☆☆☆☆☆".slice(0, 5 - pleines);
+    av.appendChild(et); av.appendChild(document.createTextNode(" " + String(a.avis.note).replace(".", ",") + "/5 · " + a.avis.nb + " avis Google"));
+    av.classList.remove("hidden");
   }
-  if (a.telephone) { $("btnTel").href = "tel:" + a.telephone.replace(/\s/g, ""); $("btnTel").classList.remove("hidden"); }
-  Array.prototype.forEach.call(document.querySelectorAll(".ville"), function (e) { if (a.ville) e.textContent = a.ville; });
-  $("services").innerHTML = m.services.map(function (s) { return '<div class="service"><b>' + s[0] + '</b><span>' + s[1] + '</span></div>'; }).join("");
+  if (a.telephone) {
+    var tel = "tel:" + a.telephone.replace(/[^0-9+]/g, "");
+    $("btnTel").href = tel; $("btnTel").classList.remove("hidden");
+    $("barreTel").href = tel; $("barreTel").classList.remove("hidden");
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".ville"), function (e) { if (ville) e.textContent = ville; });
+  if (ville) $("faqZone").textContent = "Nous intervenons " + aVille(ville) + " et dans un rayon d'environ " + (a.rayon_km || 30) + " km autour.";
+  var box = $("services");
+  m.services.forEach(function (s) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "service";
+    var d = document.createElement("div"); var t = document.createElement("b"); t.textContent = s[0]; var sp = document.createElement("span"); sp.textContent = s[1];
+    d.appendChild(t); d.appendChild(sp); var i = document.createElement("i"); i.textContent = "Devis →";
+    b.appendChild(d); b.appendChild(i); b.onclick = function () { choisir(s[0]); }; box.appendChild(b);
+  });
   $("fTravaux").innerHTML = m.services.map(function (s) { return "<option>" + s[0] + "</option>"; }).join("") + "<option>Autre</option>";
+  if (ville) $("fCommune").placeholder = "Ex. : " + ville;
   $("pied").textContent = a.entreprise + (a.siret ? " · SIRET " + a.siret : "") + " · Site réalisé avec Skyeco";
   if (a.apercu) { $("bandeau").classList.remove("hidden"); $("fEnvoyer").disabled = true; $("fEnvoyer").textContent = "Formulaire actif après activation"; }
 })();
@@ -145,14 +244,15 @@ if (q.get("retour")) {
 }
 $("form").onsubmit = async function (e) {
   e.preventDefault();
-  $("fEnvoyer").disabled = true;
+  $("fEnvoyer").disabled = true; $("fEnvoyer").textContent = "Envoi en cours…";
   var r = await fetch("/api/lead-artisan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
     artisan: slug, nom: $("fNom").value, telephone: $("fTel").value, email: $("fMail").value, commune: $("fCommune").value,
     travaux: $("fTravaux").value, message: $("fMsg").value, consentement: true, source: q.get("utm_source") || "vitrine" }) });
   var j = await r.json().catch(function () { return { ok: false }; });
   $("fMsgRetour").className = j.ok ? "ok" : "err";
-  $("fMsgRetour").textContent = j.ok ? "✅ Merci, votre demande est bien envoyée. Vous serez recontacté rapidement." : (j.erreur || "Envoi impossible, appelez-nous directement.");
-  if (!j.ok) $("fEnvoyer").disabled = false;
+  $("fMsgRetour").textContent = j.ok ? "✅ Merci ! Votre demande est bien envoyée. L'artisan vous rappelle très vite." : (j.erreur || "Envoi impossible, appelez-nous directement.");
+  if (j.ok) { $("fEnvoyer").textContent = "Demande envoyée ✓"; $("barre").classList.add("hidden"); }
+  else { $("fEnvoyer").disabled = false; $("fEnvoyer").textContent = "Recevoir mon devis gratuit"; }
 };
 </script>
 </body>
