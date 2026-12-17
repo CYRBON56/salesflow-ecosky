@@ -353,10 +353,22 @@ export async function zonesCampagne(compte) {
 export async function majRayon(compte, km, ancienKm) {
   km = Math.round(Number(km));
   if (!(km >= 5 && km <= 200)) throw new Error("Rayon hors limites (5 à 200 km)");
-  const lignes = await gaql(compte, `SELECT campaign_criterion.resource_name, campaign_criterion.proximity.radius FROM campaign_criterion
+  // Le rayon ne se modifie pas : on retire l'ancienne zone et on recrée la même au nouveau rayon (en une seule opération)
+  const lignes = await gaql(compte, `SELECT campaign.resource_name, campaign_criterion.resource_name, campaign_criterion.proximity.radius,
+    campaign_criterion.proximity.geo_point.latitude_in_micro_degrees, campaign_criterion.proximity.geo_point.longitude_in_micro_degrees,
+    campaign_criterion.proximity.address.street_address, campaign_criterion.proximity.address.city_name,
+    campaign_criterion.proximity.address.postal_code, campaign_criterion.proximity.address.country_code
+    FROM campaign_criterion
     WHERE campaign_criterion.type = 'PROXIMITY' AND campaign_criterion.negative = FALSE AND campaign.status != 'REMOVED'${filtre(compte)}`);
-  const ops = lignes.map((l) => ({ update: { resourceName: l.campaignCriterion.resourceName, proximity: { radius: km, radiusUnits: "KILOMETERS" } },
-    updateMask: "proximity.radius,proximity.radius_units" }));
+  const ops = [];
+  for (const l of lignes) {
+    const px = l.campaignCriterion.proximity || {};
+    const nouvelle = { radius: km, radiusUnits: "KILOMETERS" };
+    if (px.geoPoint) nouvelle.geoPoint = px.geoPoint;
+    if (px.address) nouvelle.address = px.address;
+    ops.push({ remove: l.campaignCriterion.resourceName });
+    ops.push({ create: { campaign: l.campaign.resourceName, proximity: nouvelle } });
+  }
   const ancienGoogle = Number(lignes[0]?.campaignCriterion?.proximity?.radius) || null;
   if (ancienGoogle) ancienKm = ancienGoogle; // le vrai rayon en ligne fait foi pour les textes
   if (ops.length) await appel(compte, "campaignCriteria:mutate", { operations: ops });
@@ -371,5 +383,5 @@ export async function majRayon(compte, km, ancienKm) {
       await modifierAnnonce(compte, a.id, v.titres, v.descriptions); annonces++;
     }
   }
-  return { zones: ops.length, annonces };
+  return { zones: ops.length / 2, annonces };
 }
