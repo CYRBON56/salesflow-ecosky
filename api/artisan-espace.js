@@ -417,7 +417,10 @@ export default async function handler(req, res) {
           direct = true;
         } catch (e) { erreur = "Google Ads momentanément indisponible"; console.error("pub artisan:", e.message); }
       }
-      if (!annonces.length && artisan.annonce) annonces = [artisan.annonce];
+      if (!annonces.length && artisan.annonce) {
+        const { meta, ...g } = artisan.annonce;
+        annonces = [{ ...g, id: g.statut === "BROUILLON" ? "brouillon" : g.id, groupe: g.groupe || "" }];
+      }
       motsCles = motsCles.filter((k) => k.statut !== "REMOVED").sort((x, y) => y.clics - x.clics || y.impressions - x.impressions)
         .map((k) => ({ ...k, cout: k.cout == null ? null : affiche(k.cout) }));
       if (!motsCles.length) {
@@ -429,9 +432,28 @@ export default async function handler(req, res) {
 
     // 17/12/2026 : annonces Facebook / Instagram de l'artisan (liste, pause/relance, modification du texte)
     if (b.action === "meta_annonces") {
-      if (!artisan.meta_campaign_id) return res.json({ ok: true, annonces: [] });
+      if (!artisan.meta_campaign_id) {
+        // 17/12/2026 : annonce Facebook préparée dans l'appli, pas encore publiée
+        const m = artisan.annonce && artisan.annonce.meta;
+        return res.json({ ok: true, annonces: m ? [{ id: "brouillon", statut: "BROUILLON", texte: m.texte, titre: m.titre, description: m.description || "", bouton: m.bouton || "GET_QUOTE", image: m.image || "", impressions: 0, clics: 0 }] : [] });
+      }
       try { return res.json({ ok: true, annonces: await annoncesMeta(artisan.meta_campaign_id) }); }
       catch (e) { console.error("meta_annonces:", e.message); return res.json({ ok: true, annonces: [], erreur: "Facebook momentanément indisponible" }); }
+    }
+    if (b.action === "meta_modifier" && b.ad_id === "brouillon" && artisan.annonce && artisan.annonce.meta && !artisan.meta_campaign_id) {
+      const texte = String(b.texte || "").trim().slice(0, 1500), titre = String(b.titre || "").trim().slice(0, 80), description = String(b.description || "").trim().slice(0, 120);
+      if (!texte || !titre) return res.status(400).json({ ok: false, erreur: "Texte et titre obligatoires" });
+      const annonce = { ...artisan.annonce, meta: { ...artisan.annonce.meta, texte, titre, description } };
+      await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ annonce }) });
+      return res.json({ ok: true, brouillon: true });
+    }
+    if (b.action === "annonce_modifier" && b.annonce_id === "brouillon" && artisan.annonce && artisan.annonce.statut === "BROUILLON") {
+      const titres = (Array.isArray(b.titres) ? b.titres : []).map((t) => String(t).trim()).filter(Boolean).slice(0, 15);
+      const descriptions = (Array.isArray(b.descriptions) ? b.descriptions : []).map((t) => String(t).trim()).filter(Boolean).slice(0, 4);
+      if (titres.length < 3 || descriptions.length < 2) return res.status(400).json({ ok: false, erreur: "Il faut au moins 3 titres et 2 textes." });
+      if (titres.some((t) => [...t].length > 30) || descriptions.some((t) => [...t].length > 90)) return res.status(400).json({ ok: false, erreur: "Titres : 30 caractères maximum. Textes : 90 caractères maximum." });
+      await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ annonce: { ...artisan.annonce, titres, descriptions } }) });
+      return res.json({ ok: true, brouillon: true });
     }
     if (b.action === "meta_statut" || b.action === "meta_modifier") {
       const adId = String(b.ad_id || "");

@@ -356,7 +356,7 @@
   <h2>Comment ça marche ?</h2>
   <div style="font-size:15px;line-height:1.55;max-height:70vh;overflow:auto">
     <p><b>1. Votre site vitrine</b><br>Nous créons votre site avec votre nom, votre métier et votre ville. Les clients y trouvent vos prestations et vous demandent un devis. <a href="#" id="lienVitrine" target="_blank">Voir mon site</a></p>
-    <p><b>2. On vous amène des clients</b><br>Une intelligence artificielle prépare vos annonces sur Google, Facebook et Instagram, dans votre secteur. Les personnes intéressées arrivent sur votre site et remplissent la demande de devis.</p>
+    <p><b>2. On vous amène des clients</b><br>Vos annonces Google, Facebook et Instagram sont déjà écrites dans l'appli (onglet Annonce) : relisez-les et modifiez tout ce que vous voulez. Rien n'est publié tant que vous ne lancez pas votre publicité. Zone de départ : 30 km autour de chez vous, que vous pouvez passer à 50, 60, 70 km ou plus dans Réglages. Les personnes intéressées arrivent sur votre site et remplissent la demande de devis.</p>
     <p><b>3. Vous recevez chaque contact</b><br>Par SMS et ici, dans l'onglet Contacts : nom, téléphone, commune, projet. Vous rappelez, vous faites votre devis.</p>
     <p><b>4. Vous gardez la main</b><br>Vous choisissez votre budget, vous modifiez vos annonces, vous mettez en pause ou arrêtez quand vous voulez. Vous voyez vos concurrents et un compte rendu régulier.</p>
     <p><b>5. Combien de contacts ?</b><br>À titre indicatif, avec un budget de 150 €, on compte en moyenne entre 5 et 8 demandes de contact. C'est une moyenne, pas une garantie : ça dépend de votre métier, de votre secteur et de la saison.</p>
@@ -653,7 +653,7 @@ async function chargerPub() {
     S.pubCharge = true;
     $("annonces").innerHTML = (j.erreur ? '<p class="err">' + esc(j.erreur) + '</p>' : "") + (j.annonces.length ? j.annonces.map(function (a) {
       var titres = (a.titres || []).slice(0, 3).join(" | "), desc = (a.descriptions || []).slice(0, 2).join(" ");
-      var etat = a.statut === "ENABLED" ? "🟢 en ligne" : a.statut === "PAUSED" ? "⏸️ en pause" : "";
+      var etat = a.statut === "ENABLED" ? "🟢 en ligne" : a.statut === "PAUSED" ? "⏸️ en pause" : a.statut === "BROUILLON" ? "📝 prête, pas encore en ligne" : "";
       if (a.validation === "DISAPPROVED") etat += " · ❌ refusée par Google";
       return '<div style="border:1px solid #e3e1db;border-radius:10px;padding:12px;margin-bottom:10px">' +
         (a.groupe ? '<div style="font-weight:700;margin-bottom:4px">' + esc(a.groupe) + '</div>' : "") +
@@ -667,6 +667,8 @@ async function chargerPub() {
         '</div>';
     }).join("") : '<div class="vide">Votre annonce est en cours de préparation. Elle apparaîtra ici dès sa mise en ligne.</div>');
     S.annonces = j.annonces;
+    var ar = S.data && S.data.artisan;
+    if (ar) $("annonces").insertAdjacentHTML("beforeend", '<p class="detail" style="margin-top:4px">📍 Zone de diffusion : ' + esc(ar.rayon_km || 30) + " km autour de " + esc(ar.zone || "chez vous") + ". Vous pouvez passer à 50, 60, 70 km ou plus dans Réglages. Tout est modifiable : textes, mots-clés, zone et budget.</p>");
     $("motsCles").innerHTML = j.motsCles.length ? '<table><tr><th>Mot-clé</th><th>Affich.</th><th>Clics</th><th>Coût</th></tr>' + j.motsCles.map(function (k) {
       var n = function (v) { return v == null ? "–" : Number(v).toLocaleString("fr-FR"); };
       return "<tr><td>" + esc(k.texte) + "</td><td>" + n(k.impressions) + "</td><td>" + n(k.clics) + "</td><td>" + (k.cout == null ? "–" : euro(k.cout)) + "</td></tr>";
@@ -685,16 +687,17 @@ async function chargerMeta() {
     var boutons = { GET_QUOTE: "Obtenir un devis", LEARN_MORE: "En savoir plus", CONTACT_US: "Nous contacter", CALL_NOW: "Appeler", SIGN_UP: "S'inscrire" };
     $("metaAnnonces").innerHTML = (j.erreur ? '<p class="err">' + esc(j.erreur) + '</p>' : "") + j.annonces.map(function (a) {
       var actif = a.statut === "ACTIVE";
-      var etat = !actif ? "⏸️ en pause" : a.diffusion === "ACTIVE" ? "🟢 en ligne" : /REVIEW|PENDING/.test(a.diffusion) ? "🕒 en vérification par Facebook" : a.diffusion === "DISAPPROVED" ? "❌ refusée par Facebook" : "🟢 en ligne";
+      var brouillon = a.statut === "BROUILLON";
+      var etat = brouillon ? "📝 prête, pas encore en ligne" : !actif ? "⏸️ en pause" : a.diffusion === "ACTIVE" ? "🟢 en ligne" : /REVIEW|PENDING/.test(a.diffusion) ? "🕒 en vérification par Facebook" : a.diffusion === "DISAPPROVED" ? "❌ refusée par Facebook" : "🟢 en ligne";
       return '<div style="border:1px solid #e3e1db;border-radius:10px;overflow:hidden;margin-bottom:12px;background:#fff">' +
         '<div style="padding:10px 12px 6px"><div class="detail" style="margin:0">Sponsorisé · ' + etat + '</div></div>' +
         '<div style="padding:0 12px 10px;font-size:14px;white-space:pre-line">' + esc(a.texte) + '</div>' +
         (a.image ? '<img src="' + esc(a.image) + '" alt="" style="width:100%;display:block;max-height:320px;object-fit:cover">' : "") +
         '<div style="display:flex;align-items:center;gap:10px;background:#f0f2f5;padding:10px 12px"><div style="flex:1"><div style="font-weight:700">' + esc(a.titre) + '</div><div class="detail" style="margin:0">' + esc(a.description) + '</div></div>' +
         '<div style="background:#e4e6eb;border-radius:6px;padding:7px 10px;font-weight:700;font-size:13px;white-space:nowrap">' + esc(boutons[a.bouton] || "En savoir plus") + '</div></div>' +
-        '<div style="padding:10px 12px"><div class="detail" style="margin:0 0 8px">' + a.impressions.toLocaleString("fr-FR") + ' affichages · ' + a.clics.toLocaleString("fr-FR") + ' clics (30 derniers jours)</div>' +
+        '<div style="padding:10px 12px">' + (brouillon ? '<div class="detail" style="margin:0 0 8px">Diffusée sur Facebook et Instagram dès que vous lancez votre publicité.</div>' : '<div class="detail" style="margin:0 0 8px">' + a.impressions.toLocaleString("fr-FR") + ' affichages · ' + a.clics.toLocaleString("fr-FR") + ' clics (30 derniers jours)</div>') +
         '<div style="display:flex;gap:8px"><button class="sec" style="flex:1" data-meta-modif="' + esc(a.id) + '">✏️ Modifier</button>' +
-        '<button class="sec" style="flex:1" data-meta-statut="' + esc(a.id) + '" data-actif="' + (actif ? "0" : "1") + '">' + (actif ? "⏸️ Mettre en pause" : "▶️ Relancer") + '</button></div></div></div>';
+        (brouillon ? "" : '<button class="sec" style="flex:1" data-meta-statut="' + esc(a.id) + '" data-actif="' + (actif ? "0" : "1") + '">' + (actif ? "⏸️ Mettre en pause" : "▶️ Relancer") + '</button>') + '</div></div></div>';
     }).join("");
   } catch (e) { $("metaCarte").classList.add("hidden"); }
 }
@@ -725,7 +728,7 @@ $("metaEnregistrer").addEventListener("click", async function () {
   b.disabled = true; b.textContent = "Enregistrement…";
   var j = await api("meta_modifier", { ad_id: S.metaEnCours.id, texte: $("metaTexte").value, titre: $("metaTitre").value, description: $("metaDesc").value });
   b.disabled = false; b.textContent = "Enregistrer";
-  if (j.ok) { $("metaMsg").className = "ok"; $("metaMsg").textContent = j.attente ? "Demande envoyée à Skyeco : votre modification sera vérifiée puis publiée. Vous recevrez un SMS." : "Annonce modifiée. Facebook la revérifie (quelques heures)."; setTimeout(function () { $("dlgMeta").close(); chargerMeta(); }, 3000); }
+  if (j.ok) { $("metaMsg").className = "ok"; $("metaMsg").textContent = j.brouillon ? "Annonce enregistrée." : j.attente ? "Demande envoyée à Skyeco : votre modification sera vérifiée puis publiée. Vous recevrez un SMS." : "Annonce modifiée. Facebook la revérifie (quelques heures)."; setTimeout(function () { $("dlgMeta").close(); chargerMeta(); }, 3000); }
   else { $("metaMsg").className = "err"; $("metaMsg").textContent = j.erreur || "Échec de la modification."; }
 });
 
@@ -948,7 +951,7 @@ $("annAnnuler").onclick = function () { $("dlgAnnonce").close(); };
 $("annEnregistrer").onclick = async function () {
   var v = compterAnnonce(); this.disabled = true; $("annMsg").className = ""; $("annMsg").textContent = "Envoi à Google…";
   var j = await api("annonce_modifier", { annonce_id: S.annonceEnCours.id, titres: v.titres, descriptions: v.descriptions });
-  if (j.ok) { $("annMsg").className = "ok"; $("annMsg").textContent = j.attente ? "Demande envoyée à Skyeco : votre modification sera vérifiée puis publiée. Vous recevrez un SMS." : "Annonce modifiée. Google la revérifie (quelques heures)."; S.pubCharge = false; setTimeout(function () { $("dlgAnnonce").close(); chargerPub(); }, 3000); }
+  if (j.ok) { $("annMsg").className = "ok"; $("annMsg").textContent = j.brouillon ? "Annonce enregistrée." : j.attente ? "Demande envoyée à Skyeco : votre modification sera vérifiée puis publiée. Vous recevrez un SMS." : "Annonce modifiée. Google la revérifie (quelques heures)."; S.pubCharge = false; setTimeout(function () { $("dlgAnnonce").close(); chargerPub(); }, 3000); }
   else { $("annMsg").className = "err"; $("annMsg").textContent = j.erreur || "Erreur, réessayez."; this.disabled = false; }
 };
 
