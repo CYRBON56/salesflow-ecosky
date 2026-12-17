@@ -248,6 +248,7 @@
     <div class="card">
       <h2>Approvisionner</h2>
       <div id="choixMontants" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px"></div>
+      <p class="detail" style="margin:-4px 0 10px">À titre indicatif, 150 € HT amènent en moyenne 5 à 8 demandes de devis (ce n'est pas une garantie). Ou choisissez un autre montant :</p>
       <label>Montant HT (€)<input id="montant" type="number" min="50" step="10" value="150"></label>
       <div id="montantTtc" style="font-size:17px;margin-top:-4px"></div>
       <button class="big" id="btnAppro" style="margin-top:12px">Approvisionner</button>
@@ -796,6 +797,7 @@ function marquerChoix() {
 function afficherChoix() {
   var liens = (S.data && S.data.artisan && S.data.artisan.liens_paiement) || {};
   var montants = Object.keys(liens).map(Number).sort(function (a, b) { return a - b; });
+  if (!montants.length) montants = [150, 300, 500]; // 17/12/2026 : choix proposés par défaut
   $("choixMontants").innerHTML = montants.map(function (m) {
     return '<button type="button" class="sec" data-montant="' + m + '" style="padding:10px 4px"><b style="font-size:17px">' + m + ' € HT</b><div class="detail" style="margin:2px 0 0">' + euro(m * 1.2) + ' TTC</div></button>';
   }).join("");
