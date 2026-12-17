@@ -244,7 +244,7 @@ export async function etatRecommande(orderId, commandeId = null) {
   if (!r.ok) throw new Error(`Suivi LReL ${r.status} ${JSON.stringify(r.data).slice(0, 300)}`);
   const d = r.data || {};
   return {
-    statut: d.order_status?.status || null,
+    statut: d.order_status?.status || d.order_status?.status_code || null,
     libelle: d.order_status?.status_label || null,
     plis: (d.letters || []).map((l) => ({ statut: l.status_code, numero_suivi: l.smartdata?.item_id })),
   };
