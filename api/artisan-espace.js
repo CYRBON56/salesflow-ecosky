@@ -194,6 +194,45 @@ async function demanderValidation(req, artisan, m) {
 &nbsp; <a href="${base}&ok=0" style="background:#b42318;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">❌ Refuser</a></p>` });
 }
 
+// 17/12/2026 : invitations — fiche pré-remplie en brouillon (prospect), ouverte par lien personnel (SMS)
+async function invitation(req, res, b) {
+  const token = String(b.token || "").trim();
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return res.status(400).json({ ok: false, erreur: "Lien invalide." });
+  const ip = ipDe(req);
+  if ((await nbEssais("invitation_ip", ip, 15)) >= 30) return res.status(429).json({ ok: false, erreur: "Trop d'essais. Réessayez plus tard." });
+  const rows = await sb(`artisans_clients?invitation_token=eq.${encodeURIComponent(token)}&select=id,slug,entreprise,telephone,actif,invitation_vue_le,zone,metiers`);
+  const a = rows && rows[0];
+  if (!a) { await noterEssai("invitation_ip", ip); return res.status(404).json({ ok: false, erreur: "Ce lien n'est plus valable. Appelez-nous au 06 45 68 83 94." }); }
+
+  if (b.action === "invitation_info") {
+    if (!a.invitation_vue_le && !b.apercu) {
+      await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ invitation_vue_le: new Date().toISOString() }) });
+      await envoyerMail({ to: EMAIL_RMS, subject: `👀 Invitation ouverte : ${a.entreprise}`, html: `<p><b>${esc(a.entreprise)}</b> (${esc(a.telephone || "")}) vient d'ouvrir sa page de présentation Skyeco.</p>` });
+    }
+    return res.json({ ok: true, entreprise: a.entreprise, slug: a.slug, ville: a.zone || "" });
+  }
+
+  if (b.action === "invitation_rappel") {
+    const creneau = String(b.creneau || "").slice(0, 80);
+    const tel = String(b.telephone || a.telephone || "").slice(0, 30);
+    await envoyerMail({ to: EMAIL_RMS, subject: `📞 Visio demandée : ${a.entreprise}`,
+      html: `<p><b>${esc(a.entreprise)}</b> souhaite une visio de présentation.</p><p>Créneau : <b>${esc(creneau || "non précisé")}</b><br>Téléphone : ${esc(tel)}</p>` });
+    try { if (process.env.TWILIO_TO_NUMBER) await sendSms(process.env.TWILIO_TO_NUMBER, `Skyeco : visio demandée par ${a.entreprise} (${tel}) — ${creneau || "créneau libre"}`); } catch (_) {}
+    return res.json({ ok: true });
+  }
+
+  if (b.action === "invitation_activer") {
+    const code = String(b.code_nouveau || "").trim();
+    if (code.length < 8) return res.status(400).json({ ok: false, erreur: "Le code doit faire au moins 8 caractères." });
+    await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({
+      code_acces: hashCode(a.slug, code), actif: true, prospect: false, invitation_token: null, invitation_activee_le: new Date().toISOString(),
+    }) });
+    await envoyerMail({ to: EMAIL_RMS, subject: `🎉 Nouvel espace activé : ${a.entreprise}`, html: `<p><b>${esc(a.entreprise)}</b> (${esc(a.telephone || "")}) a activé son espace artisan (identifiant <b>${esc(a.slug)}</b>).</p>` });
+    return res.json({ ok: true, slug: a.slug });
+  }
+  return res.status(400).json({ ok: false });
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ ok: false });
@@ -201,6 +240,7 @@ export default async function handler(req, res) {
   try {
     // 17/12/2026 : code oublié → code à usage unique par SMS (avant connexion)
     if (b.action === "reset_demander" || b.action === "reset_valider") return await reinitialisation(req, res, b);
+    if (["invitation_info", "invitation_rappel", "invitation_activer"].includes(b.action)) return await invitation(req, res, b);
 
     // 17/12/2026 : anti force brute — 5 échecs par identifiant / 20 par adresse IP sur 15 minutes
     const ip = ipDe(req), slugEssai = String(b.slug || "").toLowerCase().slice(0, 60);

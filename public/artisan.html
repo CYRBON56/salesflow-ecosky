@@ -89,6 +89,17 @@
 
 <main>
   <div id="installer"><span>📲 Installez l'appli sur votre téléphone</span><button id="btnInstaller" type="button">Installer</button></div>
+  <!-- Activation d'un espace pré-rempli (lien d'invitation) -->
+  <section id="vActivation" class="card hidden">
+    <h2 id="actTitre">Bienvenue</h2>
+    <p style="font-size:15px">Votre espace est déjà prêt avec les informations de votre entreprise. Il ne reste qu'à choisir votre code d'accès.</p>
+    <p style="font-size:15px">Votre identifiant : <b id="actSlug"></b> (notez-le)</p>
+    <label>Choisissez votre code (8 caractères minimum)<input id="actCode" type="password" autocomplete="new-password"></label>
+    <label>Confirmez le code<input id="actCode2" type="password" autocomplete="new-password"></label>
+    <button class="big" id="btnActiver">Activer mon espace</button>
+    <div id="actMsg"></div>
+    <p class="detail" style="margin-top:10px">Rien n'est publié et rien n'est payant sans votre accord. Les devis sont offerts 30 jours, la recherche de clients ne démarre que quand vous le décidez.</p>
+  </section>
   <!-- Connexion -->
   <section id="vConnexion" class="card">
     <h2>Connexion</h2>
@@ -952,6 +963,31 @@ $("btnEssai").onclick = async function () {
 };
 $("btnNouveauDevis").onclick = function () { var id = $("devisClient").value; if (!id) { $("devisMsg").className = "err"; $("devisMsg").textContent = "Choisissez d'abord un client."; return; } ouvrirDevis(id); };
 $("btnAboDevis").onclick = function () { sAbonner(); };
+
+// ---------- Activation par lien d'invitation ----------
+(async function () {
+  var inv = new URLSearchParams(location.search).get("invitation");
+  if (!inv) return;
+  var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invitation_info", token: inv, apercu: true }) });
+  var j = await r.json().catch(function () { return { ok: false }; });
+  if (!j.ok) { $("errConnexion").textContent = j.erreur || "Ce lien n'est plus valable : connectez-vous avec votre identifiant."; return; }
+  $("vConnexion").classList.add("hidden"); $("vActivation").classList.remove("hidden");
+  $("actTitre").textContent = "Bienvenue " + j.entreprise; $("actSlug").textContent = j.slug;
+  $("btnActiver").onclick = async function () {
+    var c1 = $("actCode").value.trim(), c2 = $("actCode2").value.trim();
+    $("actMsg").className = "err";
+    if (c1.length < 8) { $("actMsg").textContent = "Le code doit faire au moins 8 caractères."; return; }
+    if (c1 !== c2) { $("actMsg").textContent = "Les deux codes ne sont pas identiques."; return; }
+    this.disabled = true;
+    var r2 = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invitation_activer", token: inv, code_nouveau: c1 }) });
+    var k = await r2.json().catch(function () { return { ok: false }; });
+    this.disabled = false;
+    if (!k.ok) { $("actMsg").textContent = k.erreur || "Activation impossible, réessayez."; return; }
+    history.replaceState(null, "", location.pathname);
+    $("vActivation").classList.add("hidden");
+    $("slug").value = k.slug; $("code").value = c1; connexion();
+  };
+})();
 
 // ---------- Assistant (89 € HT/mois, devis compris) ----------
 function majAssistant(ab) {
