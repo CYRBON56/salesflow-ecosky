@@ -155,7 +155,7 @@ $("lire").onclick = function () { $("video").play(); };
   $("nomAppli").textContent = j.entreprise;
   $("titreAnnonce").textContent = j.entreprise + " – " + (MOTS[info.metier] || "Artisan").replace(/^./, function (c) { return c.toUpperCase(); }) + (info.ville ? " " + info.ville : "");
   $("texteAnnonce").textContent = "Artisan local. Devis gratuit, réponse rapide. Appelez ou demandez votre devis en ligne.";
-  $("projetNotif").textContent = "Projet : " + (PROJETS[info.metier] || "travaux").toLowerCase() + (info.ville ? " à " + info.ville : "");
+  $("projetNotif").textContent = "Projet : " + (PROJETS[info.metier] || "travaux").toLowerCase() + (info.ville ? " " + (/^Les /.test(info.ville) ? "aux " + info.ville.slice(4) : /^Le /.test(info.ville) ? "au " + info.ville.slice(3) : "à " + info.ville) : "");
   $("projetContact").textContent = PROJETS[info.metier] || "Travaux";
   $("cadreVitrine").src = "/vitrine.html?s=" + encodeURIComponent(j.slug) + "&t=" + encodeURIComponent(token);
 })();
