@@ -200,16 +200,16 @@ async function invitation(req, res, b) {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return res.status(400).json({ ok: false, erreur: "Lien invalide." });
   const ip = ipDe(req);
   if ((await nbEssais("invitation_ip", ip, 15)) >= 30) return res.status(429).json({ ok: false, erreur: "Trop d'essais. Réessayez plus tard." });
-  const rows = await sb(`artisans_clients?invitation_token=eq.${encodeURIComponent(token)}&select=id,slug,entreprise,telephone,actif,invitation_vue_le,zone,metiers`);
+  const rows = await sb(`artisans_clients?invitation_token=eq.${encodeURIComponent(token)}&select=id,slug,entreprise,telephone,actif,invitation_vue_le,zone,metiers,invitation_video`);
   const a = rows && rows[0];
   if (!a) { await noterEssai("invitation_ip", ip); return res.status(404).json({ ok: false, erreur: "Ce lien n'est plus valable. Appelez-nous au 06 45 68 83 94." }); }
 
   if (b.action === "invitation_info") {
     if (!a.invitation_vue_le && !b.apercu) {
       await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ invitation_vue_le: new Date().toISOString() }) });
-      await envoyerMail({ to: EMAIL_RMS, subject: `👀 Invitation ouverte : ${a.entreprise}`, html: `<p><b>${esc(a.entreprise)}</b> (${esc(a.telephone || "")}) vient d'ouvrir sa page de présentation Skyeco.</p>` });
+      await envoyerMail({ to: EMAIL_RMS, subject: `👀 Invitation ouverte : ${a.entreprise}`, html: `<p><b>${esc(a.entreprise)}</b> (${esc(a.telephone || "")}) vient d'ouvrir sa page de présentation Skyeco (vidéo ${a.invitation_video === "b" ? "B" : "A"}).</p>` });
     }
-    return res.json({ ok: true, entreprise: a.entreprise, slug: a.slug, ville: a.zone || "" });
+    return res.json({ ok: true, entreprise: a.entreprise, slug: a.slug, ville: a.zone || "", video: a.invitation_video === "b" ? "b" : "a" });
   }
 
   if (b.action === "invitation_rappel") {
@@ -227,7 +227,7 @@ async function invitation(req, res, b) {
     await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({
       code_acces: hashCode(a.slug, code), actif: true, prospect: false, invitation_token: null, invitation_activee_le: new Date().toISOString(),
     }) });
-    await envoyerMail({ to: EMAIL_RMS, subject: `🎉 Nouvel espace activé : ${a.entreprise}`, html: `<p><b>${esc(a.entreprise)}</b> (${esc(a.telephone || "")}) a activé son espace artisan (identifiant <b>${esc(a.slug)}</b>).</p>` });
+    await envoyerMail({ to: EMAIL_RMS, subject: `🎉 Nouvel espace activé : ${a.entreprise}`, html: `<p><b>${esc(a.entreprise)}</b> (${esc(a.telephone || "")}) a activé son espace artisan (identifiant <b>${esc(a.slug)}</b>, vidéo ${a.invitation_video === "b" ? "B" : "A"}).</p>` });
     return res.json({ ok: true, slug: a.slug });
   }
   return res.status(400).json({ ok: false });

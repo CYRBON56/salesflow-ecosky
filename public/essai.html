@@ -31,7 +31,7 @@
   <h1 id="titre">Votre application est prête</h1>
   <p class="sous" id="sous">Un message de Cyrille Bon, artisan et fondateur de Skyeco.</p>
 
-  <video id="video" controls playsinline preload="metadata" src="https://wklddwumirkdjkbxvzyj.supabase.co/storage/v1/object/public/videos/pitch-skyeco.mp4"></video>
+  <video id="video" controls playsinline preload="metadata" src="/videos/pitch-skyeco.mp4" poster="/videos/pitch-skyeco.jpg"></video>
 
   <a class="btn principal" id="btnAppli" href="/artisan.html">Découvrir mon application</a>
   <a class="btn second" href="tel:+33645688394">📞 Appeler Cyrille</a>
@@ -62,6 +62,7 @@ async function appel(action, extra) {
   $("btnAppli").href = "/artisan.html?invitation=" + encodeURIComponent(token);
   var j = await appel("invitation_info", { apercu: new URLSearchParams(location.search).get("apercu") === "1" });
   if (j.ok) {
+    if (j.video === "b") { $("video").src = "/videos/pitch-skyeco-b.mp4"; $("video").poster = "/videos/pitch-skyeco-b.jpg"; }
     $("titre").textContent = "Bonjour " + j.entreprise;
     $("sous").textContent = "Votre application Skyeco est prête. Regardez ce message de Cyrille (1 minute).";
   } else if (j.erreur) { $("sous").textContent = j.erreur; }
