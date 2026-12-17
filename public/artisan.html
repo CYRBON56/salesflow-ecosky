@@ -1265,7 +1265,15 @@ function afficherCoachPub(j) {
   h += '<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><div style="min-width:64px;height:64px;border-radius:50%;border:5px solid ' + coul + ';display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px">' + c.score + '</div><p style="margin:0;font-size:15px">' + esc(c.resume) + '</p></div>';
   if (c.objectif) h += '<div style="background:#eef7f0;border-radius:12px;padding:12px;margin:10px 0"><b>🎯 Objectif pour 150 € par mois :</b> ' + esc(c.objectif.demandes) + ' demandes de devis, soit ' + esc(c.objectif.cout_par_demande) + ' par demande.<br><span class="detail">' + esc(c.objectif.explication) + '</span></div>';
   if (c.repartition) h += '<p style="margin:10px 0 4px"><b>Répartition conseillée du budget</b></p><div style="display:flex;height:26px;border-radius:8px;overflow:hidden;font-size:13px;font-weight:700;color:#fff"><div style="width:' + c.repartition.google + '%;background:#1a73e8;display:flex;align-items:center;justify-content:center">Google ' + c.repartition.google + ' %</div><div style="width:' + c.repartition.meta + '%;background:#0866ff99;background:#7b3fe4;display:flex;align-items:center;justify-content:center">Facebook ' + c.repartition.meta + ' %</div></div><p class="detail" style="margin-top:4px">' + esc(c.repartition.pourquoi) + '</p>';
-  if ((c.actions || []).length) h += '<h3 style="font-size:16px;margin:16px 0 6px">✅ Ce qu\'il faut faire</h3>' + c.actions.sort(function (a, b) { return a.priorite - b.priorite; }).map(function (a) { return '<div style="background:#fff;border:1px solid #e3e7e4;border-left:4px solid ' + (a.priorite === 1 ? "#b3261e" : a.priorite === 2 ? "#c77d00" : "#1f7a3f") + ';border-radius:10px;padding:10px 12px;margin-bottom:6px"><b>' + esc(a.titre) + '</b><br><span class="detail">' + esc(a.detail) + '</span></div>'; }).join("");
+  if ((c.actions || []).length) {
+    var ordre = c.actions.map(function (a, i) { return { a: a, i: i }; }).sort(function (x, y) { return x.a.priorite - y.a.priorite; });
+    var reste = c.actions.filter(function (a) { return a.type && a.type !== "info" && !a.fait; }).length;
+    h += '<h3 style="font-size:16px;margin:16px 0 6px">✅ Ce qu\'il faut faire</h3>';
+    if (reste > 1) h += '<button class="big" id="coachToutAppliquer" style="margin-bottom:8px;background:#f5b301;color:#2a1d00">⚡ Appliquer les ' + reste + ' conseils automatiques</button>';
+    h += ordre.map(function (o) { var a = o.a;
+      var bouton = a.type && a.type !== "info" ? (a.fait ? '<span style="color:#1f7a3f;font-weight:700">✓ Appliqué</span>' : '<button data-action="' + o.i + '" style="background:#1f6f43;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700;font-size:14px">Appliquer</button>') : '<span class="detail">👤 À faire par vous</span>';
+      return '<div style="background:#fff;border:1px solid #e3e7e4;border-left:4px solid ' + (a.priorite === 1 ? "#b3261e" : a.priorite === 2 ? "#c77d00" : "#1f7a3f") + ';border-radius:10px;padding:10px 12px;margin-bottom:6px"><b>' + esc(a.titre) + '</b><br><span class="detail">' + esc(a.detail) + '</span><div style="margin-top:8px;display:flex;gap:10px;align-items:center">' + bouton + '<span class="detail" id="actMsg' + o.i + '"></span></div></div>'; }).join("");
+  }
   if ((c.mots_cles || []).length) {
     h += '<h3 style="font-size:16px;margin:16px 0 6px">🔑 Les mots-clés qui rapportent</h3><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="text-align:left;color:#5c6862"><th style="padding:4px">Mot-clé</th><th>Recherches/mois</th><th>Prix du clic</th></tr>' + c.mots_cles.map(function (k) { return '<tr style="border-top:1px solid #eee" title="' + esc(k.pourquoi) + '"><td style="padding:6px 4px">' + esc(k.texte) + (k.type === "EXACT" ? ' <span class="detail">[exact]</span>' : "") + '</td><td>' + (k.recherches != null ? k.recherches : "–") + '</td><td>' + (k.cpc != null ? String(k.cpc).replace(".", ",") + " €" : "–") + '</td></tr>'; }).join("") + '</table></div><button class="big" style="margin-top:8px" data-appliquer="mots_cles">Ajouter ces mots-clés à ma campagne</button>';
   }
@@ -1285,6 +1293,23 @@ function afficherCoachPub(j) {
       } catch (e) { b.disabled = false; }
     };
   });
+  async function appliquer(b) {
+    var i = b.getAttribute("data-action"); b.disabled = true; b.textContent = "…";
+    try { var r = await api("coach_pub_action", { index: Number(i) });
+      $("actMsg" + i).textContent = r.message || r.erreur || "";
+      if (r.ok) { b.outerHTML = '<span style="color:#1f7a3f;font-weight:700">✓ Appliqué</span>'; if (j.coach.actions[i]) j.coach.actions[i].fait = true; }
+      else { b.disabled = false; b.textContent = "Réessayer"; }
+      return r.ok;
+    } catch (e) { b.disabled = false; b.textContent = "Réessayer"; return false; }
+  }
+  Array.prototype.forEach.call($("coachPub").querySelectorAll("[data-action]"), function (b) { b.onclick = function () { appliquer(b); }; });
+  var tout = $("coachToutAppliquer");
+  if (tout) tout.onclick = async function () {
+    tout.disabled = true; tout.textContent = "Application en cours…";
+    var bs = Array.prototype.slice.call($("coachPub").querySelectorAll("[data-action]")), ok = 0;
+    for (var k = 0; k < bs.length; k++) if (await appliquer(bs[k])) ok++;
+    tout.textContent = "✓ " + ok + " conseil(s) appliqué(s)";
+  };
   var m = $("coachPubMaj"); if (m) m.onclick = function (e) { e.preventDefault(); lancerCoachPub(true); };
 }
 async function lancerCoachPub(actualiser) {

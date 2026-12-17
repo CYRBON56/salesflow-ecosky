@@ -68,8 +68,21 @@ Après tes éventuelles recherches web, n'écris AUCUN texte d'analyse : répond
 "exclure":["gratuit","emploi"],
 "titres":["≤30 caractères", "…"],"descriptions":["≤90 caractères","…"],
 "meta":{"texte":"","titre":"≤40 caractères","format":"Formulaire instantané","ciblage":""},
-"actions":[{"titre":"","detail":"","priorite":1}]}`;
+"actions":[{"titre":"","detail":"","priorite":1,"type":"exclure","params":{}}]}
 
+CHAQUE ACTION a un "type" qui permet de l'appliquer automatiquement d'un clic. Types possibles et leurs "params" :
+- "mots_cles" : ajouter des mots-clés → {"mots":[{"texte":"devis terrassement","type":"EXACT"}]}
+- "exclure" : ajouter des mots exclus → {"mots":["emploi","tuto"]}
+- "pause_mots_cles" : mettre en pause des mots-clés EXISTANTS (texte exact tiré de google_mots_cles) → {"mots":["tranchée"]}
+- "rayon" : changer le rayon de diffusion → {"km":30} (entre 10 et 100)
+- "horaires" : heures de diffusion Google → {"jours":[1,2,3,4,5,6],"debut":7,"fin":20} (1 = lundi … 7 = dimanche, heures entières 0–24)
+- "annonce_google" : remplacer les textes de l'annonce Google → {"titres":[3 à 15 titres ≤30 car., sans « ! »],"descriptions":[2 à 4 textes ≤90 car.]}
+- "pause_annonce_meta" : mettre en pause une annonce Facebook (id tiré de meta_annonces) → {"id":"123"}
+- "texte_meta" : remplacer le texte d'une annonce Facebook (id tiré de meta_annonces) → {"id":"123","texte":"","titre":"≤40 car."}
+- "info" : conseil que l'artisan doit faire lui-même (rappeler vite, avis Google, budget, formulaire instantané à créer…) → {}
+N'utilise pas d'autre type. Pour une campagne pas encore en ligne, n'utilise que mots_cles, exclure, rayon, annonce_google, texte_meta (sans id) et info.`;
+
+export const TYPES = ["mots_cles", "exclure", "pause_mots_cles", "rayon", "horaires", "annonce_google", "pause_annonce_meta", "texte_meta", "info"];
 function nombre(x) { const n = Number(x); return Number.isFinite(n) ? n : null; }
 
 export async function auditPub(artisan) {
@@ -98,7 +111,7 @@ export async function auditPub(artisan) {
   }
   // Chiffres réels Meta
   if (artisan.meta_campaign_id) {
-    t.push(annoncesMeta(artisan.meta_campaign_id, "maximum").then((a) => { donnees.meta_30j = a.map((x) => ({ texte: x.texte.slice(0, 200), impressions: x.impressions, clics_vers_site: x.clics, statut: x.diffusion })); }).catch((e) => console.error("coach-pub meta:", e.message)));
+    t.push(annoncesMeta(artisan.meta_campaign_id, "maximum").then((a) => { donnees.meta_annonces = a.map((x) => ({ id: x.id, titre: x.titre, texte: x.texte.slice(0, 200), impressions: x.impressions, clics_vers_site: x.clics, statut: x.diffusion })); }).catch((e) => console.error("coach-pub meta:", e.message)));
   }
   // Demandes de devis reçues (30 jours)
   t.push(sb(`artisan_contacts?artisan_id=eq.${artisan.id}&created_at=gte.${new Date(Date.now() - 30 * 86400000).toISOString()}&select=source`).then((r) => {
@@ -138,6 +151,7 @@ export async function auditPub(artisan) {
     titres: (o.titres || []).map((x) => String(x)).filter((x) => [...x].length <= 30).slice(0, 15),
     descriptions: (o.descriptions || []).map((x) => String(x)).filter((x) => [...x].length <= 90).slice(0, 4),
     meta: { texte: court(o.meta?.texte, 800), titre: court(o.meta?.titre, 40), format: court(o.meta?.format, 60), ciblage: court(o.meta?.ciblage, 900) },
-    actions: (o.actions || []).slice(0, 8).map((a) => ({ titre: court(a.titre, 120), detail: court(a.detail, 900), priorite: [1, 2, 3].includes(a.priorite) ? a.priorite : 2 })),
+    actions: (o.actions || []).slice(0, 10).map((a) => ({ titre: court(a.titre, 120), detail: court(a.detail, 900), priorite: [1, 2, 3].includes(a.priorite) ? a.priorite : 2,
+      type: TYPES.includes(a.type) ? a.type : "info", params: a.params && typeof a.params === "object" ? a.params : {} })),
   };
 }

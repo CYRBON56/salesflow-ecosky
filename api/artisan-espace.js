@@ -8,7 +8,7 @@ import { annoncesMeta, annonceDeLaCampagne, statutAnnonceMeta, modifierAnnonceMe
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
 import { analyseCoach } from "./_coach.js";
 import { auditPub } from "./_coach-pub.js";
-import { ajouterMotsCles } from "./_google-ads.js";
+import { ajouterMotsCles, pauserMotsCles, horairesDiffusion } from "./_google-ads.js";
 import { GRILLES, grillePourMetier } from "./_prix-metiers.js";
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
@@ -539,6 +539,91 @@ export default async function handler(req, res) {
         return res.json({ ok: true, message: "Vos annonces Google et Facebook en brouillon reprennent maintenant les textes du coach." });
       }
       return res.status(400).json({ ok: false });
+    }
+
+    if (b.action === "coach_pub_action") {
+      // 17/12/2026 : applique d'un clic une action conseillée par le coach pub
+      const c = artisan.coach_pub, i = Number(b.index);
+      const a = c && Array.isArray(c.actions) ? c.actions[i] : null;
+      if (!a || a.type === "info") return res.status(400).json({ ok: false, erreur: "Cette action se fait par vous-même." });
+      if (a.fait) return res.json({ ok: true, message: "Déjà appliqué." });
+      const p = a.params || {}, enGoogle = !!(artisan.google_campaign && googleAdsConfigure()), compte = enGoogle ? compteAds(artisan) : null;
+      const liste = (x) => (Array.isArray(x) ? x : []).map((m) => (typeof m === "object" && m ? m : { texte: m })).map((m) => ({ texte: String(m.texte || "").trim().toLowerCase().slice(0, 80), type: m.type === "EXACT" ? "EXACT" : "PHRASE" })).filter((m) => m.texte).slice(0, 40);
+      const maj = {};
+      let message = "";
+      try {
+        if (a.type === "mots_cles") {
+          const mots = liste(p.mots); if (!mots.length) throw new Error("Aucun mot-clé.");
+          const deja = String(artisan.mots_cles_plus || "").split(/[,\n]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+          const nouveaux = mots.filter((m) => !deja.includes(m.texte));
+          if (enGoogle && nouveaux.length) await ajouterMotsCles(compte, nouveaux);
+          maj.mots_cles_plus = [...deja, ...nouveaux.map((m) => m.texte)].join(", ");
+          message = `${nouveaux.length} mot(s)-clé(s) ajouté(s).`;
+        } else if (a.type === "exclure") {
+          const mots = liste(p.mots).map((m) => m.texte); if (!mots.length) throw new Error("Aucun mot.");
+          const deja = String(artisan.mots_cles_moins || "").split(/[,\n]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+          const nouveaux = mots.filter((m) => !deja.includes(m));
+          if (enGoogle && nouveaux.length) await ajouterNegatifs(compte, nouveaux);
+          maj.mots_cles_moins = [...deja, ...nouveaux].join(", ");
+          message = `${nouveaux.length} mot(s) exclu(s).`;
+        } else if (a.type === "pause_mots_cles") {
+          const mots = liste(p.mots).map((m) => m.texte);
+          if (!enGoogle) throw new Error("Votre campagne Google n'est pas en ligne.");
+          const n = await pauserMotsCles(compte, mots);
+          const deja = String(artisan.mots_cles_plus || "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+          maj.mots_cles_plus = deja.filter((x) => !mots.includes(x.toLowerCase())).join(", ");
+          message = `${n} mot(s)-clé(s) mis en pause.`;
+        } else if (a.type === "rayon") {
+          const km = Math.round(Number(p.km));
+          if (!(km >= 10 && km <= 100)) throw new Error("Rayon non valide.");
+          if (enGoogle) await majRayon(compte, km, artisan.rayon_km);
+          maj.rayon_km = km;
+          if (artisan.annonce && !artisan.google_campaign) maj.annonce = JSON.parse(JSON.stringify(artisan.annonce).replace(/\b\d{2,3} km\b/g, `${km} km`));
+          message = `Rayon passé à ${km} km.`;
+        } else if (a.type === "horaires") {
+          const jours = [...new Set((p.jours || []).map(Number).filter((j) => j >= 1 && j <= 7))];
+          const debut = Math.round(Number(p.debut)), fin = Math.round(Number(p.fin));
+          if (!jours.length || !(debut >= 0 && fin <= 24 && fin > debut)) throw new Error("Horaires non valides.");
+          if (!enGoogle) throw new Error("Votre campagne Google n'est pas en ligne.");
+          await horairesDiffusion(compte, jours, debut, fin);
+          message = `Diffusion Google de ${debut} h à ${fin} h, ${jours.length} jour(s) par semaine.`;
+        } else if (a.type === "annonce_google") {
+          const v = verifierTextesAnnonce(p.titres, p.descriptions);
+          if (v.erreurs.length) throw new Error(v.erreurs[0]);
+          if (enGoogle) {
+            const ads = (await annoncesActives(compte)).filter((x) => x.statut === "ENABLED");
+            if (!ads.length) throw new Error("Aucune annonce Google active.");
+            for (const ad of ads) await modifierAnnonce(compte, ad.id, v.titres, v.descriptions);
+            message = `${ads.length} annonce(s) Google mise(s) à jour (Google les revérifie, quelques heures).`;
+          } else {
+            maj.annonce = Object.assign({}, artisan.annonce || {}, { titres: v.titres, descriptions: v.descriptions });
+            message = "Votre annonce Google en brouillon est mise à jour.";
+          }
+        } else if (a.type === "pause_annonce_meta" || a.type === "texte_meta") {
+          if (!artisan.meta_campaign_id) {
+            if (a.type === "pause_annonce_meta") throw new Error("Pas d'annonce Facebook en ligne.");
+            const m = Object.assign({}, (artisan.annonce || {}).meta || {}, { texte: String(p.texte || "").slice(0, 1000), titre: String(p.titre || (artisan.annonce?.meta?.titre) || "").slice(0, 40) });
+            if (!m.texte) throw new Error("Texte vide.");
+            maj.annonce = Object.assign({}, artisan.annonce || {}, { meta: m });
+            message = "Votre annonce Facebook en brouillon est mise à jour.";
+          } else {
+            const adId = String(p.id || "");
+            if (!/^\d{5,25}$/.test(adId) || !(await annonceDeLaCampagne(adId, artisan.meta_campaign_id))) throw new Error("Annonce Facebook introuvable.");
+            if (a.type === "pause_annonce_meta") { await statutAnnonceMeta(adId, false); message = "Annonce Facebook mise en pause."; }
+            else {
+              const ad = (await annoncesMeta(artisan.meta_campaign_id)).find((x) => x.id === adId);
+              if (!ad) throw new Error("Annonce Facebook introuvable.");
+              const texte = String(p.texte || "").slice(0, 1000); if (!texte) throw new Error("Texte vide.");
+              await modifierAnnonceMeta(ad, { texte, titre: String(p.titre || ad.titre).slice(0, 40), description: ad.description });
+              message = "Texte de l'annonce Facebook remplacé (Facebook la revérifie).";
+            }
+          }
+        } else throw new Error("Action inconnue.");
+      } catch (e) { console.error("coach_pub_action", a.type, e.message); return res.status(400).json({ ok: false, erreur: e.message.slice(0, 200) }); }
+      c.actions[i].fait = new Date().toISOString();
+      maj.coach_pub = c;
+      await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify(maj) });
+      return res.json({ ok: true, message });
     }
 
     if (b.action === "annonce_modifier") {

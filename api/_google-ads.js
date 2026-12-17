@@ -407,3 +407,30 @@ export async function termesRecherche(compte) {
     cout: Math.round(Number(r.metrics.costMicros || 0) / 10000) / 100, conversions: Number(r.metrics.conversions || 0) }))
     .sort((a, b) => b.impressions - a.impressions).slice(0, 60);
 }
+
+// 17/12/2026 : met en pause des mots-clés (par leur texte) de la campagne de l'artisan
+export async function pauserMotsCles(compte, textes) {
+  const voulus = new Set((textes || []).map((t) => String(t).trim().toLowerCase()).filter(Boolean));
+  if (!voulus.size) return 0;
+  const rows = await gaql(compte, `
+    SELECT ad_group_criterion.resource_name, ad_group_criterion.keyword.text FROM keyword_view
+    WHERE ad_group_criterion.status = 'ENABLED' AND ad_group_criterion.negative = FALSE${filtre(compte)}`);
+  const operations = rows.filter((r) => voulus.has(String(r.adGroupCriterion?.keyword?.text || "").toLowerCase()))
+    .map((r) => ({ update: { resourceName: r.adGroupCriterion.resourceName, status: "PAUSED" }, updateMask: "status" }));
+  if (!operations.length) return 0;
+  await appel(compte, "adGroupCriteria:mutate", { operations, partialFailure: true });
+  return operations.length;
+}
+
+// 17/12/2026 : heures de diffusion (remplace les plages existantes). jours : 1 = lundi … 7 = dimanche
+export async function horairesDiffusion(compte, jours, debut, fin) {
+  const c = norm(compte);
+  if (!c.campagne) throw new Error("Campagne inconnue.");
+  const NOMS = ["", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
+  const existants = await gaql(c, `SELECT campaign_criterion.resource_name FROM campaign_criterion WHERE campaign_criterion.type = 'AD_SCHEDULE' AND campaign.id = ${c.campagne}`);
+  const camp = `customers/${c.id}/campaigns/${c.campagne}`;
+  const operations = existants.map((r) => ({ remove: r.campaignCriterion.resourceName }));
+  for (const j of jours) operations.push({ create: { campaign: camp, adSchedule: { dayOfWeek: NOMS[j], startHour: debut, startMinute: "ZERO", endHour: fin, endMinute: "ZERO" } } });
+  await appel(c, "campaignCriteria:mutate", { operations });
+  return jours.length;
+}
