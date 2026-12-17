@@ -59,7 +59,7 @@ RÉPARTITION ET OBJECTIF
 Tu peux faire 2 ou 3 recherches web pour voir les annonces et les prix des concurrents du secteur.
 
 Écris en français simple, vouvoiement, phrases courtes, aucun jargon sans explication.
-Termine OBLIGATOIREMENT par un JSON entre <json> et </json>, sans rien après :
+Après tes éventuelles recherches web, n'écris AUCUN texte d'analyse : réponds UNIQUEMENT par le JSON entre <json> et </json> (tout ton audit va dans ses champs) :
 {"score":72,"resume":"2-3 phrases","objectif":{"budget":150,"demandes":"6 à 10","cout_par_demande":"15 à 25 €","explication":""},
 "repartition":{"google":40,"meta":60,"pourquoi":""},
 "mots_cles":[{"texte":"terrassement plérin","type":"PHRASE","recherches":90,"cpc":2.1,"pourquoi":""}],
@@ -112,7 +112,7 @@ export async function auditPub(artisan) {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 6000, system: METHODE, messages,
+      body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 12000, system: METHODE, messages,
         tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }] }),
     });
     if (!r.ok) throw new Error("IA : " + (await r.text()).slice(0, 300));
@@ -121,8 +121,8 @@ export async function auditPub(artisan) {
     if (j.stop_reason !== "pause_turn") break;
     messages.push({ role: "assistant", content: j.content });
   }
-  const m = texte.match(/<json>([\s\S]*?)<\/json>/);
-  if (!m) throw new Error("Réponse de l'IA incomplète");
+  const m = texte.match(/<json>([\s\S]*?)<\/json>/) || texte.match(/(\{[\s\S]*"mots_cles"[\s\S]*\})/);
+  if (!m) { console.error("coach-pub sans JSON:", texte.slice(-600)); throw new Error("Réponse de l'IA incomplète"); }
   const o = JSON.parse(m[1]);
   const court = (x, n) => String(x || "").slice(0, n);
   return {
