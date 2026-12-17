@@ -1,6 +1,6 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
-import { sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
+import { ipDe, nbEssais, noterEssai, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
@@ -137,13 +137,38 @@ function compteRenduSimple(contacts, solde, lanceLe) {
   return lignes.join("\n");
 }
 
+// 17/12/2026 : demande de modification d'annonce envoyée à RMS pour validation (lien à usage unique)
+async function demanderValidation(req, artisan, m) {
+  const jeton = crypto.randomBytes(24).toString("hex");
+  const [d] = await sb("annonces_modifs_attente", { method: "POST", body: JSON.stringify({ artisan_id: artisan.id, ...m, jeton }) });
+  const base = `https://${req.headers.host}/api/annonce-valider?id=${d.id}&t=${jeton}`;
+  const bloc = (o) => o.titres ? `${o.titres.map(esc).join("<br>")}<br><i>${o.descriptions.map(esc).join("<br>")}</i>`
+    : `<b>${esc(o.titre)}</b><br>${esc(o.texte).replace(/\n/g, "<br>")}<br><i>${esc(o.description)}</i>`;
+  await envoyerMail({ to: EMAIL_RMS, subject: `[À valider] ${artisan.entreprise} veut modifier son annonce ${m.plateforme === "meta" ? "Facebook" : "Google"}`,
+    html: `<p><b>${esc(artisan.entreprise)}</b> demande à modifier l'annonce « ${esc(m.groupe || "")} » (${m.plateforme === "meta" ? "Facebook / Instagram" : "Google"}).</p>
+<p><b>Avant</b><br>${bloc(m.avant)}</p><p><b>Après</b><br>${bloc(m.apres)}</p>
+<p><a href="${base}&ok=1" style="background:#1a7f37;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">✅ Valider et publier</a>
+&nbsp; <a href="${base}&ok=0" style="background:#b42318;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">❌ Refuser</a></p>` });
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ ok: false });
   const b = req.body || {};
   try {
+    // 17/12/2026 : anti force brute — 5 échecs par identifiant / 20 par adresse IP sur 15 minutes
+    const ip = ipDe(req), slugEssai = String(b.slug || "").toLowerCase().slice(0, 60);
+    const [echecsSlug, echecsIp] = await Promise.all([nbEssais("connexion_slug", slugEssai, 15), nbEssais("connexion_ip", ip, 15)]);
+    if (echecsSlug >= 5 || echecsIp >= 20) {
+      return res.status(429).json({ ok: false, erreur: "Trop d'essais. Réessayez dans 15 minutes." });
+    }
     const artisan = await artisanParIdentifiants(b.slug, b.code);
-    if (!artisan) return res.status(401).json({ ok: false, erreur: "Identifiant ou code incorrect" });
+    if (!artisan) {
+      await Promise.all([noterEssai("connexion_slug", slugEssai), noterEssai("connexion_ip", ip)]);
+      if (echecsSlug + 1 === 5) await envoyerMail({ to: EMAIL_RMS, subject: `⚠️ Espace artisan : 5 codes faux pour « ${esc(slugEssai)} »`,
+        html: `<p>5 tentatives de connexion ratées en 15 minutes sur l'identifiant <b>${esc(slugEssai)}</b> (IP ${esc(ip)}). Accès bloqué 15 minutes.</p>` });
+      return res.status(401).json({ ok: false, erreur: "Identifiant ou code incorrect" });
+    }
     const id = artisan.id;
 
     const charger = async () => {
@@ -173,6 +198,10 @@ export default async function handler(req, res) {
       const texte = String(b.texte || "").trim().slice(0, 600);
       const rows = await sb(`artisan_contacts?id=eq.${encodeURIComponent(b.contact_id)}&artisan_id=eq.${id}&select=telephone`);
       if (!texte || !rows?.[0]?.telephone) return res.status(400).json({ ok: false, erreur: "SMS impossible" });
+      // 17/12/2026 : plafond de 30 SMS par jour et par artisan
+      const minuit = new Date(); minuit.setHours(0, 0, 0, 0);
+      const envoyes = await sb(`artisan_messages?artisan_id=eq.${id}&type=eq.sms&created_at=gte.${minuit.toISOString()}&select=id`);
+      if ((envoyes?.length || 0) >= 30) return res.status(429).json({ ok: false, erreur: "Limite de 30 SMS par jour atteinte. Réessayez demain ou appelez le client." });
       const ok = await sendSms(telInter(rows[0].telephone), `${texte}\n— ${artisan.entreprise}`);
       await sb("artisan_messages", { method: "POST", prefer: "return=minimal",
         body: JSON.stringify({ artisan_id: id, contact_id: b.contact_id, type: "sms", texte, ok: !!ok }) });
@@ -261,8 +290,9 @@ export default async function handler(req, res) {
         if (!texte || !titre) return res.status(400).json({ ok: false, erreur: "Texte et titre obligatoires" });
         const ad = (await annoncesMeta(artisan.meta_campaign_id)).find((x) => x.id === adId);
         if (!ad) return res.status(404).json({ ok: false, erreur: "Annonce introuvable" });
-        await modifierAnnonceMeta(ad, { texte, titre, description });
-        return res.json({ ok: true });
+        await demanderValidation(req, artisan, { plateforme: "meta", annonce_id: adId, groupe: ad.nom,
+          avant: { texte: ad.texte, titre: ad.titre, description: ad.description }, apres: { texte, titre, description } });
+        return res.json({ ok: true, attente: true });
       } catch (e) { console.error(b.action, e.message); return res.status(502).json({ ok: false, erreur: "Facebook a refusé la modification : " + e.message.replace(/^Meta : /, "").slice(0, 200) }); }
     }
 
@@ -290,16 +320,10 @@ export default async function handler(req, res) {
       const siennes = await annoncesActives(compte);
       const avant = siennes.find((x) => x.id === b.annonce_id);
       if (!avant) return res.status(404).json({ ok: false, erreur: "Annonce introuvable." });
-      try { await modifierAnnonce(compte, avant.id, v.titres, v.descriptions); }
-      catch (e) {
-        console.error("annonce_modifier:", e.message);
-        return res.status(502).json({ ok: false, erreur: "Google a refusé la modification. Évitez les majuscules partout, les numéros de téléphone et les promesses exagérées." });
-      }
-      await envoyerMail({ to: EMAIL_RMS, subject: `[${artisan.entreprise}] Annonce modifiée (${avant.groupe})`,
-        html: `<p><b>${esc(artisan.entreprise)}</b> a modifié son annonce « ${esc(avant.groupe)} ».</p>
-<p><b>Avant</b><br>${avant.titres.map(esc).join("<br>")}<br><i>${avant.descriptions.map(esc).join("<br>")}</i></p>
-<p><b>Après</b><br>${v.titres.map(esc).join("<br>")}<br><i>${v.descriptions.map(esc).join("<br>")}</i></p>` });
-      return res.json({ ok: true });
+      // 17/12/2026 : la modification est validée par RMS avant publication (compte pub partagé)
+      await demanderValidation(req, artisan, { plateforme: "google", annonce_id: avant.id, groupe: avant.groupe,
+        avant: { titres: avant.titres, descriptions: avant.descriptions }, apres: { titres: v.titres, descriptions: v.descriptions } });
+      return res.json({ ok: true, attente: true });
     }
 
     // Base de prix de l'artisan (créée à partir de la base TP par défaut la première fois)

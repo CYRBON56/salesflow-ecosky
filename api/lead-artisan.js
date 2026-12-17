@@ -1,7 +1,7 @@
 // api/lead-artisan.js
 // Reçoit une demande de devis venue d'une page de pub RMS, l'enregistre,
 // l'envoie par mail à RMS et la renvoie automatiquement à l'artisan (mail + SMS).
-import { sb, esc, envoyerMail, telInter, EMAIL_RMS } from "./_artisan-lib.js";
+import { sb, esc, envoyerMail, telInter, EMAIL_RMS, ipDe, nbEssais, noterEssai } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 
 export default async function handler(req, res) {
@@ -22,6 +22,16 @@ export default async function handler(req, res) {
   }
 
   try {
+    // 17/12/2026 : anti-spam — 5 demandes par adresse IP par heure, 2 par numéro de téléphone par 24 h
+    const ip = ipDe(req), telCle = telephone.replace(/\D/g, "").slice(-9);
+    const [parIp, parTel] = await Promise.all([nbEssais("lead_ip", ip, 60), nbEssais("lead_tel", telCle, 1440)]);
+    if (parIp >= 5 || parTel >= 2) {
+      console.warn("lead-artisan bloqué (anti-spam)", ip, telCle);
+      return res.status(200).json({ ok: true }); // réponse neutre : on ne renseigne pas le robot
+    }
+    await Promise.all([noterEssai("lead_ip", ip), noterEssai("lead_tel", telCle)]);
+    if (nom.length > 120 || telCle.length < 9) return res.status(400).json({ ok: false, erreur: "Coordonnées invalides" });
+
     const rows = await sb(
       `artisans_clients?slug=eq.${encodeURIComponent(b.artisan || "")}&actif=eq.true&select=id,entreprise,email,telephone,slug`
     );

@@ -83,7 +83,9 @@ export async function artisanParIdentifiants(slug, code) {
     `artisans_clients?slug=eq.${encodeURIComponent(slug)}&actif=eq.true&select=*`
   );
   const a = rows && rows[0];
-  if (!a || a.code_acces !== hashCode(slug, code)) return null;
+  if (!a) return null;
+  const attendu = Buffer.from(String(a.code_acces || ""), "utf8"), donne = Buffer.from(hashCode(slug, code), "utf8");
+  if (attendu.length !== donne.length || !crypto.timingSafeEqual(attendu, donne)) return null;
   return a;
 }
 
@@ -104,4 +106,18 @@ export function soldeDepuis(mouvements) {
     depense: +depense.toFixed(2),
     solde: +(credit - depense).toFixed(2),
   };
+}
+
+// ---------- Sécurité (17/12/2026) ----------
+export function ipDe(req) {
+  return String(req.headers["x-forwarded-for"] || req.headers["x-real-ip"] || "").split(",")[0].trim() || "inconnue";
+}
+// Nombre d'essais d'un type pour une clé sur les N dernières minutes
+export async function nbEssais(type, cle, minutes) {
+  const depuis = new Date(Date.now() - minutes * 60000).toISOString();
+  const rows = await sb(`securite_essais?type=eq.${encodeURIComponent(type)}&cle=eq.${encodeURIComponent(cle)}&le=gte.${depuis}&select=id`);
+  return rows?.length || 0;
+}
+export async function noterEssai(type, cle) {
+  await sb("securite_essais", { method: "POST", prefer: "return=minimal", body: JSON.stringify({ type, cle: String(cle).slice(0, 200) }) });
 }
