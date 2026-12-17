@@ -34,7 +34,7 @@
   <video id="video" controls playsinline preload="metadata" src="/videos/pitch-skyeco.mp4" poster="/videos/pitch-skyeco.jpg"></video>
 
   <a class="btn principal" id="btnAppli" href="/artisan.html">Découvrir mon application</a>
-  <a class="btn second hidden" id="btnVitrine" href="#" target="_blank">🌐 Voir mon site vitrine</a>
+  <a class="btn second hidden" id="btnVitrine" href="#">🌐 Voir mon site vitrine</a>
   <a class="btn second" href="tel:+33645688394">📞 Appeler Cyrille</a>
   <button class="btn second" id="btnVisio" type="button">🎥 Être rappelé pour une visio</button>
 
@@ -65,7 +65,7 @@ async function appel(action, extra) {
   if (j.ok) {
     if (j.video === "b") { $("video").src = "/videos/pitch-skyeco-b.mp4"; $("video").poster = "/videos/pitch-skyeco-b.jpg"; }
     $("titre").textContent = "Bonjour " + j.entreprise;
-    $("btnVitrine").href = "/vitrine.html?s=" + encodeURIComponent(j.slug) + "&t=" + encodeURIComponent(token); $("btnVitrine").classList.remove("hidden");
+    $("btnVitrine").href = "/vitrine.html?s=" + encodeURIComponent(j.slug) + "&t=" + encodeURIComponent(token) + "&retour=1"; $("btnVitrine").classList.remove("hidden");
     $("sous").textContent = "Votre application et votre site vitrine sont prêts. Regardez ce message de Cyrille (1 minute).";
   } else if (j.erreur) { $("sous").textContent = j.erreur; }
 })();

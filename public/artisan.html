@@ -284,7 +284,7 @@
       <p class="detail" style="margin-bottom:8px">Vos prix servent à chiffrer automatiquement les devis dictés.</p>
       <button type="button" class="sec" id="btnPrix" style="width:100%">💶 Voir et modifier mes prix</button>
       <h2 style="margin-top:18px">Mon site vitrine</h2>
-      <p class="detail" style="margin-bottom:8px">Votre site est créé automatiquement. Ajoutez vos propres photos et votre site internet pour l'enrichir. <a href="#" id="lienVitrine2" target="_blank">Voir mon site</a></p>
+      <p class="detail" style="margin-bottom:8px">Votre site est créé automatiquement. Ajoutez vos propres photos et votre site internet pour l'enrichir. <a href="#" id="lienVitrine2">Voir mon site</a></p>
       <div class="apercuFond" id="apercuVitrine">Photo du métier (par défaut)</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <label class="btn" style="margin:0;font-size:15px">📷 Photo d'en-tête<input type="file" id="fichierVitrine" accept="image/*" hidden></label>
@@ -356,7 +356,7 @@
 <dialog id="dlgAide" style="width:min(96vw,560px)">
   <h2>Comment ça marche ?</h2>
   <div style="font-size:15px;line-height:1.55;max-height:70vh;overflow:auto">
-    <p><b>1. Votre site vitrine</b><br>Nous créons votre site avec votre nom, votre métier et votre ville. Les clients y trouvent vos prestations et vous demandent un devis. <a href="#" id="lienVitrine" target="_blank">Voir mon site</a></p>
+    <p><b>1. Votre site vitrine</b><br>Nous créons votre site avec votre nom, votre métier et votre ville. Les clients y trouvent vos prestations et vous demandent un devis. <a href="#" id="lienVitrine">Voir mon site</a></p>
     <p><b>2. On vous amène des clients</b><br>Vos annonces Google, Facebook et Instagram sont déjà écrites dans l'appli (onglet Annonce) : relisez-les et modifiez tout ce que vous voulez. Rien n'est publié tant que vous ne lancez pas votre publicité. Zone de départ : 30 km autour de chez vous, que vous pouvez passer à 50, 60, 70 km ou plus dans Réglages. Les personnes intéressées arrivent sur votre site et remplissent la demande de devis.</p>
     <p><b>3. Vous recevez chaque contact</b><br>Par SMS et ici, dans l'onglet Contacts : nom, téléphone, commune, projet. Vous rappelez, vous faites votre devis.</p>
     <p><b>4. Vous gardez la main</b><br>Vous choisissez votre budget, vous modifiez vos annonces, vous mettez en pause ou arrêtez quand vous voulez. Vous voyez vos concurrents et un compte rendu régulier.</p>
@@ -881,7 +881,7 @@ $("btnSansFond").onclick = async function () {
 // ---------- Site vitrine (17/12/2026) ----------
 function majVitrine(v) {
   v = v || {}; S.vitrine = v;
-  $("lienVitrine2").href = "/vitrine.html?s=" + encodeURIComponent(S.slug || "");
+  $("lienVitrine2").href = "/vitrine.html?s=" + encodeURIComponent(S.slug || "") + "&retour=app";
   $("vSite").value = v.site || "";
   var n = v.nb_photos != null ? v.nb_photos : (v.photos || []).length;
   $("nbRealisations").textContent = "Réalisations : " + (n ? n + " photo" + (n > 1 ? "s" : "") + " sur 3" : "aucune photo");
@@ -1042,7 +1042,7 @@ $("btnNouveauDevis").onclick = function () { var id = $("devisClient").value; if
 $("btnAboDevis").onclick = function () { sAbonner(); };
 
 // ---------- Aide « Comment ça marche ? » ----------
-$("btnAide").onclick = function () { $("lienVitrine").href = "/vitrine.html?s=" + encodeURIComponent(S.slug); $("dlgAide").showModal(); };
+$("btnAide").onclick = function () { $("lienVitrine").href = "/vitrine.html?s=" + encodeURIComponent(S.slug) + "&retour=app"; $("dlgAide").showModal(); };
 $("aideFermer").onclick = function () { $("dlgAide").close(); };
 
 // ---------- Activation par lien d'invitation ----------

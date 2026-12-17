@@ -46,6 +46,7 @@
 </head>
 <body>
 <div class="apercu hidden" id="bandeau">Aperçu de votre site : il sera mis en ligne seulement si vous activez votre espace.</div>
+<button type="button" id="btnRetour" class="hidden" style="position:fixed;left:12px;bottom:14px;z-index:50;background:#14211a;color:#fff;border:0;border-radius:30px;padding:12px 18px;font-size:16px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3)">← Retour à mon application</button>
 <header class="hero" id="hero">
   <div class="haut"><img id="logo" alt="" hidden><div class="nom" id="nom">…</div></div>
   <div class="accroche">
@@ -128,6 +129,11 @@ var q = new URLSearchParams(location.search), slug = (q.get("s") || "").toLowerC
   $("pied").textContent = a.entreprise + (a.siret ? " · SIRET " + a.siret : "") + " · Site réalisé avec Skyeco";
   if (a.apercu) { $("bandeau").classList.remove("hidden"); $("fEnvoyer").disabled = true; $("fEnvoyer").textContent = "Formulaire actif après activation"; }
 })();
+if (q.get("retour")) {
+  $("btnRetour").classList.remove("hidden");
+  if (q.get("retour") !== "app") $("btnRetour").textContent = "← Retour";
+  $("btnRetour").onclick = function () { if (history.length > 1) history.back(); else location.href = "/artisan.html"; };
+}
 $("form").onsubmit = async function (e) {
   e.preventDefault();
   $("fEnvoyer").disabled = true;
