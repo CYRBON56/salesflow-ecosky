@@ -330,6 +330,12 @@
 
   <!-- Compte rendu -->
   <section id="vRapport" class="hidden">
+    <div class="card" style="border:2px solid #f5b301">
+      <h2>🚀 Mon coach pub</h2>
+      <p class="detail" style="font-size:14px;margin-bottom:12px">Votre expert Google et Facebook : il analyse vos annonces et vos résultats, trouve les mots-clés qui rapportent vraiment dans votre secteur, et vous dit comment obtenir le plus de demandes de devis possible pour 150 €.</p>
+      <button class="big" id="btnCoachPub">Lancer l'analyse du coach</button>
+      <div id="coachPub" style="margin-top:12px"></div>
+    </div>
     <div class="card">
       <h2>🧭 Mon coach : mes concurrents</h2>
       <p class="detail" style="font-size:14px;margin-bottom:12px">Le coach cherche les entreprises qui font le même métier près de chez vous, leurs avis Google, et combien coûte un clic sur vos mots-clés.</p>
@@ -1251,6 +1257,45 @@ document.querySelectorAll('input[type="password"]').forEach(function (inp) {
   var code = memo("artisan_code");
   if ($("slug").value && code) { $("code").value = code; connexion(); }
 })();
+
+// 17/12/2026 : coach pub (expert Google + Meta)
+function afficherCoachPub(j) {
+  var c = j.coach || {}, h = "";
+  var coul = c.score >= 75 ? "#1f7a3f" : c.score >= 50 ? "#c77d00" : "#b3261e";
+  h += '<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><div style="min-width:64px;height:64px;border-radius:50%;border:5px solid ' + coul + ';display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px">' + c.score + '</div><p style="margin:0;font-size:15px">' + esc(c.resume) + '</p></div>';
+  if (c.objectif) h += '<div style="background:#eef7f0;border-radius:12px;padding:12px;margin:10px 0"><b>🎯 Objectif pour 150 € par mois :</b> ' + esc(c.objectif.demandes) + ' demandes de devis, soit ' + esc(c.objectif.cout_par_demande) + ' par demande.<br><span class="detail">' + esc(c.objectif.explication) + '</span></div>';
+  if (c.repartition) h += '<p style="margin:10px 0 4px"><b>Répartition conseillée du budget</b></p><div style="display:flex;height:26px;border-radius:8px;overflow:hidden;font-size:13px;font-weight:700;color:#fff"><div style="width:' + c.repartition.google + '%;background:#1a73e8;display:flex;align-items:center;justify-content:center">Google ' + c.repartition.google + ' %</div><div style="width:' + c.repartition.meta + '%;background:#0866ff99;background:#7b3fe4;display:flex;align-items:center;justify-content:center">Facebook ' + c.repartition.meta + ' %</div></div><p class="detail" style="margin-top:4px">' + esc(c.repartition.pourquoi) + '</p>';
+  if ((c.actions || []).length) h += '<h3 style="font-size:16px;margin:16px 0 6px">✅ Ce qu\'il faut faire</h3>' + c.actions.sort(function (a, b) { return a.priorite - b.priorite; }).map(function (a) { return '<div style="background:#fff;border:1px solid #e3e7e4;border-left:4px solid ' + (a.priorite === 1 ? "#b3261e" : a.priorite === 2 ? "#c77d00" : "#1f7a3f") + ';border-radius:10px;padding:10px 12px;margin-bottom:6px"><b>' + esc(a.titre) + '</b><br><span class="detail">' + esc(a.detail) + '</span></div>'; }).join("");
+  if ((c.mots_cles || []).length) {
+    h += '<h3 style="font-size:16px;margin:16px 0 6px">🔑 Les mots-clés qui rapportent</h3><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="text-align:left;color:#5c6862"><th style="padding:4px">Mot-clé</th><th>Recherches/mois</th><th>Prix du clic</th></tr>' + c.mots_cles.map(function (k) { return '<tr style="border-top:1px solid #eee" title="' + esc(k.pourquoi) + '"><td style="padding:6px 4px">' + esc(k.texte) + (k.type === "EXACT" ? ' <span class="detail">[exact]</span>' : "") + '</td><td>' + (k.recherches != null ? k.recherches : "–") + '</td><td>' + (k.cpc != null ? String(k.cpc).replace(".", ",") + " €" : "–") + '</td></tr>'; }).join("") + '</table></div><button class="big" style="margin-top:8px" data-appliquer="mots_cles">Ajouter ces mots-clés à ma campagne</button>';
+  }
+  if ((c.exclure || []).length) h += '<h3 style="font-size:16px;margin:16px 0 6px">🚫 Mots à exclure (évitent de payer pour rien)</h3><p style="font-size:14px">' + c.exclure.map(esc).join(" · ") + '</p><button class="big" style="margin-top:4px" data-appliquer="exclure">Exclure ces mots</button>';
+  if ((c.titres || []).length) h += '<h3 style="font-size:16px;margin:16px 0 6px">✍️ L\'annonce Google idéale</h3><p style="font-size:14px"><b>Titres :</b> ' + c.titres.map(esc).join(" | ") + '</p><p style="font-size:14px"><b>Descriptions :</b><br>' + c.descriptions.map(esc).join("<br>") + '</p>';
+  if (c.meta && c.meta.texte) h += '<h3 style="font-size:16px;margin:16px 0 6px">📱 L\'annonce Facebook idéale (' + esc(c.meta.format) + ')</h3><p style="font-size:14px;white-space:pre-line;background:#f5f6f3;border-radius:10px;padding:10px">' + esc(c.meta.texte) + '</p><p class="detail">Ciblage : ' + esc(c.meta.ciblage) + '</p>';
+  if (!c.en_ligne && (c.titres || []).length) h += '<button class="big" style="margin-top:4px" data-appliquer="annonce">Utiliser ces textes pour mes annonces</button>';
+  h += '<div id="coachPubMsg"></div>';
+  if (c.date) h += '<p class="detail" style="margin-top:8px">Analyse du ' + new Date(c.date).toLocaleDateString("fr-FR") + (j.prochaine && new Date(j.prochaine) <= new Date() ? ' · <a href="#" id="coachPubMaj">refaire l\'analyse</a>' : "") + '</p>';
+  $("coachPub").innerHTML = h;
+  Array.prototype.forEach.call($("coachPub").querySelectorAll("[data-appliquer]"), function (b) {
+    b.onclick = async function () {
+      b.disabled = true;
+      try { var r = await api("coach_pub_appliquer", { quoi: b.getAttribute("data-appliquer") });
+        $("coachPubMsg").innerHTML = '<p class="' + (r.ok ? "ok" : "err") + '">' + esc(r.message || r.erreur || "Impossible pour le moment.") + '</p>';
+        if (!r.ok) b.disabled = false; else b.textContent = "✓ Fait";
+      } catch (e) { b.disabled = false; }
+    };
+  });
+  var m = $("coachPubMaj"); if (m) m.onclick = function (e) { e.preventDefault(); lancerCoachPub(true); };
+}
+async function lancerCoachPub(actualiser) {
+  $("btnCoachPub").disabled = true;
+  $("coachPub").innerHTML = '<p class="detail">Le coach étudie vos annonces, les recherches Google de votre secteur et vos concurrents… (1 à 2 minutes)</p>';
+  try { var j = await api("coach_pub", { actualiser: !!actualiser });
+    if (!j.ok) { $("coachPub").innerHTML = '<p class="err">' + esc(j.erreur || "Analyse impossible pour le moment.") + '</p>'; $("btnCoachPub").disabled = false; return; }
+    $("btnCoachPub").classList.add("hidden"); afficherCoachPub(j);
+  } catch (e) { $("coachPub").innerHTML = '<p class="err">Analyse impossible pour le moment, réessayez plus tard.</p>'; $("btnCoachPub").disabled = false; }
+}
+$("btnCoachPub").onclick = function () { lancerCoachPub(false); };
 </script>
 </body>
 </html>

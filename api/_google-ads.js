@@ -274,7 +274,7 @@ export async function creerCampagneRecherche(customerId, spec) {
 
 // Recherches par mois et prix du clic (enchères haut de page) pour une liste de mots-clés,
 // dans le département de l'artisan (planificateur de mots-clés Google).
-const DEPTS = { "22": "Côtes-d'Armor", "29": "Finistère", "35": "Ille-et-Vilaine", "56": "Morbihan", "44": "Loire-Atlantique", "50": "Manche", "53": "Mayenne" };
+const DEPTS = { "01": "Ain", "02": "Aisne", "03": "Allier", "04": "Alpes-de-Haute-Provence", "05": "Hautes-Alpes", "06": "Alpes-Maritimes", "07": "Ardèche", "08": "Ardennes", "09": "Ariège", "10": "Aube", "11": "Aude", "12": "Aveyron", "13": "Bouches-du-Rhône", "14": "Calvados", "15": "Cantal", "16": "Charente", "17": "Charente-Maritime", "18": "Cher", "19": "Corrèze", "21": "Côte-d'Or", "22": "Côtes-d'Armor", "23": "Creuse", "24": "Dordogne", "25": "Doubs", "26": "Drôme", "27": "Eure", "28": "Eure-et-Loir", "29": "Finistère", "30": "Gard", "31": "Haute-Garonne", "32": "Gers", "33": "Gironde", "34": "Hérault", "35": "Ille-et-Vilaine", "36": "Indre", "37": "Indre-et-Loire", "38": "Isère", "39": "Jura", "40": "Landes", "41": "Loir-et-Cher", "42": "Loire", "43": "Haute-Loire", "44": "Loire-Atlantique", "45": "Loiret", "46": "Lot", "47": "Lot-et-Garonne", "48": "Lozère", "49": "Maine-et-Loire", "50": "Manche", "51": "Marne", "52": "Haute-Marne", "53": "Mayenne", "54": "Meurthe-et-Moselle", "55": "Meuse", "56": "Morbihan", "57": "Moselle", "58": "Nièvre", "59": "Nord", "60": "Oise", "61": "Orne", "62": "Pas-de-Calais", "63": "Puy-de-Dôme", "64": "Pyrénées-Atlantiques", "65": "Hautes-Pyrénées", "66": "Pyrénées-Orientales", "67": "Bas-Rhin", "68": "Haut-Rhin", "69": "Rhône", "70": "Haute-Saône", "71": "Saône-et-Loire", "72": "Sarthe", "73": "Savoie", "74": "Haute-Savoie", "75": "Paris", "76": "Seine-Maritime", "77": "Seine-et-Marne", "78": "Yvelines", "79": "Deux-Sèvres", "80": "Somme", "81": "Tarn", "82": "Tarn-et-Garonne", "83": "Var", "84": "Vaucluse", "85": "Vendée", "86": "Vienne", "87": "Haute-Vienne", "88": "Vosges", "89": "Yonne", "90": "Territoire de Belfort", "91": "Essonne", "92": "Hauts-de-Seine", "93": "Seine-Saint-Denis", "94": "Val-de-Marne", "95": "Val-d'Oise" };
 export async function prixMotsCles(compte, motsCles, zone) {
   const c = norm(compte);
   const dep = String(zone || "").match(/\b(\d{2})\d{3}\b/)?.[1];
@@ -384,4 +384,26 @@ export async function majRayon(compte, km, ancienKm) {
     }
   }
   return { zones: ops.length / 2, annonces };
+}
+
+// 17/12/2026 : ajoute des mots-clés (expression ou exacte) au premier groupe d'annonces actif de la campagne
+export async function ajouterMotsCles(compte, mots) {
+  const liste = (mots || []).map((m) => ({ texte: String(m.texte || m).trim().toLowerCase().slice(0, 80), type: m.type === "EXACT" ? "EXACT" : "PHRASE" })).filter((m) => m.texte);
+  if (!liste.length) return 0;
+  const groupes = await gaql(compte, `SELECT ad_group.resource_name FROM ad_group WHERE ad_group.status = 'ENABLED' AND campaign.status != 'REMOVED'${filtre(compte)}`);
+  const g = groupes[0]?.adGroup?.resourceName;
+  if (!g) throw new Error("Aucun groupe d'annonces actif.");
+  const operations = liste.map((m) => ({ create: { adGroup: g, status: "ENABLED", keyword: { text: m.texte, matchType: m.type } } }));
+  await appel(compte, "adGroupCriteria:mutate", { operations, partialFailure: true });
+  return operations.length;
+}
+
+// Termes de recherche réellement tapés (30 jours)
+export async function termesRecherche(compte) {
+  const rows = await gaql(compte, `
+    SELECT search_term_view.search_term, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions
+    FROM search_term_view WHERE segments.date DURING LAST_30_DAYS${filtre(compte)}`);
+  return rows.map((r) => ({ terme: r.searchTermView?.searchTerm, impressions: Number(r.metrics.impressions || 0), clics: Number(r.metrics.clicks || 0),
+    cout: Math.round(Number(r.metrics.costMicros || 0) / 10000) / 100, conversions: Number(r.metrics.conversions || 0) }))
+    .sort((a, b) => b.impressions - a.impressions).slice(0, 60);
 }

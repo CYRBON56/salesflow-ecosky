@@ -7,6 +7,8 @@ import { majRayon, googleAdsConfigure, ajouterNegatifs, annoncesActives, motsCle
 import { annoncesMeta, annonceDeLaCampagne, statutAnnonceMeta, modifierAnnonceMeta } from "./_meta-ads.js";
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
 import { analyseCoach } from "./_coach.js";
+import { auditPub } from "./_coach-pub.js";
+import { ajouterMotsCles } from "./_google-ads.js";
 import { GRILLES, grillePourMetier } from "./_prix-metiers.js";
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
@@ -494,6 +496,51 @@ export default async function handler(req, res) {
       return res.json({ ok: true, coach, prochaine: new Date(Date.now() + 7 * 86400000).toISOString() });
     }
 
+    if (b.action === "coach_pub") {
+      // 17/12/2026 : coach pub (expert Google + Meta) — refait au plus une fois par 24 h, gardé 7 jours
+      const age = artisan.coach_pub_maj ? Date.now() - new Date(artisan.coach_pub_maj).getTime() : Infinity;
+      if (artisan.coach_pub && (!b.actualiser || age < 86400000) && age < 7 * 86400000) {
+        return res.json({ ok: true, coach: artisan.coach_pub, prochaine: new Date(new Date(artisan.coach_pub_maj).getTime() + 86400000).toISOString() });
+      }
+      try {
+        const coach = await auditPub(artisan);
+        await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ coach_pub: coach, coach_pub_maj: coach.date }) });
+        return res.json({ ok: true, coach, prochaine: new Date(Date.now() + 86400000).toISOString() });
+      } catch (e) { console.error("coach_pub", e.message); return res.status(502).json({ ok: false, erreur: "Le coach n'a pas pu terminer son analyse, réessayez dans quelques minutes." }); }
+    }
+
+    if (b.action === "coach_pub_appliquer") {
+      const c = artisan.coach_pub;
+      if (!c) return res.status(400).json({ ok: false, erreur: "Lancez d'abord le coach." });
+      const quoi = b.quoi;
+      const enGoogle = artisan.google_campaign && googleAdsConfigure();
+      if (quoi === "exclure") {
+        const deja = String(artisan.mots_cles_moins || "").split(/[,\n]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+        const nouveaux = c.exclure.filter((x) => !deja.includes(x));
+        if (enGoogle && nouveaux.length) await ajouterNegatifs(compteAds(artisan), nouveaux);
+        await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ mots_cles_moins: [...deja, ...nouveaux].join(", ") }) });
+        return res.json({ ok: true, message: `${nouveaux.length} mot(s) exclu(s) ajouté(s)${enGoogle ? " sur votre campagne Google" : ""}.` });
+      }
+      if (quoi === "mots_cles") {
+        const deja = String(artisan.mots_cles_plus || "").split(/[,\n]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+        const nouveaux = c.mots_cles.filter((k) => !deja.includes(k.texte));
+        if (enGoogle && nouveaux.length) await ajouterMotsCles(compteAds(artisan), nouveaux);
+        await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ mots_cles_plus: [...deja, ...nouveaux.map((k) => k.texte)].join(", ") }) });
+        return res.json({ ok: true, message: `${nouveaux.length} mot(s)-clé(s) ajouté(s)${enGoogle ? " sur votre campagne Google" : ""}.` });
+      }
+      if (quoi === "annonce") {
+        // Brouillon seulement : une annonce en ligne se modifie depuis « Mes annonces »
+        const an = artisan.annonce || {};
+        if (artisan.google_campaign) return res.json({ ok: false, erreur: "Votre annonce est en ligne : modifiez-la depuis « Mes annonces » en reprenant les textes du coach." });
+        if (c.titres.length < 3 || c.descriptions.length < 2) return res.status(400).json({ ok: false, erreur: "Textes du coach incomplets." });
+        an.titres = c.titres; an.descriptions = c.descriptions;
+        if (c.meta?.texte) an.meta = Object.assign({}, an.meta || {}, { texte: c.meta.texte, titre: c.meta.titre || (an.meta || {}).titre });
+        await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ annonce: an }) });
+        return res.json({ ok: true, message: "Vos annonces Google et Facebook en brouillon reprennent maintenant les textes du coach." });
+      }
+      return res.status(400).json({ ok: false });
+    }
+
     if (b.action === "annonce_modifier") {
       if (!artisan.google_customer_id || !googleAdsConfigure() || (artisan.google_compte_partage && !artisan.google_campaign)) {
         return res.status(400).json({ ok: false, erreur: "Votre annonce n'est pas encore en ligne." });
@@ -709,7 +756,7 @@ export default async function handler(req, res) {
       return res.json({ ok: true, texte: texte || compteRenduSimple(contacts, donnees, lanceLe) });
     }
 
-    const { code_acces, fond, coach, logo, vitrine, ...infos } = artisan;
+    const { code_acces, fond, coach, coach_pub, logo, vitrine, ...infos } = artisan;
     infos.avis = artisan.avis_google && artisan.avis_google.trouve && artisan.avis_google.nb > 0 ? { note: artisan.avis_google.note, nb: artisan.avis_google.nb, url: artisan.avis_google.url } : null;
     infos.vitrine = { site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.a_un_logo = !!logo;

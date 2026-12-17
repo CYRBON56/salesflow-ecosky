@@ -96,7 +96,7 @@
   ],
   "functions": {
     "api/artisan-espace.js": {
-      "maxDuration": 60
+      "maxDuration": 300
     },
     "api/campagne-auto.js": {
       "maxDuration": 300
