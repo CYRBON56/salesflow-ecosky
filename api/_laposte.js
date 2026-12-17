@@ -129,7 +129,7 @@ export async function laposte(url, { method = "GET", body, headers = {}, api = "
   }
 
   const type = r.headers.get("content-type") || "";
-  const data = type.includes("application/json") ? await r.json().catch(() => null) : await r.arrayBuffer();
+  const data = /json/i.test(type) ? await r.json().catch(() => null) : await r.arrayBuffer();
   await journaliser({
     api, methode: method, url, requete: sansPdf(body), statut_http: r.status,
     reponse: data instanceof ArrayBuffer ? { fichier: type, octets: data.byteLength } : data,
@@ -230,7 +230,7 @@ export async function commanderRecommande({
   return {
     environnement: recette ? "recette" : "production",
     order_id: d.order_id,
-    statut: d.order_status?.status_code || null,
+    statut: d.order_status?.status || d.order_status?.status_code || null,
     numero_suivi: pli.item_id || null,
     cle: pli.item_id_cckey || null,
   };
@@ -238,8 +238,10 @@ export async function commanderRecommande({
 
 // Statut d'une commande LReL (CREATED, CHECK_OK, PROCESSED, ACK_RECEIPT_GENERATED, FAILED…)
 export async function etatRecommande(orderId, commandeId = null) {
-  const r = await laposte(`${LAPOSTE_URLS.lrelCommandes}/orders/${encodeURIComponent(orderId)}`, { api: "lrel_consultation", commandeId });
-  if (!r.ok) throw new Error(`Suivi LReL ${r.status}`);
+  const r = await laposte(`${LAPOSTE_URLS.lrelCommandes}/orders/${encodeURIComponent(orderId)}`, {
+    api: "lrel_consultation", commandeId, headers: ENV !== "production" ? { "x-ct-requester": "" } : {},
+  });
+  if (!r.ok) throw new Error(`Suivi LReL ${r.status} ${JSON.stringify(r.data).slice(0, 300)}`);
   const d = r.data || {};
   return {
     statut: d.order_status?.status || null,
