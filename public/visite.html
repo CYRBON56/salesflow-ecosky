@@ -50,6 +50,10 @@
   .btn { display:block; width:100%; text-align:center; padding:16px; border-radius:14px; font-size:18px; font-weight:700; text-decoration:none; border:0; }
   .principal { background:var(--vert); color:#fff; box-shadow:0 6px 18px rgba(31,111,67,.3); }
   .second { background:#fff; color:var(--encre); border:2px solid #d8e0da; font-size:16px; padding:12px; }
+  .inscr { display:flex; flex-direction:column; gap:8px; background:#fff; border:2px solid var(--vert); border-radius:16px; padding:14px; }
+  .inscr input { padding:13px; font-size:17px; border:1px solid #cdd5d0; border-radius:10px; font-family:inherit; }
+  .detailI { color:var(--gris); font-size:14px; line-height:1.4; }
+  .ok { color:var(--vert); font-weight:700; } .err { color:#b3261e; font-weight:600; }
   .lire { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
   .cadreVideo { position:relative; }
   .lire button { background:rgba(31,111,67,.92); color:#fff; border:0; border-radius:40px; padding:14px 22px; font-size:17px; font-weight:700; }
@@ -107,7 +111,7 @@
         <div class="ligne"><em>📍</em>30 km autour de chez vous au départ, ou 50, 60, 70 km : à vous de choisir</div>
         <div class="ligne"><em>💶</em>Vous choisissez votre budget publicité</div>
         <div class="ligne"><em>⏸️</em>Pause quand vous voulez</div>
-        <div class="ligne"><em>🧾</em>Devis offerts 30 jours, puis 19,90 € HT/mois</div>
+        <div class="ligne"><em>🧾</em>Application devis offerte 30 jours, puis 19,90 € HT/mois</div>
       </div>
     </div>
     <div class="legende" id="legende">Votre application</div>
@@ -117,6 +121,15 @@
     <div class="lire" id="lire"><button type="button">▶ Voir comment ça marche</button></div>
   </div>
   <a class="btn principal" id="btnAppli" href="/artisan.html">Ouvrir mon application</a>
+  <form id="inscr" class="inscr" style="display:none">
+    <b style="font-size:19px">Créer mon application</b>
+    <span class="detailI">Votre SIRET suffit : nous retrouvons votre entreprise et nous préparons tout.</span>
+    <input id="siret" inputmode="numeric" autocomplete="off" placeholder="Numéro SIRET (14 chiffres)" required>
+    <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="Votre portable : 06 12 34 56 78" required>
+    <button class="btn principal" type="submit" id="go">Créer mon application</button>
+    <span class="detailI" style="font-size:12px">Application devis offerte 30 jours, puis 19,90 € HT/mois, sans engagement. Vos annonces ne démarrent que lorsque vous choisissez votre budget. Le lien de votre application vous est envoyé par SMS (STOP pour ne plus recevoir de messages).</span>
+    <div id="retour"></div>
+  </form>
   <a class="btn second" href="tel:+33645688394">📞 Appeler Cyrille</a>
 </div>
 <script>
@@ -147,6 +160,30 @@ $("video").addEventListener("timeupdate", function () {
 });
 $("video").addEventListener("play", function () { $("lire").classList.add("hidden"); $("lire").style.display = "none"; });
 $("lire").onclick = function () { $("video").play(); };
+var INSCRIPTION = !token && (/inscription/.test(location.pathname) || q.get("mode") === "inscription");
+if (INSCRIPTION) {
+  document.title = "Skyeco – Votre application et vos annonces pour trouver des clients";
+  $("btnAppli").style.display = "none"; $("inscr").style.display = "flex";
+  info = { entreprise: "Votre entreprise", ville: "", metier: "maconnerie" };
+  $("nomAppli").textContent = "Votre entreprise";
+  $("titreAnnonce").textContent = "Votre entreprise – Maçon près de chez vous";
+  $("texteAnnonce").textContent = "Artisan local. Devis gratuit, réponse rapide. Appelez ou demandez votre devis en ligne.";
+  $("cadreVitrine").src = "/vitrine.html?demo=1";
+  var src = q.get("utm_source") || (/tiktok/.test(document.referrer) ? "tiktok" : "direct");
+  $("inscr").onsubmit = async function (e) {
+    e.preventDefault();
+    $("go").disabled = true; $("go").textContent = "Nous préparons votre application…"; $("retour").className = ""; $("retour").textContent = "";
+    try {
+      var r = await fetch("/api/inscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ siret: $("siret").value, telephone: $("tel").value, source: src }) });
+      var j = await r.json().catch(function () { return { ok: false }; });
+      if (j.ok && j.token) { $("retour").className = "ok"; $("retour").textContent = "✅ C'est prêt ! Voici votre application…"; location.href = "/visite.html?i=" + encodeURIComponent(j.token); return; }
+      if (j.ok) { $("retour").className = "ok"; $("retour").textContent = "✅ " + (j.message || "C'est envoyé par SMS."); return; }
+      $("retour").className = "err"; $("retour").textContent = j.erreur || "Impossible pour le moment, réessayez.";
+      if (j.connexion) { var a = document.createElement("a"); a.href = "/artisan.html"; a.textContent = " Me connecter"; $("retour").appendChild(a); }
+    } catch (x) { $("retour").className = "err"; $("retour").textContent = "Connexion impossible, réessayez."; }
+    $("go").disabled = false; $("go").textContent = "Créer mon application";
+  };
+}
 (async function () {
   if (!token) return;
   $("btnAppli").href = "/artisan.html?invitation=" + encodeURIComponent(token);

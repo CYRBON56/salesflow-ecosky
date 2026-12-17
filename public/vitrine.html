@@ -220,8 +220,12 @@ function choisir(service) {
   setTimeout(function () { $("fNom").focus({ preventScroll: true }); }, 500);
 }
 (async function () {
-  var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "vitrine_info", slug: slug, token: token }) });
-  var a = await r.json().catch(function () { return { ok: false }; });
+  var a;
+  if (q.get("demo")) a = { ok: true, apercu: true, demo: true, entreprise: "Votre entreprise", ville: "chez vous", metier: "maconnerie", telephone: "", avis: { note: 4.9, nb: 32, url: "", extraits: [] } };
+  else {
+    var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "vitrine_info", slug: slug, token: token }) });
+    a = await r.json().catch(function () { return { ok: false }; });
+  }
   if (!a.ok) { document.body.innerHTML = '<p style="padding:40px;text-align:center;font-family:sans-serif">Page introuvable.</p>'; return; }
   var cle = cleMetier(a.metier), m = METIERS[cle];
   var ville = String(a.ville || "").replace(/\s*\(.*\)\s*$/, "").trim();
@@ -280,6 +284,7 @@ function choisir(service) {
   $("fTravaux").innerHTML = m.services.map(function (s) { return "<option>" + s[0] + "</option>"; }).join("") + "<option>Autre</option>";
   if (ville) $("fCommune").placeholder = "Ex. : " + ville;
   $("pied").textContent = a.entreprise + (a.siret ? " · SIRET " + a.siret : "") + " · Site réalisé avec Skyeco";
+  if (a.demo) { $("bandeau").textContent = "Exemple de site vitrine : le vôtre est créé avec votre nom, votre métier et vos avis Google."; }
   if (a.apercu) { $("bandeau").classList.remove("hidden"); $("fEnvoyer").disabled = true; $("fEnvoyer").textContent = "Formulaire actif après activation"; $("mEnvoyer").disabled = true; $("mEnvoyer").textContent = "Actif après activation"; }
 })();
 if (q.get("retour")) {

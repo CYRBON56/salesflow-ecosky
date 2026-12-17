@@ -56,7 +56,7 @@
   "rewrites": [
     {
       "source": "/inscription",
-      "destination": "/inscription.html"
+      "destination": "/visite.html"
     },
     {
       "source": "/e/:t",
