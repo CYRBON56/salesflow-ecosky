@@ -1,412 +1,74 @@
 {
   "crons": [
     {
-      "path": "/api/veille-appels-offres",
-      "schedule": "30 5 * * *"
+      "path": "/api/send-relances",
+      "schedule": "0 9 * * *"
     },
     {
-      "path": "/api/petitepart-rappels",
-      "schedule": "0 6-20 * * *"
+      "path": "/api/agent-leads",
+      "schedule": "0 7 * * *"
     },
     {
-      "path": "/api/tiktok-comments",
-      "schedule": "23 6 * * *"
+      "path": "/api/agent-pub",
+      "schedule": "0 6 * * 1"
     },
     {
-      "path": "/api/cron-commissions-freelance",
-      "schedule": "17 7 1 * *"
+      "path": "/api/cron/scan-sites-batiment",
+      "schedule": "0 6 * * *"
     },
     {
-      "path": "/api/cron-map-numeros",
-      "schedule": "41 8 * * *"
+      "path": "/api/cron/generer-maquette",
+      "schedule": "30 6 * * *"
     },
     {
-      "path": "/api/cron-map-mails",
-      "schedule": "40 5 * * *"
+      "path": "/api/cron/extraire-contacts-sites",
+      "schedule": "0 1 * * *"
     },
     {
-      "path": "/api/cron-map-relances",
-      "schedule": "17 8 * * 1-5"
+      "path": "/api/cron/lanceur-appels",
+      "schedule": "*/2 7-19 * * 1-5"
     },
     {
-      "path": "/api/map-commerce",
-      "schedule": "0 16 * * *"
+      "path": "/api/pac-import-rge",
+      "schedule": "0 4 * * 1"
     },
     {
-      "path": "/api/social-cron-publish",
-      "schedule": "45 11 13 12 *"
+      "path": "/api/cron/sync-google-ads",
+      "schedule": "7 * * * *"
+    },
+    {
+      "path": "/api/cron/rappel-essai-devis",
+      "schedule": "23 8 * * *"
+    },
+    {
+      "path": "/api/avis-google-maj",
+      "schedule": "15 5 * * *"
+    },
+    {
+      "path": "/api/campagne-auto",
+      "schedule": "0 9 * * 1-6"
+    },
+    {
+      "path": "/api/campagne-auto",
+      "schedule": "0 17 * * 1-6"
     }
   ],
   "rewrites": [
     {
-      "source": "/e/:t",
-      "destination": "https://salesflow-ecosky.vercel.app/essai.html?i=:t"
-    },
-    {
       "source": "/inscription",
-      "destination": "https://salesflow-ecosky.vercel.app/visite.html?mode=inscription"
-    },
-    {
-      "source": "/essai.html",
-      "destination": "https://salesflow-ecosky.vercel.app/essai.html"
-    },
-    {
-      "source": "/visite.html",
-      "destination": "https://salesflow-ecosky.vercel.app/visite.html"
-    },
-    {
-      "source": "/vitrine.html",
-      "destination": "https://salesflow-ecosky.vercel.app/vitrine.html"
-    },
-    {
-      "source": "/demande-devis.html",
-      "destination": "https://salesflow-ecosky.vercel.app/demande-devis.html"
+      "destination": "/visite.html"
     },
     {
       "source": "/p/:t",
-      "destination": "https://salesflow-ecosky.vercel.app/projet.html?t=:t"
+      "destination": "/projet.html?t=:t"
     },
     {
-      "source": "/projet.html",
-      "destination": "https://salesflow-ecosky.vercel.app/projet.html"
+      "source": "/e/:t",
+      "destination": "/essai.html?i=:t"
     },
     {
-      "source": "/api/projet-reponse",
-      "destination": "https://salesflow-ecosky.vercel.app/api/projet-reponse"
-    },
-    {
-      "source": "/artisan.html",
-      "destination": "https://salesflow-ecosky.vercel.app/artisan.html"
-    },
-    {
-      "source": "/admin-artisans.html",
-      "destination": "https://salesflow-ecosky.vercel.app/admin-artisans.html"
-    },
-    {
-      "source": "/artisan-sw.js",
-      "destination": "https://salesflow-ecosky.vercel.app/artisan-sw.js"
-    },
-    {
-      "source": "/api/artisan-espace",
-      "destination": "https://salesflow-ecosky.vercel.app/api/artisan-espace"
-    },
-    {
-      "source": "/api/inscription",
-      "destination": "https://salesflow-ecosky.vercel.app/api/inscription"
-    },
-    {
-      "source": "/api/lead-artisan",
-      "destination": "https://salesflow-ecosky.vercel.app/api/lead-artisan"
-    },
-    {
-      "source": "/api/artisan-manifest",
-      "destination": "https://salesflow-ecosky.vercel.app/api/artisan-manifest"
-    },
-    {
-      "source": "/api/artisan-fond",
-      "destination": "https://salesflow-ecosky.vercel.app/api/artisan-fond"
-    },
-    {
-      "source": "/api/devis-artisan",
-      "destination": "https://salesflow-ecosky.vercel.app/api/devis-artisan"
-    },
-    {
-      "source": "/api/campagne-sms",
-      "destination": "https://salesflow-ecosky.vercel.app/api/campagne-sms"
-    },
-    {
-      "source": "/vitrine/:f",
-      "destination": "https://salesflow-ecosky.vercel.app/vitrine/:f"
-    },
-    {
-      "source": "/pouliquen/:f",
-      "destination": "https://salesflow-ecosky.vercel.app/pouliquen/:f"
-    },
-    {
-      "source": "/videos/pitch-skyeco.mp4",
-      "destination": "https://salesflow-ecosky.vercel.app/videos/pitch-skyeco.mp4"
-    },
-    {
-      "source": "/videos/pitch-skyeco.jpg",
-      "destination": "https://salesflow-ecosky.vercel.app/videos/pitch-skyeco.jpg"
-    },
-    {
-      "source": "/videos/pitch-skyeco-b.mp4",
-      "destination": "https://salesflow-ecosky.vercel.app/videos/pitch-skyeco-b.mp4"
-    },
-    {
-      "source": "/videos/pitch-skyeco-b.jpg",
-      "destination": "https://salesflow-ecosky.vercel.app/videos/pitch-skyeco-b.jpg"
-    },
-    {
-      "source": "/videos/visite-skyeco.mp4",
-      "destination": "https://salesflow-ecosky.vercel.app/videos/visite-skyeco.mp4"
-    },
-    {
-      "source": "/videos/visite-skyeco.jpg",
-      "destination": "https://salesflow-ecosky.vercel.app/videos/visite-skyeco.jpg"
-    },
-    {
-      "source": "/assistant-pro/",
-      "destination": "/mon-assistant-pro/index.html"
-    },
-    {
-      "source": "/assistant-pro/:sub/",
-      "destination": "/mon-assistant-pro/:sub/index.html"
-    },
-    {
-      "source": "/assistant-pro/:path*",
-      "destination": "/mon-assistant-pro/:path*"
-    },
-    {
-      "source": "/api/dropbox-callback",
-      "destination": "/api/documents?action=retour"
-    },
-    {
-      "source": "/robots.txt",
-      "has": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "/petitepart/robots.txt"
-    },
-    {
-      "source": "/sitemap.xml",
-      "has": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "/api/petitepart-geo?page=sitemap"
-    },
-    {
-      "source": "/llms.txt",
-      "has": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "/api/petitepart-geo?page=llms"
-    },
-    {
-      "source": "/recettes",
-      "has": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "/api/petitepart-geo?page=index"
-    },
-    {
-      "source": "/recettes/:slug",
-      "has": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "/api/petitepart-geo?page=recette&slug=:slug"
-    },
-    {
-      "source": "/faq",
-      "has": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "/petitepart/faq.html"
-    },
-    {
-      "source": "/robots.txt",
-      "destination": "/skyeco-geo/robots.txt"
-    },
-    {
-      "source": "/sitemap.xml",
-      "destination": "/skyeco-geo/sitemap.xml"
-    },
-    {
-      "source": "/llms.txt",
-      "destination": "/skyeco-geo/llms.txt"
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "/petitepart/index.html"
-    },
-    {
-      "source": "/sw.js",
-      "has": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "/petitepart/sw.js"
-    },
-    {
-      "source": "/manifest.webmanifest",
-      "has": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "/petitepart/manifest.webmanifest"
-    },
-    {
-      "source": "/l",
-      "destination": "/api/lien"
-    },
-    {
-      "source": "/o",
-      "destination": "/api/ouverture"
-    },
-    {
-      "source": "/d",
-      "destination": "/api/desabonnement"
-    }
-  ],
-  "functions": {
-    "api/prix-travaux-analyser-devis.js": {
-      "maxDuration": 60
-    }
-  },
-  "redirects": [
-    {
-      "source": "/assistant-pro/",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.skyeco.fr"
-        }
-      ],
-      "destination": "/",
-      "permanent": true
-    },
-    {
-      "source": "/mon-assistant-pro/",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.skyeco.fr"
-        }
-      ],
-      "destination": "/",
-      "permanent": true
-    },
-    {
-      "source": "/video",
-      "destination": "/video/",
-      "permanent": false
-    },
-    {
-      "source": "/decouvrir",
-      "destination": "/comment-ca-marche/",
-      "permanent": false
-    },
-    {
-      "source": "/comment-ca-marche",
-      "destination": "/comment-ca-marche/",
-      "permanent": true
-    },
-    {
-      "source": "/mon-assistant-pro",
-      "destination": "/assistant-pro/",
-      "permanent": true
-    },
-    {
-      "source": "/mon-assistant-pro/",
-      "destination": "/assistant-pro/",
-      "permanent": true
-    },
-    {
-      "source": "/assistant-pro",
-      "destination": "/assistant-pro/",
-      "permanent": true
-    },
-    {
-      "source": "/meteo-chantier.html",
-      "destination": "/",
-      "permanent": true
-    },
-    {
-      "source": "/meteo-chantier",
-      "destination": "/",
-      "permanent": true
-    },
-    {
-      "source": "/S",
-      "destination": "/?src=banderole",
-      "permanent": false
-    },
-    {
-      "source": "/s",
-      "destination": "/?src=banderole",
-      "permanent": false
-    },
-    {
-      "source": "/petitepart",
-      "missing": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "https://petitepart.com/",
-      "permanent": false
-    },
-    {
-      "source": "/petitepart/",
-      "missing": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "https://petitepart.com/",
-      "permanent": false
-    },
-    {
-      "source": "/petitepart/index.html",
-      "missing": [
-        {
-          "type": "host",
-          "value": "petitepart.com"
-        }
-      ],
-      "destination": "https://petitepart.com/",
-      "permanent": false
-    },
-    {
-      "source": "/chantiers",
-      "destination": "/chantiers.html",
-      "permanent": false
-    },
-    {
-      "source": "/maisonauchaud",
-      "destination": "/maison-au-chaud.html",
-      "permanent": false
-    },
-    {
-      "source": "/assistant-pro-commerce",
-      "destination": "/assistant-pro-commerce/",
-      "permanent": true
-    },
-    {
-      "source": "/commerce",
-      "destination": "/assistant-pro-commerce/",
-      "permanent": false
+      "source": "/mobile",
+      "destination": "/index.html"
     }
   ],
   "headers": [
@@ -426,66 +88,32 @@
           "value": "strict-origin-when-cross-origin"
         }
       ]
-    },
-    {
-      "source": "/contact-chantier/sw.js",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache"
-        }
-      ]
-    },
-    {
-      "source": "/admin/(.*)",
-      "headers": [
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "no-referrer"
-        },
-        {
-          "key": "Permissions-Policy",
-          "value": "camera=(), geolocation=()"
-        }
-      ]
-    },
-    {
-      "source": "/freelance/(.*)",
-      "headers": [
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "no-referrer"
-        },
-        {
-          "key": "Permissions-Policy",
-          "value": "camera=(), geolocation=()"
-        }
-      ]
-    },
-    {
-      "source": "/mon-assistant-pro/inscription/(.*)",
-      "headers": [
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "no-referrer"
-        },
-        {
-          "key": "Permissions-Policy",
-          "value": "camera=(), geolocation=()"
-        }
-      ]
     }
-  ]
+  ],
+  "redirects": [
+    {
+      "source": "/catalogues/resine-gomme.pdf",
+      "destination": "https://wklddwumirkdjkbxvzyj.supabase.co/storage/v1/object/public/media/catalogue-ecosky-web.pdf",
+      "permanent": false
+    },
+    {
+      "source": "/catalogues/portails.pdf",
+      "destination": "https://wklddwumirkdjkbxvzyj.supabase.co/storage/v1/object/public/puv%20skyeco/catalogue-portails.pdf",
+      "permanent": false
+    }
+  ],
+  "functions": {
+    "api/artisan-espace.js": {
+      "maxDuration": 300
+    },
+    "api/campagne-auto.js": {
+      "maxDuration": 300
+    },
+    "api/coach-pub-run.js": {
+      "maxDuration": 300
+    },
+    "api/inscription.js": {
+      "maxDuration": 60
+    }
+  }
 }
