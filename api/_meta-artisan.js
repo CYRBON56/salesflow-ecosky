@@ -7,10 +7,11 @@
 // Reconnaissance : le nom du formulaire contient le slug de l'artisan (ex. « pouliquen »).
 import { sb, esc, envoyerMail, telInter, EMAIL_RMS } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
+import crypto from "node:crypto";
 
 let cache = null;
 export async function artisansActifs() {
-  if (!cache) cache = (await sb("artisans_clients?actif=eq.true&select=id,entreprise,email,telephone,slug")) || [];
+  if (!cache) cache = (await sb("artisans_clients?actif=eq.true&select=id,entreprise,email,telephone,slug,sms_qualif")) || [];
   return cache;
 }
 
@@ -43,10 +44,12 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
   const travaux = champ.type_travaux || parCle(/travaux/) || null;
   const delai = champ.delai || parCle(/d[ée]lai|quand/) || null;
 
-  await sb("artisan_contacts", {
+  // 18/12/2026 : jeton du lien court skyeco.fr/p/<jeton> (SMS « précisez votre projet »)
+  const jeton = crypto.randomBytes(6).toString("base64url");
+  const cree = await sb("artisan_contacts", {
     method: "POST",
-    prefer: "return=minimal",
     body: JSON.stringify({
+      jeton,
       artisan_id: artisan.id,
       nom, telephone,
       email: champ.email || null,
@@ -58,6 +61,10 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
   });
 
   if (!notifier) return true; // rattrapage d'historique : pas de mail/SMS
+
+  if (artisan.sms_qualif && telephone && cree?.[0]?.id) {
+    await smsQualification(artisan, cree[0].id, jeton, nom, telephone).catch((e) => console.error("sms qualif:", e.message));
+  }
 
   const lignes = [["Nom", nom], ["Téléphone", telephone], ["Commune", commune], ["Travaux", travaux], ["Délai", delai]].filter(([, v]) => v);
   const tableau = `<table cellpadding="6" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:15px">${lignes
@@ -88,4 +95,21 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
     );
   }
   return true;
+}
+
+// 18/12/2026 : SMS automatique au prospect, avec un lien vers une page à cases à cocher
+// (public/projet.html, réponses par api/projet-reponse.js) pour préciser ses travaux.
+// Pas d'accent hors alphabet SMS (ê, û…) : le SMS reste en 1-2 parties au lieu de 3-4.
+export async function smsQualification(artisan, contactId, jeton, nom, telephone) {
+  const tel = telInter(telephone);
+  const stop = await sb(`sms_stop?telephone=eq.${encodeURIComponent(tel)}&select=telephone`);
+  if (stop && stop.length) return false;
+  const prenom = /prospect/i.test(nom) ? "" : String(nom).trim().split(/\s+/)[0];
+  const texte = `Bonjour${prenom ? " " + prenom : ""}, vous avez contacté ${artisan.entreprise} via Facebook : vous avez certainement un projet à chiffrer. Dites-nous en 1 clic ce qu'il concerne : https://www.skyeco.fr/p/${jeton}`;
+  const ok = await sendSms(tel, texte);
+  await sb(`artisan_contacts?id=eq.${contactId}`, { method: "PATCH", prefer: "return=minimal",
+    body: JSON.stringify({ qualif_envoye_at: new Date().toISOString() }) });
+  await sb("artisan_messages", { method: "POST", prefer: "return=minimal",
+    body: JSON.stringify({ artisan_id: artisan.id, contact_id: contactId, type: "sms_auto", texte, ok: !!ok }) });
+  return ok;
 }
