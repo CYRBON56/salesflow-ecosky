@@ -1,0 +1,89 @@
+// api/_meta-artisan.js (18/12/2026)
+// Prospects des formulaires Meta faits POUR UN ARTISAN client de l'espace artisan
+// (ex. « Pouliquen TP - Devis terrassement Plérin »). Ils ne vont PAS dans les
+// leads RMS / Skyeco : pas de SMS d'inscription Skyeco, pas de lien d'estimation RMS.
+// Ils sont rangés dans artisan_contacts et renvoyés à l'artisan (mail + SMS),
+// avec copie à RMS — comme les demandes de sa page vitrine (api/lead-artisan.js).
+// Reconnaissance : le nom du formulaire contient le slug de l'artisan (ex. « pouliquen »).
+import { sb, esc, envoyerMail, telInter, EMAIL_RMS } from "./_artisan-lib.js";
+import { sendSms } from "./_sms.js";
+
+let cache = null;
+export async function artisansActifs() {
+  if (!cache) cache = (await sb("artisans_clients?actif=eq.true&select=id,entreprise,email,telephone,slug")) || [];
+  return cache;
+}
+
+export async function artisanDuFormulaire(nomFormulaire) {
+  const n = String(nomFormulaire || "").toLowerCase();
+  // Les comptes de démo/test ne captent jamais un formulaire réel.
+  return (await artisansActifs()).find((a) => {
+    const s = String(a.slug || "").toLowerCase();
+    return s.length >= 5 && s !== "demo" && !s.includes("test") && n.includes(s);
+  }) || null;
+}
+
+// Retourne true si un nouveau contact a été créé, false s'il existait déjà.
+export async function traiterProspectArtisan(artisan, form, lead, notifier) {
+  const source = `meta:${lead.id}`;
+  const deja = await sb(`artisan_contacts?source=eq.${encodeURIComponent(source)}&select=id`);
+  if (deja && deja.length) return false;
+
+  const champ = {};
+  for (const f of lead.field_data || []) {
+    const k = String(f.name || "").toLowerCase();
+    if (k.endsWith("_verified")) continue;
+    champ[k] = (f.values || []).join(", ").trim();
+  }
+  const nom = champ.full_name || [champ.first_name, champ.last_name].filter(Boolean).join(" ") || "Prospect Facebook";
+  const telephone = champ.phone_number || champ.phone || "";
+  const commune = champ.commune || champ.city || champ.ville || null;
+  const travaux = champ.type_travaux || null;
+  const delai = champ.delai || null;
+
+  await sb("artisan_contacts", {
+    method: "POST",
+    prefer: "return=minimal",
+    body: JSON.stringify({
+      artisan_id: artisan.id,
+      nom, telephone,
+      email: champ.email || null,
+      commune, travaux,
+      message: [delai ? `Délai : ${delai}` : null, `Formulaire Facebook : ${form.name}`].filter(Boolean).join("\n"),
+      consentement: true,
+      source,
+    }),
+  });
+
+  if (!notifier) return true; // rattrapage d'historique : pas de mail/SMS
+
+  const lignes = [["Nom", nom], ["Téléphone", telephone], ["Commune", commune], ["Travaux", travaux], ["Délai", delai]].filter(([, v]) => v);
+  const tableau = `<table cellpadding="6" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:15px">${lignes
+    .map(([k, v]) => `<tr><td style="font-weight:bold;vertical-align:top">${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
+  const sujet = `Nouveau contact : ${travaux || "travaux"} – ${commune || nom}`;
+
+  await envoyerMail({
+    to: EMAIL_RMS,
+    subject: `[${artisan.entreprise}] ${sujet} (formulaire Facebook)`,
+    html: `<p>Contact Facebook reçu et renvoyé à <b>${esc(artisan.entreprise)}</b>.</p>${tableau}`,
+  });
+  if (artisan.email) {
+    await envoyerMail({
+      to: artisan.email,
+      subject: sujet,
+      html: `<div style="font-family:Arial,sans-serif;font-size:15px">
+        <h2 style="color:#c98a00;margin:0 0 10px">Nouveau contact pour vous</h2>
+        ${tableau}
+        <p style="margin-top:16px">Appelez-le vite : les clients contactés dans l'heure signent beaucoup plus souvent.</p>
+        <p><a href="https://www.skyeco.fr/artisan.html?a=${encodeURIComponent(artisan.slug)}">Ouvrir mon espace</a></p>
+      </div>`,
+    });
+  }
+  if (artisan.telephone) {
+    await sendSms(
+      telInter(artisan.telephone),
+      `Nouveau contact : ${nom}, ${telephone}${commune ? ", " + commune : ""}${travaux ? " – " + travaux : ""}${delai ? " (" + delai + ")" : ""}. Rappelez-le vite !`
+    );
+  }
+  return true;
+}

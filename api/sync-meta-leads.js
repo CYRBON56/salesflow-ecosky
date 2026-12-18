@@ -18,6 +18,7 @@ import { logSms } from "./_sms-log.js";
 import { envoyerLien, rafraichirStatutsLiens } from "./_lien-estimation.js";
 import { smsSkyecoMeta } from "./_sms-skyeco-meta.js";
 import { smsSkyecoRdv } from "./_sms-skyeco-rdv.js";
+import { artisanDuFormulaire, traiterProspectArtisan } from "./_meta-artisan.js";
 // Envoi automatique du lien d'estimation aux nouveaux prospects Meta
 // (activé par la variable Vercel META_AUTO_LIEN=1)
 const AUTO_LIEN = process.env.META_AUTO_LIEN === "1";
@@ -194,6 +195,10 @@ export default async function handler(req, res) {
     // 17/12/2026 : seulement les formulaires actifs (les archivés multipliaient les appels → blocage Meta #80005)
     for (const form of (forms.data || []).filter((f) => !f.status || f.status === "ACTIVE")) {
       rapport.formulaires++;
+      // 18/12/2026 : formulaire fait pour un artisan de l'espace artisan (ex. Pouliquen) → renvoyé à l'artisan,
+      // jamais dans les leads RMS/Skyeco (pas de SMS Skyeco ni de lien d'estimation RMS).
+      let artisanForm = null;
+      try { artisanForm = await artisanDuFormulaire(form.name); } catch (e) { rapport.erreurs.push(`artisans: ${e.message}`); }
       const filtre = encodeURIComponent(JSON.stringify([{ field: "time_created", operator: "GREATER_THAN", value: depuis }]));
       let url = `${form.id}/leads?fields=id,created_time,field_data,ad_name,campaign_name&limit=100&filtering=${filtre}`;
       while (url) {
@@ -201,6 +206,12 @@ export default async function handler(req, res) {
         for (const lead of page.data || []) {
           rapport.vus++;
           try {
+            if (artisanForm) {
+              if (await traiterProspectArtisan(artisanForm, form, lead, jours <= 1)) {
+                rapport.contacts_artisans = (rapport.contacts_artisans || 0) + 1;
+              }
+              continue;
+            }
             const deja = await sb(`leads?meta_lead_id=eq.${lead.id}&select=id`);
             if (deja && deja.length) continue;
 
