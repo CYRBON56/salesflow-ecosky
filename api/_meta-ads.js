@@ -21,7 +21,10 @@ export async function annoncesMeta(campaignId, periode = "last_30d") {
     fields: `id,name,status,effective_status,adset_id,creative{id,body,title,link_url,image_url,thumbnail_url,call_to_action_type,object_story_spec},insights.date_preset(${periode}){impressions,inline_link_clicks,spend}`,
     limit: "50" } });
   return (j.data || []).filter((a) => a.status !== "DELETED" && a.status !== "ARCHIVED").map((a) => {
-    const c = a.creative || {}, ld = c.object_story_spec?.link_data || {};
+    // 18/12/2026 : les pubs vidéo ont leur texte dans video_data (et pas link_data)
+    const c = a.creative || {}, vd = c.object_story_spec?.video_data || {};
+    const ld = c.object_story_spec?.link_data || { message: vd.message, name: vd.title, description: vd.link_description,
+      picture: vd.image_url, call_to_action: vd.call_to_action, link: vd.call_to_action?.value?.link };
     const ins = a.insights?.data?.[0] || {};
     return {
       id: a.id, nom: a.name, statut: a.status, diffusion: a.effective_status,

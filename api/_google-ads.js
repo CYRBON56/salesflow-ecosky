@@ -51,9 +51,11 @@ const idPropre = (id) => String(id || "").replace(/\D/g, "");
 //   login    = compte par lequel on se connecte (par défaut le compte gestionnaire Skyeco)
 //   campagne = n° de la campagne de l'artisan quand il partage le compte RMS : tout est alors limité à elle
 export function compteAds(artisan) {
-  const campagne = String(artisan.google_campaign || "").match(/campaigns\/(\d+)/)?.[1] || null;
+  // 18/12/2026 : google_campaign peut lister plusieurs campagnes (séparées par une virgule ou un espace).
+  // La 1re reste la campagne « principale » (budget, horaires) ; les lectures couvrent toutes les campagnes.
+  const campagnes = [...String(artisan.google_campaign || "").matchAll(/campaigns\/(\d+)/g)].map((m) => m[1]);
   return { id: idPropre(artisan.google_customer_id), login: artisan.google_login_customer_id || null,
-    campagne, partage: !!artisan.google_compte_partage };
+    campagne: campagnes[0] || null, campagnes, partage: !!artisan.google_compte_partage };
 }
 function norm(compte) {
   return typeof compte === "object" && compte ? compte : { id: idPropre(compte), login: null, campagne: null, partage: false };
@@ -62,7 +64,9 @@ function norm(compte) {
 function filtre(compte) {
   const c = norm(compte);
   if (c.partage && !c.campagne) throw new Error("Compte partagé sans campagne : opération refusée par sécurité.");
-  return c.campagne ? ` AND campaign.id = ${c.campagne}` : "";
+  const ids = (c.campagnes && c.campagnes.length ? c.campagnes : (c.campagne ? [c.campagne] : [])).filter((x) => /^\d+$/.test(String(x)));
+  if (!ids.length) return "";
+  return ids.length === 1 ? ` AND campaign.id = ${ids[0]}` : ` AND campaign.id IN (${ids.join(",")})`;
 }
 
 async function appel(compte, chemin, corps) {
