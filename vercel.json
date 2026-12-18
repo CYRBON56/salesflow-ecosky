@@ -59,6 +59,10 @@
       "destination": "/visite.html"
     },
     {
+      "source": "/p/:t",
+      "destination": "/projet.html?t=:t"
+    },
+    {
       "source": "/e/:t",
       "destination": "/essai.html?i=:t"
     },
