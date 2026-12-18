@@ -18,7 +18,7 @@ async function graph(chemin, { method = "GET", params = {} } = {}) {
 
 export async function annoncesMeta(campaignId, periode = "last_30d") {
   const j = await graph(`${campaignId}/ads`, { params: {
-    fields: `id,name,status,effective_status,adset_id,creative{id,body,title,link_url,image_url,thumbnail_url,call_to_action_type,object_story_spec},insights.date_preset(${periode}){impressions,inline_link_clicks,spend}`,
+    fields: `id,name,status,effective_status,adset_id,creative{id,body,title,link_url,image_url,thumbnail_url,call_to_action_type,object_story_spec},insights.date_preset(${periode}){impressions,inline_link_clicks,spend,actions}`,
     limit: "50" } });
   return (j.data || []).filter((a) => a.status !== "DELETED" && a.status !== "ARCHIVED").map((a) => {
     // 18/12/2026 : les pubs vidéo ont leur texte dans video_data (et pas link_data)
@@ -33,6 +33,8 @@ export async function annoncesMeta(campaignId, periode = "last_30d") {
       image_hash: ld.image_hash || null, page_id: c.object_story_spec?.page_id || null,
       bouton: ld.call_to_action?.type || c.call_to_action_type || "LEARN_MORE",
       impressions: Number(ins.impressions) || 0, clics: Number(ins.inline_link_clicks) || 0, depense: Number(ins.spend) || 0,
+      // 18/12/2026 : prospects des formulaires instantanés (ils ne passent pas par un clic vers le site)
+      prospects: Math.max(0, ...(ins.actions || []).filter((x) => /(^|\.)lead(_grouped)?$/.test(x.action_type) || x.action_type === "leadgen_grouped").map((x) => Number(x.value) || 0)),
     };
   });
 }
