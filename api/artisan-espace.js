@@ -287,7 +287,7 @@ async function vitrineInfo(req, res, b) {
   if (apercu && (!b.token || b.token !== a.invitation_token)) return res.status(404).json({ ok: false });
   return res.json({ ok: true, apercu, entreprise: a.entreprise, telephone: a.telephone || "", ville: a.zone || "",
     metier: (a.metiers || [])[0] || "renovation", logo: a.logo || "", siret: a.siret || "", rayon_km: a.rayon_km || 30,
-    fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], site: (a.vitrine && a.vitrine.site) || (a.avis_google && a.avis_google.trouve && !/vercel\.app|skyeco/.test(a.avis_google.site || "") && a.avis_google.site) || "",
+    fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], carrousel: (a.vitrine && a.vitrine.carrousel) || [], site: (a.vitrine && a.vitrine.site) || (a.avis_google && a.avis_google.trouve && !/vercel\.app|skyeco/.test(a.avis_google.site || "") && a.avis_google.site) || "",
     avis: a.avis_google && a.avis_google.trouve && a.avis_google.nb > 0 && a.avis_google.note >= 4 ? { note: a.avis_google.note, nb: a.avis_google.nb, url: a.avis_google.url, extraits: (a.avis_google.extraits || []).slice(0, 3) } : null });
 }
 

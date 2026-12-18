@@ -55,8 +55,16 @@
   .service b { display:block; font-size:16px; margin-bottom:3px; }
   .service span { color:var(--gris); font-size:14px; }
   .service i { font-style:normal; color:var(--c1); font-weight:800; font-size:13px; white-space:nowrap; }
-  .galerie { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
-  .galerie img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:12px; display:block; }
+  .carrousel { position:relative; }
+  .galerie { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; -webkit-overflow-scrolling:touch; scrollbar-width:none; border-radius:14px; }
+  .galerie::-webkit-scrollbar { display:none; }
+  .galerie > * { flex:0 0 100%; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:14px; display:block; scroll-snap-align:center; background:#dfe3e0; }
+  @media (min-width:700px) { .galerie > * { flex-basis:calc(50% - 5px); } }
+  .flecheC { position:absolute; top:50%; transform:translateY(-50%); width:42px; height:42px; border-radius:50%; border:0; background:rgba(255,255,255,.92); color:#17201b; font-size:22px; font-weight:800; cursor:pointer; box-shadow:0 3px 10px rgba(0,0,0,.25); }
+  .flecheC.g { left:8px; } .flecheC.d { right:8px; }
+  .points { display:flex; justify-content:center; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .points span { width:8px; height:8px; border-radius:50%; background:#c9d0cb; }
+  .points span.on { background:var(--c1); width:20px; border-radius:4px; }
   .atouts { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
   .atout { background:#fff; border-radius:12px; padding:13px 14px; border-left:4px solid var(--c1); font-size:15px; }
   .bandeauCta { margin:28px 0 0; background:linear-gradient(135deg,var(--c1),var(--c2)); color:#fff; border-radius:16px; padding:20px; text-align:center; }
@@ -123,7 +131,7 @@
   <p class="intro">Touchez une prestation pour demander votre devis.</p>
   <div class="services" id="services"></div>
 
-  <div id="blocRealisations" class="hidden"><h2>Nos réalisations</h2><div class="galerie" id="galerie"></div></div>
+  <div id="blocRealisations" class="hidden"><h2>Nos réalisations</h2><div class="carrousel"><div class="galerie" id="galerie"></div><button type="button" class="flecheC g" id="cPrec" aria-label="Photo précédente">‹</button><button type="button" class="flecheC d" id="cSuiv" aria-label="Photo suivante">›</button></div><div class="points" id="cPoints"></div></div>
 
   <div id="blocAvis" class="hidden"><h2>Ce que disent nos clients</h2><p class="intro" id="avisIntro"></p><div class="avisListe" id="avisListe"></div></div>
 
@@ -234,13 +242,31 @@ function choisir(service) {
   document.documentElement.style.setProperty("--c1", m.c1); document.documentElement.style.setProperty("--c2", m.c2);
   var fondUrl = (a.fond && IMG_OK.test(a.fond)) ? a.fond : ("/vitrine/" + cle + ".jpg");
   var img = new Image(); img.onload = function () { $("hero").style.backgroundImage = "url('" + fondUrl + "')"; }; img.src = fondUrl;
-  if (a.photos && a.photos.length) {
-    a.photos.forEach(function (p) {
-      if (!IMG_OK.test(p)) return;
-      var im = document.createElement("img"); im.src = p; im.alt = "Réalisation"; im.loading = "lazy"; $("galerie").appendChild(im);
-    });
-    if ($("galerie").children.length) $("blocRealisations").classList.remove("hidden");
-  }
+  var medias = (a.carrousel || []).concat(a.photos || []).filter(function (p, i, t) { return t.indexOf(p) === i; });
+  medias.forEach(function (p) {
+    var el;
+    if (/^\/[a-z0-9\/_-]+\.mp4$/.test(p)) { el = document.createElement("video"); el.src = p; el.muted = true; el.loop = true; el.autoplay = true; el.playsInline = true; el.setAttribute("playsinline", ""); el.preload = "metadata"; }
+    else if (IMG_OK.test(p)) { el = document.createElement("img"); el.src = p; el.alt = "Réalisation"; el.loading = "lazy"; }
+    if (el) $("galerie").appendChild(el);
+  });
+  (function () {
+    var g = $("galerie"), n = g.children.length;
+    if (!n) return;
+    $("blocRealisations").classList.remove("hidden");
+    if (n < 2) { $("cPrec").hidden = $("cSuiv").hidden = true; return; }
+    for (var i = 0; i < n; i++) $("cPoints").appendChild(document.createElement("span"));
+    function pas() { return g.children[0].getBoundingClientRect().width + 10; }
+    function actuel() { return Math.round(g.scrollLeft / pas()); }
+    function maj() { var k = actuel(); [].forEach.call($("cPoints").children, function (s, j) { s.className = j === k ? "on" : ""; }); }
+    function aller(k) { var max = g.scrollWidth - g.clientWidth; var x = k * pas(); if (x > max + 5) x = 0; if (x < 0) x = max; g.scrollTo({ left: x, behavior: "smooth" }); }
+    $("cPrec").onclick = function () { aller(actuel() - 1); arret(); };
+    $("cSuiv").onclick = function () { aller(actuel() + 1); arret(); };
+    g.addEventListener("scroll", maj, { passive: true });
+    var auto = setInterval(function () { aller(actuel() + 1); }, 4500);
+    function arret() { clearInterval(auto); }
+    g.addEventListener("touchstart", arret, { passive: true });
+    maj();
+  })();
   if (a.site && /^https?:\/\//.test(a.site)) { $("lienSite").href = a.site; $("blocSite").classList.remove("hidden"); $("siteHaut").href = a.site; $("siteHaut").classList.remove("hidden"); }
   $("nom").textContent = a.entreprise;
   if (a.logo && IMG_OK.test(a.logo)) { $("logo").src = a.logo; $("logo").hidden = false; }
