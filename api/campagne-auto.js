@@ -11,7 +11,7 @@ import { sendSms } from "./_sms.js";
 import { texteInvitation } from "./campagne-sms.js";
 import { chercherAvisGoogle } from "./_avis-google.js";
 
-const BASE = "https://salesflow-ecosky-marketing-rms-ecosky.vercel.app";
+const BASE = "https://www.skyeco.fr"; // 18/12/2026 : liens sur skyeco.fr (relayés vers SalesFlow) plutôt que vercel.app, jugé « spam »
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const egal = (a, b) => { const x = Buffer.from(String(a || "")), y = Buffer.from(String(b || "")); return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y); };
 

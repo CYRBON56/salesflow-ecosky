@@ -425,7 +425,7 @@ export default async function handler(req, res) {
             appel.lien_renvoye = true;
             const r = await sb(`artisans_clients?id=eq.${pid}&select=invitation_token`);
             const tok = r && r[0] && r[0].invitation_token;
-            const lien = tok ? `https://salesflow-ecosky-marketing-rms-ecosky.vercel.app/essai.html?i=${tok}` : "https://salesflow-ecosky-marketing-rms-ecosky.vercel.app/artisan.html";
+            const lien = tok ? `https://www.skyeco.fr/e/${tok}` : "https://www.skyeco.fr/artisan.html";
             await envoyerSms(toE164(appel.appelant), `Skyeco – Cyrille Bon : voici le lien de votre application : ${lien} STOP pour ne plus recevoir de messages.`);
           }
           if (ia.stop && !appel.stop_note) {

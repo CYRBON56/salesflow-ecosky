@@ -6,7 +6,7 @@ import { sb, telInter, estCodeMaitre, envoyerMail, esc, EMAIL_RMS } from "./_art
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 
-const BASE = "https://salesflow-ecosky-marketing-rms-ecosky.vercel.app";
+const BASE = "https://www.skyeco.fr"; // 18/12/2026 : liens sur skyeco.fr (relayés vers SalesFlow) plutôt que vercel.app, jugé « spam »
 
 function egal(a, b) {
   const x = Buffer.from(String(a || "")), y = Buffer.from(String(b || ""));

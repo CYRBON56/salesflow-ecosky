@@ -76,7 +76,7 @@ export default async function handler(req, res) {
             <h2 style="color:#c98a00;margin:0 0 10px">Nouveau contact pour vous</h2>
             ${tableau}
             <p style="margin-top:16px">Appelez-le vite : les clients contactés dans l'heure signent beaucoup plus souvent.</p>
-            <p><a href="https://salesflow-ecosky-marketing-rms-ecosky.vercel.app/artisan.html?a=${encodeURIComponent(artisan.slug)}">Ouvrir mon espace</a></p>
+            <p><a href="https://www.skyeco.fr/artisan.html?a=${encodeURIComponent(artisan.slug)}">Ouvrir mon espace</a></p>
           </div>`,
         });
       }

@@ -944,7 +944,7 @@ $("btnInstaller").onclick = async function () {
   else alert("Dans le menu de votre navigateur (⋮), choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil ».");
 };
 $("iosOk").onclick = function () { $("dlgIos").close(); };
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/artisan-sw.js").catch(function () {});
 
 // ---------- Modifier une annonce ----------
 function compterAnnonce() {

@@ -8,7 +8,7 @@ import { sendSms } from "./_sms.js";
 import { nomPropre, villePropre, annonce, MOTS, MOINS, registre } from "./campagne-auto.js";
 import { chercherAvisGoogle } from "./_avis-google.js";
 
-const BASE = "https://salesflow-ecosky-marketing-rms-ecosky.vercel.app";
+const BASE = "https://www.skyeco.fr"; // 18/12/2026 : liens sur skyeco.fr (relayés vers SalesFlow) plutôt que vercel.app, jugé « spam »
 // Code APE → métier de la vitrine et des annonces
 function metierAPE(ape, nom) {
   const a = String(ape || "").replace(".", "");
