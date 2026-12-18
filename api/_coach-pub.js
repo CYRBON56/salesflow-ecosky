@@ -49,6 +49,7 @@ GOOGLE
 - Ciblage « présence » (personnes qui sont dans la zone), pas « intérêt ».
 - Ajouter chaque semaine les termes inutiles en mots exclus. Passer en « Maximiser les conversions » seulement après ~15 conversions suivies.
 META (Facebook/Instagram)
+- Une campagne Meta « Prospects » avec formulaire instantané n'envoie PAS de clic vers le site : clics_vers_site proche de 0 est NORMAL. Juge Meta sur prospects_formulaire_instantane (dans meta_annonces) et sur demandes_de_devis_30j.par_source.facebook_instagram_formulaire, jamais sur les clics.
 - Pour les demandes de devis à bas coût : objectif « Prospects » avec formulaire instantané (pré-rempli, 3–4 questions dont une qui filtre : type de travaux, commune, délai) OU trafic vers une page avec formulaire court ; Meta est souvent 3 à 10 fois moins cher par contact que Google pour les travaux visibles (extérieur, rénovation, avant/après), mais les contacts sont moins « chauds » : il faut rappeler vite (dans l'heure).
 - Visuel : photo réelle de chantier ou avant/après, l'artisan en photo, pas d'image de banque. Texte court, local (« à Plérin et alentours »), une offre claire.
 - Rayon 15–40 km, 25–65 ans, propriétaires implicites (pas de ciblage trop étroit : laisser l'algorithme trouver), placements automatiques.
@@ -111,11 +112,14 @@ export async function auditPub(artisan) {
   }
   // Chiffres réels Meta
   if (artisan.meta_campaign_id) {
-    t.push(annoncesMeta(artisan.meta_campaign_id, "maximum").then((a) => { donnees.meta_annonces = a.map((x) => ({ id: x.id, titre: x.titre, texte: x.texte.slice(0, 200), impressions: x.impressions, clics_vers_site: x.clics, depense_euros: affiche(x.depense), statut: x.diffusion })); }).catch((e) => console.error("coach-pub meta:", e.message)));
+    t.push(annoncesMeta(artisan.meta_campaign_id, "maximum").then((a) => { donnees.meta_annonces = a.map((x) => ({ id: x.id, titre: x.titre, texte: x.texte.slice(0, 200), impressions: x.impressions, clics_vers_site: x.clics, prospects_formulaire_instantane: x.prospects || 0, depense_euros: affiche(x.depense), statut: x.diffusion })); }).catch((e) => console.error("coach-pub meta:", e.message)));
   }
   // Demandes de devis reçues (30 jours)
   t.push(sb(`artisan_contacts?artisan_id=eq.${artisan.id}&created_at=gte.${new Date(Date.now() - 30 * 86400000).toISOString()}&select=source`).then((r) => {
-    const parSource = {}; (r || []).forEach((x) => { parSource[x.source || "autre"] = (parSource[x.source || "autre"] || 0) + 1; });
+    const parSource = {}; (r || []).forEach((x) => {
+      // 18/12/2026 : « meta:<id> » = prospect d'un formulaire instantané Facebook/Instagram
+      const k = /^meta:/.test(x.source || "") ? "facebook_instagram_formulaire" : (x.source || "autre");
+      parSource[k] = (parSource[k] || 0) + 1; });
     donnees.demandes_de_devis_30j = { total: (r || []).length, par_source: parSource };
   }).catch(() => {}));
   // Compteur de la vitrine (visites → formulaire commencé → demande)

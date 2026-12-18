@@ -37,9 +37,11 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
   }
   const nom = champ.full_name || [champ.first_name, champ.last_name].filter(Boolean).join(" ") || "Prospect Facebook";
   const telephone = champ.phone_number || champ.phone || "";
-  const commune = champ.commune || champ.city || champ.ville || null;
-  const travaux = champ.type_travaux || null;
-  const delai = champ.delai || null;
+  // 18/12/2026 : les questions personnalisées ont des clés libres (ex. « quels_travaux_vous_intéressent_? »)
+  const parCle = (re) => { const k = Object.keys(champ).find((x) => re.test(x)); return k ? champ[k] : null; };
+  const commune = champ.commune || champ.city || champ.ville || parCle(/commune|ville|livraison|chantier/) || null;
+  const travaux = champ.type_travaux || parCle(/travaux/) || null;
+  const delai = champ.delai || parCle(/d[ée]lai|quand/) || null;
 
   await sb("artisan_contacts", {
     method: "POST",
