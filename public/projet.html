@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Votre projet</title>
+<style>
+  :root{--j:#f2b705;--n:#16181b;--g:#5d636b;--f:#f4f2ed;--b:#fff;--ok:#1d7a3a;--err:#a11d1d}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--f);color:var(--n);line-height:1.45}
+  header{background:var(--n);color:#fff;padding:16px 18px}
+  header b{color:var(--j);font-size:18px}
+  main{max-width:480px;margin:0 auto;padding:16px}
+  .card{background:var(--b);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  h1{font-size:19px;margin:0 0 4px}
+  p.sous{color:var(--g);margin:0 0 14px;font-size:15px}
+  label.opt{display:flex;align-items:center;gap:12px;padding:14px;border:2px solid #e4e1da;border-radius:10px;margin-bottom:10px;font-size:16px;font-weight:600;cursor:pointer;background:#fff}
+  label.opt:has(input:checked){border-color:var(--j);background:#fff8e1}
+  label.opt input{width:22px;height:22px;accent-color:var(--n);margin:0}
+  input[type=text],select{width:100%;font:inherit;padding:12px;border:1px solid #d6d2ca;border-radius:8px;margin:4px 0 12px;background:#fff}
+  .lab{font-size:14px;color:var(--g);font-weight:600}
+  button{width:100%;font:inherit;font-weight:700;border:0;border-radius:10px;padding:15px;background:var(--j);color:var(--n);cursor:pointer;font-size:17px}
+  .err{color:var(--err);font-weight:600;margin-top:8px;min-height:1em}
+  .merci{text-align:center;padding:24px 8px}
+  .merci .ic{font-size:42px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><b id="ent">Votre projet</b></header>
+<main>
+  <div class="card" id="chargement">Chargement…</div>
+
+  <form class="card" id="form" hidden>
+    <h1 id="titre">Votre projet concerne :</h1>
+    <p class="sous">Cochez une ou plusieurs cases, puis appuyez sur Envoyer.</p>
+    <div id="choix"></div>
+    <label class="opt"><input type="checkbox" value="Autre" id="cAutre">Autre</label>
+    <input type="text" id="autre" maxlength="200" placeholder="Précisez (facultatif)" hidden>
+    <div id="blocCommune" hidden>
+      <div class="lab">Commune du chantier</div>
+      <input type="text" id="commune" maxlength="80" placeholder="Ex. : Plérin">
+    </div>
+    <div class="lab">Pour quand ?</div>
+    <select id="delai"></select>
+    <button type="submit" id="envoyer">Envoyer</button>
+    <div class="err" id="err"></div>
+  </form>
+
+  <div class="card merci" id="merci" hidden>
+    <div class="ic">✅</div>
+    <h1>Merci, c'est noté !</h1>
+    <p class="sous" id="merciTxt">On vous rappelle rapidement pour chiffrer votre projet.</p>
+  </div>
+
+  <div class="card" id="introuvable" hidden>Ce lien n'est plus valide. Vous pouvez simplement répondre à notre SMS ou nous rappeler.</div>
+</main>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var t = new URLSearchParams(location.search).get("t") || location.pathname.split("/").pop();
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+fetch("/api/projet-reponse?t=" + encodeURIComponent(t)).then(function (r) { return r.json(); }).then(function (d) {
+  $("chargement").hidden = true;
+  if (!d.ok) { $("introuvable").hidden = false; return; }
+  $("ent").textContent = d.entreprise;
+  document.title = d.entreprise + " – votre projet";
+  if (d.prenom) $("titre").textContent = "Bonjour " + d.prenom + ", votre projet concerne :";
+  var deja = (d.reponse && d.reponse.choix) || [];
+  $("choix").innerHTML = d.choix.map(function (c) {
+    return '<label class="opt"><input type="checkbox" class="c" value="' + esc(c) + '"' + (deja.indexOf(c) >= 0 ? " checked" : "") + '>' + esc(c) + '</label>';
+  }).join("");
+  deja.forEach(function (x) { if (x.indexOf("Autre") === 0) { $("cAutre").checked = true; $("autre").hidden = false; $("autre").value = x.replace(/^Autre : ?/, ""); } });
+  $("delai").innerHTML = d.delais.map(function (x) { return "<option" + (d.reponse && d.reponse.delai === x ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("");
+  $("blocCommune").hidden = !!d.commune_connue;
+  $("form").hidden = false;
+}).catch(function () { $("chargement").textContent = "Connexion impossible, réessayez dans un instant."; });
+
+$("cAutre").addEventListener("change", function () { $("autre").hidden = !this.checked; if (this.checked) $("autre").focus(); $("err").textContent = ""; });
+document.addEventListener("change", function (e) { if (e.target.type === "checkbox") $("err").textContent = ""; });
+
+$("form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var choix = Array.prototype.map.call(document.querySelectorAll(".c:checked"), function (x) { return x.value; });
+  if ($("cAutre").checked) choix.push("Autre");
+  if (!choix.length) { $("err").textContent = "Cochez au moins une case."; return; }
+  $("envoyer").disabled = true; $("envoyer").textContent = "Envoi…";
+  fetch("/api/projet-reponse", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ t: t, choix: choix, autre: $("autre").value, delai: $("delai").value, commune: $("commune").value }) })
+    .then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) throw new Error(j.erreur || "Erreur");
+      $("form").hidden = true; $("merci").hidden = false;
+    }).catch(function (err) {
+      $("err").textContent = err.message || "Erreur, réessayez."; $("envoyer").disabled = false; $("envoyer").textContent = "Envoyer";
+    });
+});
+</script>
+</body>
+</html>

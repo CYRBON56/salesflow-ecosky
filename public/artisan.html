@@ -516,6 +516,8 @@ function afficher() {
     return '<div class="card contact">' +
       '<div class="haut" data-fiche="' + c.id + '"><div><div class="nom">' + esc(c.nom) + ' <span style="color:var(--g);font-size:14px">›</span></div>' +
       '<div class="meta">' + esc(c.travaux || "") + (c.commune ? " · " + esc(c.commune) : "") + '</div>' +
+      (c.qualif_repondu_at ? '<div class="detail" style="color:var(--ok);font-weight:600">✅ Projet précisé par le client' + (c.qualif_delai ? " · " + esc(c.qualif_delai) : "") + '</div>'
+        : c.qualif_envoye_at ? '<div class="detail">💬 SMS « précisez votre projet » envoyé, en attente de réponse</div>' : "") +
       '<div class="detail">' + new Date(c.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + '</div></div>' +
       '<span class="badge ' + esc(c.statut) + '">' + esc(c.statut) + '</span></div>' +
       (c.message ? '<div class="msg">' + esc(c.message) + '</div>' : "") +
@@ -574,6 +576,8 @@ function remplirFiche(c, messages, devis) {
     ["Adresse", esc(c.adresse || "")],
     ["Commune", esc(c.commune || "")],
     ["Travaux", esc(c.travaux || "")],
+    ["Délai", esc(c.qualif_delai || "")],
+    ["Réponse SMS", c.qualif_repondu_at ? "✅ précisé le " + DATE(c.qualif_repondu_at) : c.qualif_envoye_at ? "envoyé le " + DATE(c.qualif_envoye_at) + ", pas encore de réponse" : ""],
     ["Reçu le", DATE(c.created_at)],
     ["Provenance", esc(c.source || "annonce Google")],
   ].filter(function (l) { return l[1]; });
