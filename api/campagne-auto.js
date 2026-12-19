@@ -185,11 +185,10 @@ export default async function handler(req, res) {
   // 2. compléter avec de nouvelles entreprises
   if (aEnvoyer.length < quota) {
     const cands = await sb("rpc/campagne_candidats", { method: "POST", body: JSON.stringify({ n: (quota - aEnvoyer.length) * 2 }) }) || [];
-    let i = 0;
     for (const c of cands) {
       if (aEnvoyer.length >= quota) break;
       let a = null;
-      try { a = await preparer(c, i++ % 2 === 0 ? "a" : "b"); } catch (e) { console.error("campagne-auto preparer", c.siren, e?.message); }
+      try { a = await preparer(c, "a"); } catch (e) { console.error("campagne-auto preparer", c.siren, e?.message); }
       if (a) { aEnvoyer.push(a); bilan.prepares++; } else bilan.ecartes++;
       await pause(250);
     }
