@@ -51,6 +51,10 @@
     {
       "path": "/api/campagne-auto",
       "schedule": "0 17 * * 1-6"
+    },
+    {
+      "path": "/api/cron/envoyer-skyeco-artisans",
+      "schedule": "0 8 * * 1-6"
     }
   ],
   "rewrites": [
