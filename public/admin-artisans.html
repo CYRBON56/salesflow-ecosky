@@ -55,6 +55,7 @@
         <option value="vus">Ont ouvert leur lien sans activer</option>
         <option value="joue">Ont lancé la vidéo sans activer</option>
         <option value="non_ouvert">SMS envoyé, lien jamais ouvert</option>
+        <option value="jamais_ouvert_app">Activés mais n'ont jamais ouvert l'appli</option>
         <option value="archives">Archivés</option>
       </select>
       <div class="compte" id="compte" style="align-self:center"></div>
@@ -102,6 +103,7 @@ function afficher() {
     if (f === "vus" && !(a.invitation_vue_le && !a.actif)) return false;
     if (f === "joue" && !(a.invitation_video_vue_le && !a.actif)) return false;
     if (f === "non_ouvert" && !(a.sms_invitation_le && !a.invitation_vue_le)) return false;
+    if (f === "jamais_ouvert_app" && !(a.actif && !a.derniere_connexion_le)) return false;
     if (!q) return true;
     return [a.entreprise, a.zone, a.telephone, a.slug, a.email].join(" ").toLowerCase().indexOf(q) >= 0;
   });
@@ -112,6 +114,7 @@ function afficher() {
       + (a.invitation_video_vue_le && !a.actif ? '<span class="badge joue">Vidéo lancée le ' + date(a.invitation_video_vue_le) + "</span>" : "")
       + (a.sms_invitation_le ? '<span class="badge vu" style="background:#e6ecff;color:#2f3f9c">SMS envoyé le ' + date(a.sms_invitation_le) + "</span>" : "")
       + (a.source_siren ? '<span class="badge video">Campagne SMS · vidéo ' + (a.invitation_video === "b" ? "B" : "A") + "</span>" : "")
+      + (a.actif ? (a.derniere_connexion_le ? '<span class="badge actif" style="background:#e3f0ff;color:#1a4b8c">App ouverte le ' + date(a.derniere_connexion_le) + "</span>" : '<span class="badge brouillon">Jamais ouvert l&rsquo;appli depuis l&rsquo;activation</span>') : "")
       + (a.archive_le ? '<span class="badge archive">Archivé le ' + date(a.archive_le) + "</span>" : "");
     var t = a.invitation_token ? encodeURIComponent(a.invitation_token) : "";
     var liens = '<button data-ouvrir="' + esc(a.slug) + '">🔑 Ouvrir son espace</button>'
