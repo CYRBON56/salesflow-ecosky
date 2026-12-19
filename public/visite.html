@@ -159,7 +159,14 @@ $("video").addEventListener("timeupdate", function () {
   for (var i = 0; i < DEBUTS.length; i++) if (f >= DEBUTS[i]) n = i;
   montrer(n);
 });
-$("video").addEventListener("play", function () { $("lire").classList.add("hidden"); $("lire").style.display = "none"; });
+var videoVueEnvoyee = false;
+$("video").addEventListener("play", function () {
+  $("lire").classList.add("hidden"); $("lire").style.display = "none";
+  if (!videoVueEnvoyee && token && q.get("apercu") !== "1") {
+    videoVueEnvoyee = true;
+    fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invitation_video", token: token }) }).catch(function () {});
+  }
+});
 $("lire").onclick = function () { $("video").play(); };
 var INSCRIPTION = !token && (/inscription/.test(location.pathname) || q.get("mode") === "inscription");
 if (INSCRIPTION) {

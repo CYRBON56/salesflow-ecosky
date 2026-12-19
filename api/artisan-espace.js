@@ -203,7 +203,7 @@ async function invitation(req, res, b) {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return res.status(400).json({ ok: false, erreur: "Lien invalide." });
   const ip = ipDe(req);
   if ((await nbEssais("invitation_ip", ip, 15)) >= 30) return res.status(429).json({ ok: false, erreur: "Trop d'essais. Réessayez plus tard." });
-  const rows = await sb(`artisans_clients?invitation_token=eq.${encodeURIComponent(token)}&select=id,slug,entreprise,telephone,actif,invitation_vue_le,zone,metiers,invitation_video`);
+  const rows = await sb(`artisans_clients?invitation_token=eq.${encodeURIComponent(token)}&select=id,slug,entreprise,telephone,actif,invitation_vue_le,invitation_video_vue_le,zone,metiers,invitation_video`);
   const a = rows && rows[0];
   if (!a) { await noterEssai("invitation_ip", ip); return res.status(404).json({ ok: false, erreur: "Ce lien n'est plus valable. Appelez-nous au 06 45 68 83 94." }); }
 
@@ -213,6 +213,14 @@ async function invitation(req, res, b) {
       await envoyerMail({ to: EMAIL_RMS, subject: `👀 Invitation ouverte : ${a.entreprise}`, html: `<p><b>${esc(a.entreprise)}</b> (${esc(a.telephone || "")}) vient d'ouvrir sa page de présentation Skyeco (vidéo ${a.invitation_video === "b" ? "B" : "A"}).</p>` });
     }
     return res.json({ ok: true, entreprise: a.entreprise, slug: a.slug, ville: a.zone || "", metier: (a.metiers || [])[0] || "renovation", video: a.invitation_video === "b" ? "b" : "a" });
+  }
+
+  if (b.action === "invitation_video") {
+    if (!a.invitation_video_vue_le) {
+      await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ invitation_video_vue_le: new Date().toISOString() }) });
+      await envoyerMail({ to: EMAIL_RMS, subject: `🎬 Vidéo lancée : ${a.entreprise}`, html: `<p><b>${esc(a.entreprise)}</b> (${esc(a.telephone || "")}) vient de lancer la vidéo de présentation Skyeco (vidéo ${a.invitation_video === "b" ? "B" : "A"}).</p>` });
+    }
+    return res.json({ ok: true });
   }
 
   if (b.action === "invitation_rappel") {
@@ -300,7 +308,7 @@ async function adminListe(req, res, b) {
     await noterEssai("admin_ip", ip);
     return res.status(401).json({ ok: false, erreur: "Code maître incorrect." });
   }
-  const rows = await sb("artisans_clients?select=slug,entreprise,zone,telephone,email,metiers,actif,prospect,source_siren,invitation_token,invitation_video,invitation_vue_le,invitation_activee_le,sms_invitation_le,created_at,essai_debut,abonnement_jusquau,pause_budget&order=created_at.desc&limit=1000");
+  const rows = await sb("artisans_clients?select=slug,entreprise,zone,telephone,email,metiers,actif,prospect,source_siren,invitation_token,invitation_video,invitation_vue_le,invitation_video_vue_le,invitation_activee_le,sms_invitation_le,created_at,essai_debut,abonnement_jusquau,pause_budget&order=created_at.desc&limit=1000");
   return res.json({ ok: true, artisans: rows || [] });
 }
 
