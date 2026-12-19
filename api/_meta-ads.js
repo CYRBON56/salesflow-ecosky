@@ -18,7 +18,7 @@ async function graph(chemin, { method = "GET", params = {} } = {}) {
 
 export async function annoncesMeta(campaignId, periode = "last_30d") {
   const j = await graph(`${campaignId}/ads`, { params: {
-    fields: `id,name,status,effective_status,adset_id,creative{id,body,title,link_url,image_url,thumbnail_url,call_to_action_type,object_story_spec},insights.date_preset(${periode}){impressions,inline_link_clicks,spend,actions}`,
+    fields: `id,name,status,effective_status,adset_id,creative.thumbnail_width(1080).thumbnail_height(1080){id,body,title,link_url,image_url,thumbnail_url,call_to_action_type,object_story_spec},insights.date_preset(${periode}){impressions,inline_link_clicks,spend,actions}`,
     limit: "50" } });
   return (j.data || []).filter((a) => a.status !== "DELETED" && a.status !== "ARCHIVED").map((a) => {
     // 18/12/2026 : les pubs vidéo ont leur texte dans video_data (et pas link_data)
@@ -26,10 +26,16 @@ export async function annoncesMeta(campaignId, periode = "last_30d") {
     const ld = c.object_story_spec?.link_data || { message: vd.message, name: vd.title, description: vd.link_description,
       picture: vd.image_url, call_to_action: vd.call_to_action, link: vd.call_to_action?.value?.link };
     const ins = a.insights?.data?.[0] || {};
+    // 19/12/2026 : carrousel = pas d'image principale, les photos sont dans les cartes
+    // (avant on tombait sur thumbnail_url en 64x64 : image floue dans l'appli)
+    const cartes = (Array.isArray(ld.child_attachments) ? ld.child_attachments : [])
+      .map((x) => ({ image: x.picture || x.image_url || "", titre: x.name || "", description: x.description || "" }))
+      .filter((x) => x.image);
     return {
       id: a.id, nom: a.name, statut: a.status, diffusion: a.effective_status,
-      texte: ld.message || c.body || "", titre: ld.name || c.title || "", description: ld.description || "",
-      lien: ld.link || c.link_url || "", image: c.image_url || ld.picture || c.thumbnail_url || "",
+      texte: ld.message || c.body || "", titre: ld.name || c.title || cartes[0]?.titre || "", description: ld.description || cartes[0]?.description || "",
+      lien: ld.link || c.link_url || "", image: c.image_url || ld.picture || cartes[0]?.image || c.thumbnail_url || "",
+      cartes,
       image_hash: ld.image_hash || null, page_id: c.object_story_spec?.page_id || null,
       bouton: ld.call_to_action?.type || c.call_to_action_type || "LEARN_MORE",
       impressions: Number(ins.impressions) || 0, clics: Number(ins.inline_link_clicks) || 0, depense: Number(ins.spend) || 0,
