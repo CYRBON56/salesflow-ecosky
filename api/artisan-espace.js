@@ -80,6 +80,42 @@ async function envoyerDevisAuClient(req, artisan, devis, contact) {
   return { sms: !!sms, mail: !!mail, lien };
 }
 
+// 19/12/2026 : distance (km à vol d'oiseau) entre l'artisan et la commune du prospect.
+// Calculée une fois par contact (api-adresse.data.gouv.fr) puis gardée dans artisan_contacts.distance_km (-1 = commune introuvable).
+async function geocoder(texte, pres) {
+  const t = String(texte || "").trim();
+  if (!t) return null;
+  const cp = (t.match(/\b\d{5}\b/) || [])[0];
+  const nom = t.replace(/\(?\b\d{5}\b\)?/g, " ").replace(/\s+/g, " ").trim();
+  const u = new URL("https://api-adresse.data.gouv.fr/search/");
+  u.searchParams.set("q", nom || cp); u.searchParams.set("type", "municipality"); u.searchParams.set("limit", "1");
+  if (cp) u.searchParams.set("postcode", cp);
+  if (pres) { u.searchParams.set("lat", pres[1]); u.searchParams.set("lon", pres[0]); }
+  const r = await fetch(u, { signal: AbortSignal.timeout(4000) });
+  const j = await r.json().catch(() => ({}));
+  return j.features?.[0]?.geometry?.coordinates || null; // [lon, lat]
+}
+function kmEntre(a, b) {
+  const R = 6371, rad = (x) => (x * Math.PI) / 180;
+  const dLat = rad(b[1] - a[1]), dLon = rad(b[0] - a[0]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[1])) * Math.cos(rad(b[1])) * Math.sin(dLon / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+}
+async function distancesContacts(artisan, contacts) {
+  const aFaire = contacts.filter((c) => c.commune && (c.distance_km === null || c.distance_km === undefined)).slice(0, 25);
+  if (!aFaire.length || !artisan.zone) return;
+  const base = await geocoder(artisan.zone);
+  if (!base) return;
+  const cache = new Map();
+  await Promise.all(aFaire.map(async (c) => {
+    const cle = String(c.commune).trim().toLowerCase();
+    if (!cache.has(cle)) cache.set(cle, geocoder(c.commune, base).catch(() => null));
+    const pos = await cache.get(cle);
+    c.distance_km = pos ? kmEntre(base, pos) : -1;
+    await sb(`artisan_contacts?id=eq.${c.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ distance_km: c.distance_km }) }).catch(() => {});
+  }));
+}
+
 async function compteRendu(artisan, contacts, solde, lanceLe) {
   const derniers = contacts.slice(0, 40).map((c) => ({
     date: c.created_at?.slice(0, 10), travaux: c.travaux, commune: c.commune, statut: c.statut,
@@ -370,6 +406,7 @@ export default async function handler(req, res) {
         impressions: t.impressions + (s.impressions || 0), clics: t.clics + (s.clics || 0),
         appels: t.appels + (s.appels || 0), cout: t.cout + Number(s.cout || 0),
       }), { impressions: 0, clics: 0, appels: 0, cout: 0 });
+      try { await distancesContacts(artisan, contacts || []); } catch (e) { console.error("distances:", e.message); }
       return { contacts: contacts || [], mouvements: mouvements || [], pub, devis: devis || [] };
     };
 

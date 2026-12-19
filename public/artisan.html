@@ -521,7 +521,7 @@ function afficher() {
     var nbDevis = (d.devis || []).filter(function (x) { return x.contact_id === c.id; }).length;
     return '<div class="card contact">' +
       '<div class="haut" data-fiche="' + c.id + '"><div><div class="nom">' + esc(c.nom) + ' <span style="color:var(--g);font-size:14px">›</span></div>' +
-      '<div class="meta">' + esc(c.travaux || "") + (c.commune ? " · " + esc(c.commune) : "") + '</div>' +
+      '<div class="meta">' + esc(c.travaux || "") + (c.commune ? " · " + esc(c.commune) : "") + distanceTxt(c, a) + '</div>' +
       (c.qualif_repondu_at ? '<div class="detail" style="color:var(--ok);font-weight:600">✅ Projet précisé par le client' + (c.qualif_delai ? " · " + esc(c.qualif_delai) : "") + '</div>'
         : c.qualif_envoye_at ? '<div class="detail">💬 SMS « précisez votre projet » envoyé, en attente de réponse</div>' : "") +
       '<div class="detail">' + new Date(c.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + '</div></div>' +
@@ -572,6 +572,12 @@ async function ouvrirFiche(id) {
     if (j.ok) remplirFiche(j.contact, j.messages, j.devis);
   } catch (e) {}
 }
+// 19/12/2026 : distance artisan → prospect (rouge si hors de la zone de diffusion)
+function distanceTxt(c, a) {
+  if (!(c.distance_km >= 0)) return "";
+  var hors = a && a.rayon_km && c.distance_km > Number(a.rayon_km);
+  return ' · <b style="color:' + (hors ? "#b42318" : "var(--ok)") + '">📍 ' + c.distance_km + ' km</b>';
+}
 function remplirFiche(c, messages, devis) {
   S.fiche = c;
   $("fNom").textContent = c.nom || "";
@@ -581,6 +587,7 @@ function remplirFiche(c, messages, devis) {
     ["E-mail", c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ""],
     ["Adresse", esc(c.adresse || "")],
     ["Commune", esc(c.commune || "")],
+    ["Distance", c.distance_km >= 0 ? c.distance_km + " km de chez vous (à vol d'oiseau)" : ""],
     ["Travaux", esc(c.travaux || "")],
     ["Délai", esc(c.qualif_delai || "")],
     ["Réponse SMS", c.qualif_repondu_at ? "✅ précisé le " + DATE(c.qualif_repondu_at) : c.qualif_envoye_at ? "envoyé le " + DATE(c.qualif_envoye_at) + ", pas encore de réponse" : ""],
