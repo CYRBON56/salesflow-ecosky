@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flux d'activité — SalesFlow</title>
+<style>
+body{margin:0;background:#f4f6fa;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;color:#1a1f2e}
+header{background:#14213D;color:#fff;padding:16px 18px;position:sticky;top:0}
+header h1{margin:0;font-size:19px}
+header a{color:#C6CFE3;font-size:13px;text-decoration:none}
+main{max-width:720px;margin:0 auto;padding:18px}
+.grp{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#1E3160;margin:22px 0 8px}
+.card{background:#fff;border:1px solid #E2E6EF;border-radius:14px;padding:14px 16px;margin-bottom:8px;display:flex;gap:12px;align-items:flex-start}
+.ico{font-size:20px;flex:none}
+.t b{display:block;font-size:14.5px}
+.t small{color:#5D6678;font-size:13px}
+.quand{margin-left:auto;color:#9AA3B5;font-size:12px;white-space:nowrap;flex:none}
+.empty{color:#5D6678;padding:30px;text-align:center}
+</style>
+</head>
+<body>
+<header><h1>Flux d'activité</h1> <a href="/mobile">← Retour au dashboard</a></header>
+<main id="app"><div class="empty">Chargement…</div></main>
+<script>
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function quandTexte(iso){
+  if(!iso) return '';
+  const d=new Date(iso);
+  return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+}
+fetch('/api/flux-data').then(r=>r.json()).then(({rows,error})=>{
+  const app=document.getElementById('app');
+  if(error||!rows||!rows.length){app.innerHTML='<div class="empty">Rien à afficher pour l\\'instant.</div>';return}
+  const groupes={};
+  rows.forEach(r=>{(groupes[r.onglet]=groupes[r.onglet]||[]).push(r)});
+  app.innerHTML=Object.keys(groupes).sort().map(onglet=>
+    '<div class="grp">'+esc(onglet)+'</div>'+
+    groupes[onglet].map(r=>
+      '<div class="card"><div class="ico">'+esc(r.icone||'•')+'</div><div class="t"><b>'+esc(r.titre)+'</b><small>'+esc(r.detail||'')+'</small></div><div class="quand">'+esc(quandTexte(r.quand))+'</div></div>'
+    ).join('')
+  ).join('');
+}).catch(()=>{document.getElementById('app').innerHTML='<div class="empty">Erreur de chargement.</div>'});
+</script>
+</body>
+</html>
