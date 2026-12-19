@@ -101,9 +101,15 @@ export async function majRayonMeta(campaignId, km) {
   let n = 0;
   for (const a of j.data || []) {
     const t = a.targeting || {}, g = t.geo_locations || {};
-    if (!Array.isArray(g.custom_locations) || !g.custom_locations.length) continue;
-    g.custom_locations = g.custom_locations.map((c) => ({ ...c, radius: r, distance_unit: "kilometer" }));
+    // 19/12/2026 : les ensembles « formulaire » ciblent une ville + rayon (cities) et pas un point (custom_locations)
+    const avecPoint = Array.isArray(g.custom_locations) && g.custom_locations.length;
+    const avecVille = Array.isArray(g.cities) && g.cities.length;
+    if (!avecPoint && !avecVille) continue;
+    if (avecPoint) g.custom_locations = g.custom_locations.map((c) => ({ ...c, radius: r, distance_unit: "kilometer" }));
+    if (avecVille) g.cities = g.cities.map((c) => ({ key: c.key, radius: Math.max(17, r), distance_unit: "kilometer" }));
     t.geo_locations = g;
+    // Pas d'élargissement automatique de la zone par Meta
+    if (t.targeting_automation?.individual_setting) delete t.targeting_automation.individual_setting.geo;
     await graph(a.id, { method: "POST", params: { targeting: JSON.stringify(t) } });
     n++;
   }
