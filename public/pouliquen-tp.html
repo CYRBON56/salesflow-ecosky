@@ -285,6 +285,7 @@
           <option>Assainissement individuel</option>
           <option>Assainissement collectif (raccordement)</option>
           <option>Drainage</option>
+          <option>Terre végétale criblée (livraison)</option>
           <option>Autre</option>
         </select>
       </label>
@@ -327,9 +328,18 @@ document.querySelectorAll('[data-carousel]').forEach(function (c) {
 // Préselection du type de travaux selon l'annonce (?t=assainissement, drainage, terrassement…)
 (function () {
   var t = new URLSearchParams(location.search).get('t'); if (!t) return;
+  // 19/12/2026 : « terre-vegetale » doit retrouver « Terre végétale » (tirets, accents)
+  var norm = function (x) { return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[-_]/g, ' '); };
   var sel = document.querySelector('#form-devis select[name="travaux"]'); if (!sel) return;
-  var o = [].find.call(sel.options, function (o) { return o.text.toLowerCase().indexOf(t.toLowerCase()) >= 0; });
+  var o = [].find.call(sel.options, function (o) { return norm(o.text).indexOf(norm(t)) >= 0; });
   if (o) sel.value = o.text;
+  if (norm(t).indexOf('terre') === 0) {
+    var b = document.createElement('div');
+    b.style.cssText = 'background:#fff8e1;border:2px solid #f2b705;border-radius:12px;padding:14px 16px;margin:0 0 14px;font-size:16px;line-height:1.45';
+    b.innerHTML = '<b>Terre végétale criblée : 26 € TTC la tonne</b><br>Fine et propre, sans cailloux ni racines. Livraison dans les Côtes-d’Armor (prix selon la distance) ou enlèvement à Plérin. Indiquez la quantité et la commune de livraison ci-dessous.';
+    var f = document.getElementById('form-devis'); f.parentNode.insertBefore(b, f);
+    var ta = f.querySelector('textarea[name="message"]'); if (ta) ta.placeholder = 'Ex. : 10 tonnes de terre végétale, livraison à Plérin…';
+  }
 })();
 
 document.getElementById('form-devis').addEventListener('submit', async function (e) {
