@@ -1,6 +1,6 @@
 // Campagne Google Ads de POULIQUEN TP (terrassier à Plérin, 22) — sans « vidange ».
-// Annonces au nom du service de mise en relation (page demande-devis RMS), pas au nom de l'artisan.
-const URL = (t) => `https://salesflow-ecosky-marketing-rms-ecosky.vercel.app/demande-devis.html?a=pouliquen&t=${t}&utm_source=google`;
+// Les annonces renvoient vers la page vitrine de l'artisan sur skyeco.fr.
+const URL = (t) => `https://www.skyeco.fr/pouliquen-tp.html?t=${t}&utm_source=google`;
 const COMMUNS_T = ["Devis Gratuit Sans Engagement", "Artisan Local près de Plérin", "Rappel Rapide par l'Artisan", "Demande de Devis en 2 min", "Intervention à 30 km"];
 const COMMUNS_D = [
   "Décrivez vos travaux en 2 minutes : un artisan local vous rappelle rapidement.",
