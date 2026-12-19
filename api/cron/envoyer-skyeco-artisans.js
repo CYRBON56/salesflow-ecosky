@@ -26,7 +26,7 @@ const CAMPAGNE = 'skyeco_pro_email';
 const PAR_JOUR = Number(process.env.ENVOI_PAR_JOUR || 1000);
 const TAILLE_LOT = 100; // max accepté par l'API batch de Resend
 const EXPEDITEUR = process.env.RESEND_FROM_EMAIL;
-const EMAIL_RMS = process.env.EMAIL_RMS || 'infos@ecosky.fr';
+const EMAIL_RMS = process.env.EMAIL_RMS || process.env.OWNER_EMAIL || 'infos@ecosky.fr';
 const LIEN_INSCRIPTION = 'https://www.skyeco.fr/inscription';
 const PHOTO_CYRILLE = 'https://skyeco.fr/signature/cyrille-bon.jpg';
 
@@ -81,6 +81,9 @@ export default async function handler(req, res) {
         const data = await r.json();
         if (!r.ok) throw new Error(data?.message || 'Echec envoi batch Resend');
 
+        // Le batch Resend renvoie les ids dans le même ordre que les emails envoyés
+        const resendIds = (data?.data || []).map((d) => d.id);
+
         const maintenant = new Date().toISOString();
         const ids = lot.map((c) => c.id);
         await supabase
@@ -89,12 +92,13 @@ export default async function handler(req, res) {
           .in('id', ids);
 
         await supabase.from('prospection_envois').insert(
-          lot.map((c) => ({
+          lot.map((c, idx) => ({
             email: c.email,
             campagne: CAMPAGNE,
             envoye_le: maintenant,
             statut: 'envoye',
             nom: c.nom_entreprise,
+            resend_id: resendIds[idx] || null,
           }))
         );
 
