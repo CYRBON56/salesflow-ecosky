@@ -774,9 +774,31 @@ export default async function handler(req, res) {
     if (b.action === "assistant_demande") {
       const abo = await etatAbonnement(artisan);
       const abonneDevis = abo.actif && abo.essai === false;
+      // 19/12/2026 : l'extrait Kbis est obligatoire pour activer l'assistant (89 € HT/mois),
+      // pas avant. Rangé dans le bucket privé « kbis » ; RMS reçoit un lien valable 7 jours.
+      let kbisPath = artisan.kbis_path || null, lienKbis = null;
+      const KB = /^data:(application\/pdf|image\/jpeg|image\/png);base64,([A-Za-z0-9+\/]+={0,2})$/.exec(String(b.kbis || ""));
+      if (!kbisPath && !KB) return res.status(400).json({ ok: false, code: "kbis", erreur: "Ajoutez votre extrait Kbis (PDF ou photo) pour activer l'assistant." });
+      const SB = process.env.SUPABASE_URL, SK = process.env.SUPABASE_SERVICE_KEY;
+      const H = { apikey: SK, Authorization: `Bearer ${SK}` };
+      if (KB) {
+        const octets = Buffer.from(KB[2], "base64");
+        if (octets.length > 3 * 1024 * 1024) return res.status(400).json({ ok: false, code: "kbis", erreur: "Fichier trop lourd (3 Mo maximum). Envoyez une photo ou un PDF plus léger." });
+        const ext = KB[1] === "application/pdf" ? "pdf" : KB[1] === "image/png" ? "png" : "jpg";
+        kbisPath = `${id}/kbis-${Date.now()}.${ext}`;
+        const up = await fetch(`${SB}/storage/v1/object/kbis/${kbisPath}`, { method: "POST", headers: { ...H, "Content-Type": KB[1], "x-upsert": "true" }, body: octets });
+        if (!up.ok) { console.error("kbis upload:", await up.text()); return res.status(500).json({ ok: false, erreur: "Envoi du Kbis impossible, réessayez." }); }
+        await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal",
+          body: JSON.stringify({ kbis_path: kbisPath, kbis_recu_at: new Date().toISOString() }) });
+      }
+      try {
+        const sg = await fetch(`${SB}/storage/v1/object/sign/kbis/${kbisPath}`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ expiresIn: 7 * 24 * 3600 }) });
+        const sj = await sg.json(); if (sj.signedURL) lienKbis = `${SB}/storage/v1${sj.signedURL}`;
+      } catch (e) { console.error("kbis lien:", e.message); }
       await envoyerMail({ to: EMAIL_RMS, subject: `🤖 Assistant demandé : ${artisan.entreprise}`,
         html: `<p><b>${esc(artisan.entreprise)}</b> a cliqué sur « Activer mon assistant » dans son espace artisan.</p>
 <p>Téléphone : ${esc(artisan.telephone || "")}<br>Prix annoncé : ${abonneDevis ? "69,10 € HT/mois en plus de son abonnement devis (89 € HT au total)" : "89 € HT/mois, devis compris"}.</p>
+<p>Kbis : ${lienKbis ? `<a href="${lienKbis}">voir le Kbis</a> (lien valable 7 jours)` : "reçu, voir le bucket « kbis » de Supabase"}.</p>
 <p>À rappeler pour l'activation.</p>` });
       return res.json({ ok: true });
     }
@@ -907,7 +929,8 @@ export default async function handler(req, res) {
       return res.json({ ok: true, texte: texte || compteRenduSimple(contacts, donnees, lanceLe) });
     }
 
-    const { code_acces, fond, coach, coach_pub, logo, vitrine, ...infos } = artisan;
+    const { code_acces, fond, coach, coach_pub, logo, vitrine, kbis_path, ...infos } = artisan;
+    infos.kbis_recu = !!kbis_path; // 19/12/2026 : Kbis demandé à l'activation de l'assistant
     infos.avis = artisan.avis_google && artisan.avis_google.trouve && artisan.avis_google.nb > 0 ? { note: artisan.avis_google.note, nb: artisan.avis_google.nb, url: artisan.avis_google.url } : null;
     infos.vitrine = { site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.a_un_logo = !!logo;
