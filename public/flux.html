@@ -31,7 +31,7 @@ function quandTexte(iso){
 }
 fetch('/api/flux-data').then(r=>r.json()).then(({rows,error})=>{
   const app=document.getElementById('app');
-  if(error||!rows||!rows.length){app.innerHTML='<div class="empty">Rien à afficher pour l\\'instant.</div>';return}
+  if(error||!rows||!rows.length){app.innerHTML='<div class="empty">Rien à afficher pour le moment.</div>';return}
   const groupes={};
   rows.forEach(r=>{(groupes[r.onglet]=groupes[r.onglet]||[]).push(r)});
   app.innerHTML=Object.keys(groupes).sort().map(onglet=>
