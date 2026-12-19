@@ -50,13 +50,40 @@ export async function statutAnnonceMeta(adId, actif) {
 }
 
 // Une création Meta ne se modifie pas : on en crée une nouvelle et on la met sur l'annonce
+// (même annonce, mêmes statistiques ; elle repasse juste en vérification chez Meta).
+// 19/12/2026 : on recopie la création d'origine telle quelle (vidéo, image, carrousel, formulaire
+// instantané…) et on ne remplace que les textes. Les variantes de texte générées par Meta
+// (asset_feed_spec) ne sont pas reprises : sinon l'ancien texte (ex. un ancien prix) reste diffusé.
 export async function modifierAnnonceMeta(ad, { texte, titre, description }) {
-  const linkData = { message: texte, name: titre, description: description || "", link: ad.lien,
-    call_to_action: { type: ad.bouton, value: { link: ad.lien } } };
-  if (ad.image_hash) linkData.image_hash = ad.image_hash; else if (ad.image) linkData.picture = ad.image;
-  const c = await graph(`${META_AD_ACCOUNT}/adcreatives`, { method: "POST", params: {
-    name: `${ad.nom} (modifiée ${new Date().toISOString().slice(0, 10)})`,
-    object_story_spec: JSON.stringify({ page_id: ad.page_id, link_data: linkData }) } });
+  const a = await graph(`${ad.id}`, { params: { fields: "name,creative{object_story_spec,url_tags}" } });
+  const oss = JSON.parse(JSON.stringify(a.creative?.object_story_spec || {}));
+  if (!oss.page_id) throw new Error("Meta : création d'origine introuvable");
+  const nettoie = (o) => { if (o && o.image_hash) { delete o.image_url; delete o.picture; } return o; };
+  if (oss.video_data) {
+    const v = nettoie(oss.video_data);
+    if (texte) v.message = texte;
+    if (titre) v.title = titre;
+    if (description !== undefined && description !== null) v.link_description = description;
+  } else if (oss.link_data) {
+    const l = nettoie(oss.link_data);
+    if (texte) l.message = texte;
+    if (Array.isArray(l.child_attachments) && l.child_attachments.length) {
+      l.child_attachments.forEach(nettoie); // carrousel : les titres de chaque carte ne changent pas
+    } else {
+      if (titre) l.name = titre;
+      if (description !== undefined && description !== null) l.description = description;
+    }
+  } else if (oss.photo_data) {
+    if (texte) oss.photo_data.caption = texte;
+  } else {
+    throw new Error("Meta : type d'annonce non modifiable depuis l'appli");
+  }
+  const params = {
+    name: `${a.name || ad.nom} (modifiée ${new Date().toISOString().slice(0, 10)})`,
+    object_story_spec: JSON.stringify(oss),
+  };
+  if (a.creative?.url_tags) params.url_tags = a.creative.url_tags;
+  const c = await graph(`${META_AD_ACCOUNT}/adcreatives`, { method: "POST", params });
   await graph(`${ad.id}`, { method: "POST", params: { creative: JSON.stringify({ creative_id: c.id }) } });
   return c.id;
 }
