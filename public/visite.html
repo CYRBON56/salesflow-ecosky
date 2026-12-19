@@ -139,7 +139,7 @@ var q = new URLSearchParams(location.search), token = q.get("i") || "";
 var MOTS = { maconnerie: "maçon", paysage: "paysagiste", chauffage: "chauffagiste", enr: "panneaux solaires", isolation: "isolation maison", menuiserie: "menuisier", renovation: "rénovation maison" };
 var PROJETS = { maconnerie: "Mur de clôture", paysage: "Aménagement de jardin", chauffage: "Remplacement chaudière", enr: "Panneaux solaires", isolation: "Isolation des combles", menuiserie: "Fenêtres", renovation: "Salle de bain" };
 // Début de chaque écran, en part de la durée de la vidéo (calé sur le texte)
-var DEBUTS = [0, 0.064, 0.168, 0.276, 0.429, 0.555, 0.693]; // 19/12/2026 : vidéo v4 avec le coach (68 s)
+var DEBUTS = [0, 0.051, 0.134, 0.421, 0.540, 0.645, 0.758]; // 19/12/2026 : vidéo v8 (85 s, coach + budget/prospects)
 var vues = document.querySelectorAll(".vue"), courant = -1, frappe = null, info = { entreprise: "Votre entreprise", ville: "", metier: "maconnerie" };
 $("etapes").innerHTML = Array.prototype.map.call(vues, function () { return "<i></i>"; }).join("");
 function montrer(n) {
