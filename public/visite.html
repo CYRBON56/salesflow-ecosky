@@ -188,7 +188,8 @@ if (INSCRIPTION) {
 (async function () {
   if (!token) return;
   $("btnAppli").href = "/artisan.html?invitation=" + encodeURIComponent(token);
-  var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invitation_info", token: token, apercu: true }) });
+  var apercu = q.get("apercu") === "1";
+  var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invitation_info", token: token, apercu: apercu }) });
   var j = await r.json().catch(function () { return {}; });
   if (!j.ok) return;
   info = { entreprise: j.entreprise, ville: j.ville || "", metier: j.metier || "maconnerie" };
