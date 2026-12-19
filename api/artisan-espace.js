@@ -308,8 +308,23 @@ async function adminListe(req, res, b) {
     await noterEssai("admin_ip", ip);
     return res.status(401).json({ ok: false, erreur: "Code maître incorrect." });
   }
-  const rows = await sb("artisans_clients?select=slug,entreprise,zone,telephone,email,metiers,actif,prospect,source_siren,invitation_token,invitation_video,invitation_vue_le,invitation_video_vue_le,invitation_activee_le,sms_invitation_le,created_at,essai_debut,abonnement_jusquau,pause_budget&order=created_at.desc&limit=1000");
+  const rows = await sb("artisans_clients?select=slug,entreprise,zone,telephone,email,metiers,actif,prospect,source_siren,invitation_token,invitation_video,invitation_vue_le,invitation_video_vue_le,invitation_activee_le,sms_invitation_le,archive_le,created_at,essai_debut,abonnement_jusquau,pause_budget&order=created_at.desc&limit=1000");
   return res.json({ ok: true, artisans: rows || [] });
+}
+
+// 19/12/2026 : archiver/désarchiver un espace (le masquer de la vue par défaut sans le supprimer)
+async function adminArchiver(req, res, b) {
+  const ip = ipDe(req);
+  if ((await nbEssais("admin_ip", ip, 15)) >= 5) return res.status(429).json({ ok: false, erreur: "Trop d'essais. Réessayez dans 15 minutes." });
+  const code = String(b.code || "");
+  if (code.trim().length < 12 || !(await estCodeMaitre(code))) {
+    await noterEssai("admin_ip", ip);
+    return res.status(401).json({ ok: false, erreur: "Code maître incorrect." });
+  }
+  const slug = String(b.slug || "").trim().toLowerCase();
+  if (!/^[a-z0-9-]{2,60}$/.test(slug)) return res.status(400).json({ ok: false });
+  await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ archive_le: b.action === "admin_archiver" ? new Date().toISOString() : null }) });
+  return res.json({ ok: true });
 }
 
 export default async function handler(req, res) {
@@ -319,10 +334,11 @@ export default async function handler(req, res) {
   try {
     // 17/12/2026 : code oublié → code à usage unique par SMS (avant connexion)
     if (b.action === "reset_demander" || b.action === "reset_valider") return await reinitialisation(req, res, b);
-    if (["invitation_info", "invitation_rappel", "invitation_activer"].includes(b.action)) return await invitation(req, res, b);
+    if (["invitation_info", "invitation_rappel", "invitation_activer", "invitation_video"].includes(b.action)) return await invitation(req, res, b);
     if (b.action === "vitrine_info") return await vitrineInfo(req, res, b);
     if (b.action === "vitrine_evt") return await vitrineEvt(req, res, b);
     if (b.action === "admin_liste") return await adminListe(req, res, b);
+    if (b.action === "admin_archiver" || b.action === "admin_desarchiver") return await adminArchiver(req, res, b);
 
     // 17/12/2026 : anti force brute — 5 échecs par identifiant / 20 par adresse IP sur 15 minutes
     const brutId = String(b.slug || "").toLowerCase().slice(0, 60);
