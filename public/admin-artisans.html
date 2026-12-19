@@ -20,6 +20,10 @@
   .petit { color:var(--gris); font-size:13px; margin-top:3px; }
   .badge { display:inline-block; font-size:12px; font-weight:700; padding:3px 8px; border-radius:10px; margin:6px 4px 0 0; }
   .actif { background:#dff3e6; color:#1f6f43; } .brouillon { background:#eef0ef; color:#555; } .vu { background:#ffe9c9; color:#8a4b00; } .video { background:#e6ecff; color:#2f3f9c; }
+  .joue { background:#f3e4ff; color:#5e1f9c; }
+  .funnel { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:12px 0; }
+  .funnel div { background:#fff; border:1px solid #e3e8e4; border-radius:10px; padding:8px 6px; text-align:center; }
+  .funnel b { display:block; font-size:18px; } .funnel small { color:var(--gris); font-size:11px; }
   .liens { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
   .liens a, .liens button { font-size:14px; padding:8px 10px; border-radius:8px; text-decoration:none; }
   .liens a { background:#f1f5f2; color:var(--encre); border:1px solid #dfe6e1; }
@@ -36,6 +40,7 @@
     <div id="errCode" class="err"></div>
   </div>
   <div id="vListe" class="hidden">
+    <div class="funnel" id="funnel"></div>
     <input id="recherche" placeholder="Rechercher (nom, ville, téléphone)">
     <div class="filtres">
       <select id="filtre">
@@ -43,6 +48,8 @@
         <option value="actifs">Espaces activés</option>
         <option value="campagne">Brouillons de la campagne SMS</option>
         <option value="vus">Ont ouvert leur lien sans activer</option>
+        <option value="joue">Ont lancé la vidéo sans activer</option>
+        <option value="non_ouvert">SMS envoyé, lien jamais ouvert</option>
       </select>
       <div class="compte" id="compte" style="align-self:center"></div>
     </div>
@@ -62,7 +69,17 @@ async function charger() {
   $("btnCode").disabled = false;
   if (!j.ok) { $("errCode").textContent = j.erreur || "Erreur, réessayez."; memo("admin_code", ""); $("vCode").classList.remove("hidden"); return; }
   memo("admin_code", CODE);
-  TOUS = j.artisans; $("vCode").classList.add("hidden"); $("vListe").classList.remove("hidden"); afficher();
+  TOUS = j.artisans; $("vCode").classList.add("hidden"); $("vListe").classList.remove("hidden"); afficherFunnel(); afficher();
+}
+function afficherFunnel() {
+  var campagne = TOUS.filter(function (a) { return a.sms_invitation_le; });
+  var envoyes = campagne.length;
+  var ouverts = campagne.filter(function (a) { return a.invitation_vue_le; }).length;
+  var video = campagne.filter(function (a) { return a.invitation_video_vue_le; }).length;
+  var inscrits = campagne.filter(function (a) { return a.actif; }).length;
+  $("funnel").innerHTML = ["SMS envoyés;" + envoyes, "Lien ouvert;" + ouverts, "Vidéo lancée;" + video, "Inscrits;" + inscrits].map(function (s) {
+    var p = s.split(";"); return "<div><b>" + p[1] + "</b><small>" + p[0] + "</small></div>";
+  }).join("");
 }
 function afficher() {
   var q = $("recherche").value.trim().toLowerCase(), f = $("filtre").value;
@@ -70,6 +87,8 @@ function afficher() {
     if (f === "actifs" && !a.actif) return false;
     if (f === "campagne" && !(a.source_siren && !a.actif)) return false;
     if (f === "vus" && !(a.invitation_vue_le && !a.actif)) return false;
+    if (f === "joue" && !(a.invitation_video_vue_le && !a.actif)) return false;
+    if (f === "non_ouvert" && !(a.sms_invitation_le && !a.invitation_vue_le)) return false;
     if (!q) return true;
     return [a.entreprise, a.zone, a.telephone, a.slug, a.email].join(" ").toLowerCase().indexOf(q) >= 0;
   });
@@ -77,6 +96,7 @@ function afficher() {
   $("liste").innerHTML = l.map(function (a) {
     var badges = (a.actif ? '<span class="badge actif">Activé' + (a.invitation_activee_le ? " le " + date(a.invitation_activee_le) : "") + "</span>" : '<span class="badge brouillon">Brouillon</span>')
       + (a.invitation_vue_le && !a.actif ? '<span class="badge vu">Lien ouvert le ' + date(a.invitation_vue_le) + "</span>" : "")
+      + (a.invitation_video_vue_le && !a.actif ? '<span class="badge joue">Vidéo lancée le ' + date(a.invitation_video_vue_le) + "</span>" : "")
       + (a.sms_invitation_le ? '<span class="badge vu" style="background:#e6ecff;color:#2f3f9c">SMS envoyé le ' + date(a.sms_invitation_le) + "</span>" : "")
       + (a.source_siren ? '<span class="badge video">Campagne SMS · vidéo ' + (a.invitation_video === "b" ? "B" : "A") + "</span>" : "");
     var t = a.invitation_token ? encodeURIComponent(a.invitation_token) : "";
