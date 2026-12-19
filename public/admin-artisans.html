@@ -29,6 +29,11 @@
   .liens a { background:#f1f5f2; color:var(--encre); border:1px solid #dfe6e1; }
   .err { color:#b3261e; margin-top:8px; } .compte { color:var(--gris); font-size:14px; }
   .hidden { display:none; }
+  .selection { display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:14px; }
+  .selection label { display:flex; align-items:center; gap:6px; width:auto; }
+  .selection input[type=checkbox] { width:18px; height:18px; }
+  .selection button { background:#2f3f9c; margin-left:auto; }
+  .case { margin-right:8px; width:18px; height:18px; flex-shrink:0; }
 </style>
 </head>
 <body>
@@ -54,12 +59,16 @@
       </select>
       <div class="compte" id="compte" style="align-self:center"></div>
     </div>
+    <div class="selection">
+      <label><input type="checkbox" id="toutCocher"> Tout sélectionner (visibles, non envoyés/activés)</label>
+      <button id="btnSmsGroupe" disabled>📲 Renvoyer le SMS à la sélection (0)</button>
+    </div>
     <div id="liste"></div>
   </div>
 </main>
 <script>
 function $(id) { return document.getElementById(id); }
-var TOUS = [], CODE = "";
+var TOUS = [], CODE = "", SELECTION = {};
 function memo(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { return null; } }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function date(d) { return d ? new Date(d).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " " + new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : ""; }
@@ -82,6 +91,7 @@ function afficherFunnel() {
     var p = s.split(";"); return "<div><b>" + p[1] + "</b><small>" + p[0] + "</small></div>";
   }).join("");
 }
+function eligibleSms(a) { return !a.actif && !a.archive_le && a.invitation_token && a.telephone; }
 function afficher() {
   var q = $("recherche").value.trim().toLowerCase(), f = $("filtre").value;
   var l = TOUS.filter(function (a) {
@@ -110,9 +120,49 @@ function afficher() {
       + (a.telephone ? '<a href="tel:' + esc(a.telephone) + '">📞 Appeler</a>' : "")
       + (!a.actif && t && a.telephone ? '<button data-sms="' + esc(a.slug) + '" style="background:#2f3f9c">📲 ' + (a.sms_invitation_le ? "Renvoyer le SMS" : "Envoyer le SMS") + "</button>" : "")
       + (a.archive_le ? '<button data-desarchiver="' + esc(a.slug) + '" style="background:#5d6b63">↩️ Désarchiver</button>' : '<button data-archiver="' + esc(a.slug) + '" style="background:#8a8276">📦 Archiver</button>');
-    return '<div class="carte"><div class="ligne"><div><div class="nom">' + esc(a.entreprise) + '</div><div class="petit">' + esc(a.zone || "") + (a.telephone ? " · " + esc(a.telephone) : "") + " · identifiant : " + esc(a.slug) + "</div></div></div>" + badges + '<div class="liens">' + liens + "</div></div>";
+    var case_ = eligibleSms(a) ? '<input type="checkbox" class="case" data-case="' + esc(a.slug) + '"' + (SELECTION[a.slug] ? " checked" : "") + '>' : '<span class="case"></span>';
+    return '<div class="carte"><div class="ligne">' + case_ + '<div><div class="nom">' + esc(a.entreprise) + '</div><div class="petit">' + esc(a.zone || "") + (a.telephone ? " · " + esc(a.telephone) : "") + " · identifiant : " + esc(a.slug) + "</div></div></div>" + badges + '<div class="liens">' + liens + "</div></div>";
   }).join("") || '<p class="compte">Aucun espace.</p>';
+  VISIBLES_ELIGIBLES = l.filter(eligibleSms).map(function (a) { return a.slug; });
+  majGroupe();
 }
+var VISIBLES_ELIGIBLES = [];
+function majGroupe() {
+  var n = Object.keys(SELECTION).filter(function (s) { return SELECTION[s]; }).length;
+  $("btnSmsGroupe").textContent = "📲 Renvoyer le SMS à la sélection (" + n + ")";
+  $("btnSmsGroupe").disabled = n === 0;
+  var tousCoches = VISIBLES_ELIGIBLES.length > 0 && VISIBLES_ELIGIBLES.every(function (s) { return SELECTION[s]; });
+  $("toutCocher").checked = tousCoches;
+}
+$("liste").onchange = function (e) {
+  var s = e.target.getAttribute("data-case"); if (!s) return;
+  SELECTION[s] = e.target.checked; majGroupe();
+};
+$("toutCocher").onchange = function () {
+  var v = this.checked;
+  VISIBLES_ELIGIBLES.forEach(function (s) { SELECTION[s] = v; });
+  afficher();
+};
+$("btnSmsGroupe").onclick = async function () {
+  var slugs = Object.keys(SELECTION).filter(function (s) { return SELECTION[s]; });
+  if (!slugs.length) return;
+  var liste = slugs.map(function (s) { var a = TOUS.find(function (x) { return x.slug === s; }); return a ? a.entreprise : s; });
+  if (!confirm("Renvoyer le SMS à " + slugs.length + " artisan" + (slugs.length > 1 ? "s" : "") + " ?\n\n" + liste.slice(0, 15).join(", ") + (liste.length > 15 ? "…" : ""))) return;
+  $("btnSmsGroupe").disabled = true;
+  var ok = 0, echec = 0;
+  for (var i = 0; i < slugs.length; i++) {
+    var slug = slugs[i], a = TOUS.find(function (x) { return x.slug === slug; });
+    $("btnSmsGroupe").textContent = "📲 Envoi " + (i + 1) + "/" + slugs.length + "…";
+    try {
+      var r = await fetch("/api/campagne-sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: CODE, slug: slug, force: a && a.sms_invitation_le ? "1" : "" }) });
+      var j = await r.json().catch(function () { return { ok: false }; });
+      if (j.ok) { ok++; if (a) a.sms_invitation_le = new Date().toISOString(); delete SELECTION[slug]; } else echec++;
+    } catch (e) { echec++; }
+    await new Promise(function (res) { setTimeout(res, 400); });
+  }
+  alert(ok + " SMS envoyé" + (ok > 1 ? "s" : "") + (echec ? ", " + echec + " échec" + (echec > 1 ? "s" : "") : "") + ".");
+  afficherFunnel(); afficher();
+};
 $("liste").onclick = async function (e) {
   var arc = e.target.getAttribute("data-archiver"), desarc = e.target.getAttribute("data-desarchiver");
   if (arc || desarc) {
