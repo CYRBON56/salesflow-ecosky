@@ -42,31 +42,75 @@ export function villePropre(c) {
 const metierDe = (nom) => (/RENOV/i.test(nom) && !/MA[CÇ]ON|GROS|CONSTRU/i.test(nom) ? "renovation" : "maconnerie");
 const aVille = (v) => (/^Les /.test(v) ? "aux " + v.slice(4) : /^Le /.test(v) ? "au " + v.slice(3) : "à " + v);
 
-export function annonce(slug, ent, ville, m) {
+// 19/12/2026 : un jeu de textes par métier (avant : seulement maçonnerie et rénovation,
+// un terrassier recevait des annonces « salle de bain, cuisine »).
+// t = titres Google (30 car. max), d1/d2 = descriptions (90 car. max), intro/liste = texte Facebook.
+const METIERS = {
+  maconnerie: { groupe: "Maçonnerie", pro: "Maçon", devis: "Devis Maçonnerie Gratuit", local: "Artisan Maçon Local",
+    t: ["Extension et Agrandissement", "Murs, Clôtures et Murets", "Dalle et Terrasse Béton", "Rénovation de Façade", "Petite Maçonnerie", "Ouverture de Mur Porteur"],
+    d1: (a) => `Maçonnerie, extensions, murs, dalles et façades ${a}.`, d2: "Votre maçon local étudie votre projet et vous fait un devis détaillé et gratuit.",
+    intro: (a) => `Un projet de maçonnerie ${a} ou aux alentours ? 🧱`, liste: "Extension, mur de clôture, dalle, terrasse, ouverture, façade…",
+    mt: "Devis maçonnerie gratuit", md: "Artisan maçon " },
+  renovation: { groupe: "Rénovation", pro: "Rénovation", devis: "Devis Rénovation Gratuit", local: "Artisan Rénovation Local",
+    t: ["Rénovation Salle de Bain", "Rénovation de Cuisine", "Peinture et Revêtements", "Carrelage et Faïence", "Cloisons et Plafonds", "Rénovation Appartement"],
+    d1: (a) => `Rénovation intérieure : salle de bain, cuisine, peinture, sols ${a}.`, d2: "Un artisan local étudie votre projet et vous fait un devis détaillé et gratuit.",
+    intro: (a) => `Un projet de rénovation ${a} ou aux alentours ? 🏠`, liste: "Salle de bain, cuisine, peinture, sols, cloisons…",
+    mt: "Devis rénovation gratuit", md: "Artisan rénovation " },
+  terrassement: { groupe: "Terrassement", pro: "Terrassier", devis: "Devis Terrassement Gratuit", local: "Terrassier Local",
+    t: ["Terrassement et Tranchées", "Assainissement Individuel", "Raccordement Tout-à-l'Égout", "Drainage de Maison", "Préparation de Terrain", "Accès et Plateformes"],
+    d1: (a) => `Terrassement, tranchées, assainissement et drainage ${a}.`, d2: "Votre terrassier local, avec ses propres engins, vous fait un devis gratuit.",
+    intro: (a) => `Un projet de terrassement ${a} ou aux alentours ? 🚜`, liste: "Terrassement, tranchée, assainissement, tout-à-l'égout, drainage, accès…",
+    mt: "Devis terrassement gratuit", md: "Terrassier " },
+  chauffage: { groupe: "Chauffage", pro: "Chauffagiste", devis: "Devis Chauffage Gratuit", local: "Chauffagiste Local",
+    t: ["Pompe à Chaleur", "Remplacement de Chaudière", "Entretien Chaudière", "Plomberie et Sanitaire", "Chauffe-Eau et Ballon", "Dépannage Chauffage"],
+    d1: (a) => `Chauffage, pompe à chaleur, chaudière et plomberie ${a}.`, d2: "Votre chauffagiste local étudie votre installation et vous fait un devis gratuit.",
+    intro: (a) => `Un projet de chauffage ${a} ou aux alentours ? 🔥`, liste: "Pompe à chaleur, chaudière, chauffe-eau, plomberie, entretien…",
+    mt: "Devis chauffage gratuit", md: "Chauffagiste " },
+  menuiserie: { groupe: "Menuiserie", pro: "Menuisier", devis: "Devis Menuiserie Gratuit", local: "Menuisier Local",
+    t: ["Fenêtres et Baies Vitrées", "Portes et Portes d'Entrée", "Volets et Volets Roulants", "Placards et Dressings", "Escaliers sur Mesure", "Parquet et Terrasse Bois"],
+    d1: (a) => `Menuiserie : fenêtres, portes, volets, placards, escaliers ${a}.`, d2: "Votre menuisier local prend les mesures et vous fait un devis gratuit.",
+    intro: (a) => `Un projet de menuiserie ${a} ou aux alentours ? 🪚`, liste: "Fenêtres, portes, volets, placards, escaliers, parquet…",
+    mt: "Devis menuiserie gratuit", md: "Menuisier " },
+  isolation: { groupe: "Isolation", pro: "Isolation", devis: "Devis Isolation Gratuit", local: "Artisan Isolation Local",
+    t: ["Isolation des Combles", "Isolation des Murs", "Isolation Extérieure", "Isolation des Sols", "Plâtrerie et Placo", "Économies d'Énergie"],
+    d1: (a) => `Isolation des combles, murs et sols, plâtrerie ${a}.`, d2: "Un artisan local étudie votre logement et vous fait un devis détaillé et gratuit.",
+    intro: (a) => `Un projet d'isolation ${a} ou aux alentours ? 🏡`, liste: "Combles, murs, isolation extérieure, sols, placo…",
+    mt: "Devis isolation gratuit", md: "Artisan isolation " },
+  paysage: { groupe: "Paysage", pro: "Paysagiste", devis: "Devis Paysagiste Gratuit", local: "Paysagiste Local",
+    t: ["Création de Jardin", "Entretien de Jardin", "Terrasse et Allées", "Clôtures et Portails", "Taille et Élagage", "Gazon et Plantations"],
+    d1: (a) => `Création et entretien de jardins, terrasses, allées ${a}.`, d2: "Votre paysagiste local vient voir votre terrain et vous fait un devis gratuit.",
+    intro: (a) => `Un projet de jardin ${a} ou aux alentours ? 🌳`, liste: "Création de jardin, terrasse, allées, clôtures, taille, gazon…",
+    mt: "Devis paysagiste gratuit", md: "Paysagiste " },
+};
+export const METIERS_ANNONCE = Object.keys(METIERS);
+
+export function annonce(slug, ent, ville, metier) {
+  const m = METIERS[metier] ? metier : "renovation", M = METIERS[m];
   const a = aVille(ville), p = "près de " + ville;
-  const cand = m === "maconnerie"
-    ? [ent, "Maçon " + a, "Maçon " + p, "Devis Maçonnerie Gratuit", "Artisan Maçon Local", "Extension et Agrandissement", "Murs, Clôtures et Murets", "Dalle et Terrasse Béton", "Rénovation de Façade", "Petite Maçonnerie", "Ouverture de Mur Porteur", "Devis Gratuit Sans Engagement", "Rappel Rapide par l'Artisan", "Intervention à 30 km", "Artisan " + p]
-    : [ent, "Rénovation " + a, "Rénovation " + p, "Devis Rénovation Gratuit", "Artisan Rénovation Local", "Rénovation Salle de Bain", "Rénovation de Cuisine", "Peinture et Revêtements", "Carrelage et Faïence", "Cloisons et Plafonds", "Rénovation Appartement", "Devis Gratuit Sans Engagement", "Rappel Rapide par l'Artisan", "Intervention à 30 km", "Artisan " + p];
+  const cand = [ent, M.pro + " " + a, M.pro + " " + p, M.devis, M.local, ...M.t, "Devis Gratuit Sans Engagement", "Rappel Rapide par l'Artisan", "Intervention à 30 km", "Artisan " + p];
   const titres = [...new Set(cand.filter((t) => [...t].length <= 30))].slice(0, 15);
   const d4 = `Devis gratuit et sans engagement, ${a} et dans un rayon de 30 km.`;
   const descriptions = [
-    (m === "maconnerie" ? `Maçonnerie, extensions, murs, dalles et façades ${a}.` : `Rénovation intérieure : salle de bain, cuisine, peinture, sols ${a}.`).slice(0, 90),
-    m === "maconnerie" ? "Votre maçon local étudie votre projet et vous fait un devis détaillé et gratuit." : "Un artisan local étudie votre projet et vous fait un devis détaillé et gratuit.",
+    M.d1(a).slice(0, 90),
+    M.d2.slice(0, 90),
     "Décrivez vos travaux en 2 minutes : l'artisan vous rappelle rapidement.",
     [...d4].length <= 90 ? d4 : `Devis gratuit et sans engagement, ${a} et 30 km autour.`.slice(0, 90),
   ];
-  const texte = (m === "maconnerie"
-    ? `Un projet de maçonnerie ${a} ou aux alentours ? 🧱\n\nExtension, mur de clôture, dalle, terrasse, ouverture, façade… ${ent} s'occupe de votre chantier de A à Z.`
-    : `Un projet de rénovation ${a} ou aux alentours ? 🏠\n\nSalle de bain, cuisine, peinture, sols, cloisons… ${ent} s'occupe de vos travaux de A à Z.`)
+  const texte = `${M.intro(a)}\n\n${M.liste} ${ent} s'occupe de votre chantier de A à Z.`
     + "\n\n✅ Artisan local\n✅ Devis gratuit et détaillé\n✅ Réponse rapide\n\nDécrivez votre projet en 2 minutes, l'artisan vous rappelle.";
   return {
-    statut: "BROUILLON", groupe: m === "maconnerie" ? "Maçonnerie" : "Rénovation", lien: `${BASE}/vitrine.html?s=${slug}&utm_source=google`, titres, descriptions,
-    meta: { texte, titre: m === "maconnerie" ? "Devis maçonnerie gratuit" : "Devis rénovation gratuit", description: (m === "maconnerie" ? "Artisan maçon " : "Artisan rénovation ") + a, bouton: "GET_QUOTE", image: `${BASE}/vitrine/${m}.jpg` },
+    statut: "BROUILLON", groupe: M.groupe, lien: `${BASE}/vitrine.html?s=${slug}&utm_source=google`, titres, descriptions,
+    meta: { texte, titre: M.mt, description: M.md + a, bouton: "GET_QUOTE", image: `${BASE}/vitrine/${m}.jpg` },
   };
 }
 export const MOTS = {
   maconnerie: "maçon, maçonnerie, entreprise de maçonnerie, artisan maçon, devis maçonnerie, extension maison, agrandissement maison, construction garage, mur de clôture, muret, dalle béton, terrasse béton, chape béton, fondations, ouverture mur porteur, rénovation façade, ravalement façade, enduit façade, petite maçonnerie",
   renovation: "rénovation maison, rénovation appartement, entreprise rénovation, artisan rénovation, rénovation salle de bain, rénovation cuisine, travaux de rénovation, peinture intérieure, pose carrelage, faïence, cloison placo, faux plafond, devis rénovation",
+  terrassement: "terrassement, terrassier, entreprise de terrassement, devis terrassement, tranchée, assainissement individuel, fosse septique, micro station, raccordement tout à l'égout, tout à l'égout, drainage maison, drain périphérique, préparation terrain, viabilisation terrain, accès maison, plateforme",
+  chauffage: "chauffagiste, chauffage, pompe à chaleur, installation pompe à chaleur, pac air eau, remplacement chaudière, chaudière gaz, chaudière fioul, entretien chaudière, plombier chauffagiste, chauffe eau, ballon thermodynamique, plancher chauffant, dépannage chauffage, devis chauffage",
+  menuiserie: "menuisier, menuiserie, entreprise de menuiserie, fenêtres, pose fenêtre, baie vitrée, porte d'entrée, volets roulants, volets, placard sur mesure, dressing sur mesure, escalier bois, parquet, terrasse bois, devis menuiserie",
+  isolation: "isolation, isolation combles, isolation maison, isolation murs, isolation extérieure, isolation thermique, isolation sol, plaquiste, plâtrerie, placo, isolation toiture, artisan isolation, devis isolation",
+  paysage: "paysagiste, création jardin, aménagement jardin, entretien jardin, jardinier, terrasse jardin, allée jardin, clôture jardin, taille de haie, élagage, pose gazon, engazonnement, plantation, aménagement extérieur, devis paysagiste",
 };
 export const MOINS = "emploi, recrutement, offre d'emploi, formation, salaire, stage, apprentissage, location, occasion, pdf, définition, cours, bricolage, tuto, leroy merlin, castorama, brico dépôt, point p";
 

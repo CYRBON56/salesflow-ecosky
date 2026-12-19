@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import { sb, telInter, ipDe, nbEssais, noterEssai, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
-import { nomPropre, villePropre, annonce, MOTS, MOINS, registre } from "./campagne-auto.js";
+import { nomPropre, villePropre, annonce, MOTS, MOINS, registre, METIERS_ANNONCE } from "./campagne-auto.js";
 import { chercherAvisGoogle } from "./_avis-google.js";
 
 const BASE = "https://www.skyeco.fr"; // 18/12/2026 : liens sur skyeco.fr (relayés vers SalesFlow) plutôt que vercel.app, jugé « spam »
@@ -55,7 +55,7 @@ export default async function handler(req, res) {
   const ent = nomPropre(brut);
   const ville = villePropre(e.siege?.libelle_commune || "");
   const m = metierAPE(e.activite_principale || e.siege?.activite_principale, brut);
-  const mAnnonce = m === "maconnerie" ? "maconnerie" : "renovation"; // textes d'annonce disponibles
+  const mAnnonce = METIERS_ANNONCE.includes(m) ? m : "renovation"; // 19/12/2026 : un jeu de textes par métier
   const base = ent.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "artisan";
   const slug = `${base}-${100 + Math.floor(Math.random() * 900)}`;
   const an = annonce(slug, ent, ville, mAnnonce);
