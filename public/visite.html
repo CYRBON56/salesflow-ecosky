@@ -11,42 +11,7 @@
   html, body { margin:0; height:100%; }
   body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--encre); }
   .page { max-width:520px; margin:0 auto; min-height:100%; display:flex; flex-direction:column; padding:10px 12px 16px; gap:10px; }
-  .etapes { display:flex; gap:4px; }
-  .etapes i { flex:1; height:4px; border-radius:2px; background:#d6ddd8; }
-  .etapes i.on { background:var(--vert); }
-  .ecran { position:relative; flex:1; min-height:300px; background:#fff; border-radius:18px; border:1px solid #e1e6e2; overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,.06); }
-  .vue { position:absolute; inset:0; padding:16px; opacity:0; transform:translateY(10px); transition:opacity .45s, transform .45s; pointer-events:none; overflow:hidden; }
-  .vue.on { opacity:1; transform:none; pointer-events:auto; }
-  .legende { position:absolute; left:10px; top:10px; background:var(--vert); color:#fff; font-size:13px; font-weight:700; padding:5px 10px; border-radius:20px; z-index:3; }
-  .vue h3 { margin:30px 0 10px; font-size:17px; }
-  .tuiles { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
-  .tuile { background:#f1f5f2; border-radius:12px; padding:12px; font-weight:700; font-size:15px; }
-  .tuile small { display:block; font-weight:400; color:var(--gris); font-size:12px; margin-top:3px; }
-  .recherche { margin-top:44px; text-align:center; }
-  .recherche .mot { font-size:26px; font-weight:700; color:#4a4a4a; margin-bottom:14px; }
-  .barre { border:1px solid #dadce0; border-radius:24px; padding:12px 16px; text-align:left; font-size:16px; box-shadow:0 1px 6px rgba(32,33,36,.18); min-height:46px; }
-  .barre::after { content:"|"; animation:clign 1s infinite; color:#888; }
-  @keyframes clign { 50% { opacity:0; } }
-  .resultat { padding:10px 0; border-bottom:1px solid #eee; }
-  .pub { background:#f8fbf9; border:2px solid var(--vert); border-radius:12px; padding:10px 12px; animation:pulse 1.6s 2; }
-  @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(31,111,67,.18); } }
-  .pub .spons { font-size:12px; font-weight:700; color:#202124; }
-  .pub .titreA { color:#1a0dab; font-size:18px; margin:3px 0; }
-  .gris { height:10px; background:#eceeed; border-radius:5px; margin:6px 0; }
-  .doigt { position:absolute; font-size:34px; right:22%; top:118px; animation:tap 1.4s infinite; }
-  @keyframes tap { 50% { transform:translate(-6px,6px) scale(.9); } }
-  iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
-  .notif { background:#f2f2f7; border-radius:14px; padding:10px 12px; margin-top:10px; font-size:14px; box-shadow:0 2px 8px rgba(0,0,0,.08); animation:entre .6s both; }
-  .notif + .notif { animation-delay:.8s; }
-  .notif b { display:block; font-size:13px; color:#555; margin-bottom:3px; }
-  @keyframes entre { from { opacity:0; transform:translateY(-14px); } }
-  .contact { display:flex; justify-content:space-between; align-items:center; background:#f1f5f2; border-radius:12px; padding:10px 12px; margin-top:8px; font-size:14px; }
-  .pastille { background:#ffe3c2; color:#8a4b00; font-size:12px; padding:3px 8px; border-radius:10px; font-weight:700; }
-  .actions { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px; }
-  .actions span { background:var(--vert); color:#fff; border-radius:10px; padding:10px 4px; text-align:center; font-size:13px; font-weight:700; }
-  .ligne { display:flex; gap:10px; align-items:center; background:#f1f5f2; border-radius:12px; padding:12px; margin-top:8px; font-size:15px; }
-  .ligne em { font-style:normal; font-size:22px; }
-  video { width:100%; max-width:min(100%, 46vh); margin:0 auto; aspect-ratio:1/1; border-radius:16px; background:#000; display:block; object-fit:cover; }
+  video { width:100%; max-width:100%; aspect-ratio:16/9; margin:0 auto; border-radius:16px; background:#000; display:block; object-fit:cover; }
   .btn { display:block; width:100%; text-align:center; padding:16px; border-radius:14px; font-size:18px; font-weight:700; text-decoration:none; border:0; }
   .principal { background:var(--vert); color:#fff; box-shadow:0 6px 18px rgba(31,111,67,.3); }
   .second { background:#fff; color:var(--encre); border:2px solid #d8e0da; font-size:16px; padding:12px; }
@@ -61,62 +26,6 @@
 </head>
 <body>
 <div class="page">
-  <div class="etapes" id="etapes"></div>
-  <div class="ecran" id="ecran">
-    <!-- 1. L'application -->
-    <div class="vue on" data-l="Votre application">
-      <h3 id="nomAppli">Mon espace contacts</h3>
-      <div class="tuiles">
-        <div class="tuile">📇 Mes contacts<small>Toutes vos demandes</small></div>
-        <div class="tuile">🧾 Mes devis<small>Dictés, signés au doigt</small></div>
-        <div class="tuile">🤖 Mon assistant<small>Relances, annonces</small></div>
-        <div class="tuile">📣 Ma publicité<small>Google, votre budget</small></div>
-      </div>
-    </div>
-    <!-- 2. Recherche Google -->
-    <div class="vue" data-l="1. Le client cherche sur Google">
-      <div class="recherche"><div class="mot">Recherche Google</div><div class="barre" id="barre"></div></div>
-    </div>
-    <!-- 3. Annonce -->
-    <div class="vue" data-l="2. Il voit votre annonce (Google, Facebook)">
-      <div style="margin-top:34px">
-        <div class="pub"><div class="spons">Sponsorisé</div><div class="titreA" id="titreAnnonce">Votre entreprise</div><div style="font-size:14px;color:#4d5156" id="texteAnnonce">Devis gratuit, artisan local.</div></div>
-        <div class="resultat"><div class="gris" style="width:60%"></div><div class="gris"></div></div>
-        <div class="resultat"><div class="gris" style="width:50%"></div><div class="gris"></div></div>
-      </div>
-      <div class="doigt">👆</div>
-    </div>
-    <!-- 4. Vitrine -->
-    <div class="vue" data-l="3. Il arrive sur votre site" style="padding:0">
-      <iframe id="cadreVitrine" title="Votre site vitrine" loading="lazy"></iframe>
-    </div>
-    <!-- 5. Notification -->
-    <div class="vue" data-l="4. Vous recevez la demande">
-      <div style="margin-top:34px">
-        <div class="notif"><b>💬 SMS · maintenant</b>Nouvelle demande de devis : Mme Martin, 06 12 34 56 78. <span id="projetNotif">Projet : mur de clôture</span>.</div>
-        <div class="notif"><b>✉️ Mail · maintenant</b>Demande de devis depuis votre site : nom, téléphone, commune et projet du client.</div>
-      </div>
-    </div>
-    <!-- 6. Rappel + appli -->
-    <div class="vue" data-l="5. Vous rappelez le client">
-      <h3>Mes contacts</h3>
-      <div class="contact"><span><b>Mme Martin</b><br><small id="projetContact">Mur de clôture</small></span><span class="pastille">À rappeler</span></div>
-      <div class="contact"><span><b>M. Durand</b><br><small>Devis envoyé</small></span><span class="pastille" style="background:#dff3e6;color:#1f6f43">Signé</span></div>
-      <div class="actions"><span>📞 Rappeler</span><span>🧾 Devis</span><span>🤖 Assistant</span></div>
-    </div>
-    <!-- 7. Budget -->
-    <div class="vue" data-l="Vous gardez la main">
-      <div style="margin-top:34px">
-        <div class="ligne"><em>📝</em>Vos annonces Google et Facebook sont déjà écrites : vous les modifiez comme vous voulez</div>
-        <div class="ligne"><em>📍</em>30 km autour de chez vous au départ, ou 50, 60, 70 km : à vous de choisir</div>
-        <div class="ligne"><em>🧭</em>Un coach analyse vos annonces et vous propose des améliorations : vous validez, c'est appliqué</div>
-        <div class="ligne"><em>💶</em>Vous choisissez votre budget publicité</div>
-        <div class="ligne"><em>⏸️</em>Pause quand vous voulez</div>
-        <div class="ligne"><em>🧾</em>Application devis offerte 30 jours, puis 19,90 € HT/mois</div>
-      </div>
-    </div>
-    <div class="legende" id="legende">Votre application</div>
-  </div>
   <div class="cadreVideo">
     <video id="video" playsinline controls preload="metadata" src="/videos/visite-skyeco.mp4" poster="/videos/visite-skyeco.jpg"></video>
     <div class="lire" id="lire"><button type="button">▶ Voir comment ça marche</button></div>
@@ -136,29 +45,6 @@
 <script>
 function $(id) { return document.getElementById(id); }
 var q = new URLSearchParams(location.search), token = q.get("i") || "";
-var MOTS = { maconnerie: "maçon", paysage: "paysagiste", chauffage: "chauffagiste", enr: "panneaux solaires", isolation: "isolation maison", menuiserie: "menuisier", renovation: "rénovation maison" };
-var PROJETS = { maconnerie: "Mur de clôture", paysage: "Aménagement de jardin", chauffage: "Remplacement chaudière", enr: "Panneaux solaires", isolation: "Isolation des combles", menuiserie: "Fenêtres", renovation: "Salle de bain" };
-// Début de chaque écran, en part de la durée de la vidéo (calé sur le texte)
-var DEBUTS = [0, 0.049, 0.127, 0.399, 0.511, 0.611, 0.718]; // 19/12/2026 : vidéo v9 (90 s, fin SIRET + téléphone)
-var vues = document.querySelectorAll(".vue"), courant = -1, frappe = null, info = { entreprise: "Votre entreprise", ville: "", metier: "maconnerie" };
-$("etapes").innerHTML = Array.prototype.map.call(vues, function () { return "<i></i>"; }).join("");
-function montrer(n) {
-  if (n === courant) return; courant = n;
-  vues.forEach(function (v, i) { v.classList.toggle("on", i === n); });
-  document.querySelectorAll("#etapes i").forEach(function (e, i) { e.classList.toggle("on", i <= n); });
-  $("legende").textContent = vues[n].dataset.l;
-  if (n === 1) taper((MOTS[info.metier] || "artisan") + (info.ville ? " " + info.ville : ""));
-}
-function taper(txt) {
-  clearInterval(frappe); var i = 0; $("barre").textContent = "";
-  frappe = setInterval(function () { i++; $("barre").textContent = txt.slice(0, i); if (i >= txt.length) clearInterval(frappe); }, 70);
-}
-$("video").addEventListener("timeupdate", function () {
-  var d = this.duration; if (!d) return;
-  var f = this.currentTime / d, n = 0;
-  for (var i = 0; i < DEBUTS.length; i++) if (f >= DEBUTS[i]) n = i;
-  montrer(n);
-});
 var videoVueEnvoyee = false;
 $("video").addEventListener("play", function () {
   $("lire").classList.add("hidden"); $("lire").style.display = "none";
@@ -172,11 +58,6 @@ var INSCRIPTION = !token && (/inscription/.test(location.pathname) || q.get("mod
 if (INSCRIPTION) {
   document.title = "Skyeco – Votre application et vos annonces pour trouver des clients";
   $("btnAppli").style.display = "none"; $("inscr").style.display = "flex";
-  info = { entreprise: "Votre entreprise", ville: "", metier: "maconnerie" };
-  $("nomAppli").textContent = "Votre entreprise";
-  $("titreAnnonce").textContent = "Votre entreprise – Maçon près de chez vous";
-  $("texteAnnonce").textContent = "Artisan local. Devis gratuit, réponse rapide. Appelez ou demandez votre devis en ligne.";
-  $("cadreVitrine").src = "/vitrine.html?demo=1";
   var src = q.get("utm_source") || (/tiktok/.test(document.referrer) ? "tiktok" : "direct");
   $("inscr").onsubmit = async function (e) {
     e.preventDefault();
@@ -197,15 +78,7 @@ if (INSCRIPTION) {
   $("btnAppli").href = "/artisan.html?invitation=" + encodeURIComponent(token);
   var apercu = q.get("apercu") === "1";
   var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invitation_info", token: token, apercu: apercu }) });
-  var j = await r.json().catch(function () { return {}; });
-  if (!j.ok) return;
-  info = { entreprise: j.entreprise, ville: j.ville || "", metier: j.metier || "maconnerie" };
-  $("nomAppli").textContent = j.entreprise;
-  $("titreAnnonce").textContent = j.entreprise + " – " + (MOTS[info.metier] || "Artisan").replace(/^./, function (c) { return c.toUpperCase(); }) + (info.ville ? " " + info.ville : "");
-  $("texteAnnonce").textContent = "Artisan local. Devis gratuit, réponse rapide. Appelez ou demandez votre devis en ligne.";
-  $("projetNotif").textContent = "Projet : " + (PROJETS[info.metier] || "travaux").toLowerCase() + (info.ville ? " " + (/^Les /.test(info.ville) ? "aux " + info.ville.slice(4) : /^Le /.test(info.ville) ? "au " + info.ville.slice(3) : "à " + info.ville) : "");
-  $("projetContact").textContent = PROJETS[info.metier] || "Travaux";
-  $("cadreVitrine").src = "/vitrine.html?s=" + encodeURIComponent(j.slug) + "&t=" + encodeURIComponent(token);
+  await r.json().catch(function () { return {}; });
 })();
 </script>
 </body>
