@@ -292,7 +292,7 @@
     </div>
     <div class="card">
       <h2>Mes réglages de pub</h2>
-      <label>SIRET (facultatif, mais il préremplit votre métier, votre adresse et votre TVA)<input id="rSiret" inputmode="numeric" maxlength="14"></label>
+      <label>SIRET ou SIREN (facultatif, mais il préremplit votre métier, votre adresse et votre TVA)<input id="rSiret" inputmode="numeric" maxlength="14" placeholder="14 chiffres (SIRET), ou 9 (SIREN) si vous ne connaissez que lui"></label>
       <div id="msgSiret" class="detail" style="margin:-6px 0 10px"></div>
       <label>Métiers (séparés par des virgules)<input id="rMetiers"></label>
       <label>Ville de base<input id="rZone"></label>
@@ -885,12 +885,15 @@ $("btnAppro").onclick = async function () {
 };
 // 20/12/2026 : SIRET facultatif, mais il préremplit métier + adresse + TVA via l'API officielle recherche-entreprises.api.gouv.fr
 $("rSiret").addEventListener("blur", async function () {
-  var siret = this.value.replace(/\D/g, "");
-  if (siret.length !== 14) { $("msgSiret").className = ""; $("msgSiret").textContent = ""; return; }
+  var num = this.value.replace(/\D/g, "");
+  if (!num) { $("msgSiret").className = ""; $("msgSiret").textContent = ""; return; }
+  // 20/12/2026 : on accepte aussi le SIREN (9 chiffres) — beaucoup d'artisans ne connaissent pas leur SIRET complet (14)
+  if (num.length !== 14 && num.length !== 9) { $("msgSiret").className = "err"; $("msgSiret").textContent = "Numéro incomplet : entrez votre SIRET (14 chiffres) ou à défaut votre SIREN (9 chiffres)."; return; }
   $("msgSiret").className = ""; $("msgSiret").textContent = "Recherche…";
-  var j = await api("siret_info", { siret: siret });
-  if (!j.ok || !j.trouve) { $("msgSiret").className = "err"; $("msgSiret").textContent = j.ok ? "SIRET non trouvé, vous pouvez compléter à la main." : "Recherche indisponible pour le moment."; return; }
+  var j = await api("siret_info", { siret: num });
+  if (!j.ok || !j.trouve) { $("msgSiret").className = "err"; $("msgSiret").textContent = j.ok ? "Numéro non trouvé, vous pouvez compléter à la main." : "Recherche indisponible pour le moment."; return; }
   var prerempli = [];
+  if (num.length === 9 && j.siret) { this.value = j.siret; prerempli.push("SIRET complet"); }
   if (!$("rMetiers").value.trim() && j.activite) { $("rMetiers").value = j.activite; prerempli.push("métier"); }
   if (!$("rAdresse").value.trim() && j.adresse) { $("rAdresse").value = j.adresse; prerempli.push("adresse"); }
   if (!$("rTva").value.trim() && j.tva_intra) { $("rTva").value = j.tva_intra; prerempli.push("TVA"); }

@@ -922,18 +922,19 @@ export default async function handler(req, res) {
     }
 
     // 20/12/2026 : SIRET facultatif dans la fiche → préremplit métier + adresse + TVA via l'API officielle (recherche-entreprises.api.gouv.fr, gratuite, sans clé)
+    // 20/12/2026 : beaucoup d'artisans ne connaissent que leur SIREN (9 chiffres), pas le SIRET complet (14) → on accepte les deux
     if (b.action === "siret_info") {
-      const siret = String(b.siret || "").replace(/\D/g, "");
-      if (siret.length !== 14) return res.status(400).json({ ok: false, erreur: "SIRET invalide (14 chiffres)." });
+      const num = String(b.siret || "").replace(/\D/g, "");
+      if (num.length !== 14 && num.length !== 9) return res.status(400).json({ ok: false, erreur: "Numéro invalide (SIRET à 14 chiffres, ou SIREN à 9 chiffres)." });
       try {
-        const r = await fetch(`https://recherche-entreprises.api.gouv.fr/search?q=${siret}&per_page=1`);
+        const r = await fetch(`https://recherche-entreprises.api.gouv.fr/search?q=${num}&per_page=1`);
         if (!r.ok) throw new Error("api " + r.status);
         const j = await r.json();
         const entr = (j.results || [])[0];
         if (!entr) return res.json({ ok: true, trouve: false });
-        const etab = (entr.matching_etablissements || []).find((e) => e.siret === siret) || (entr.siege && entr.siege.siret === siret ? entr.siege : null) || entr.siege || {};
+        const etab = (num.length === 14 && ((entr.matching_etablissements || []).find((e) => e.siret === num) || (entr.siege && entr.siege.siret === num ? entr.siege : null))) || entr.siege || {};
         const codeApe = etab.activite_principale || entr.activite_principale || "";
-        return res.json({ ok: true, trouve: true, entreprise: entr.nom_complet || entr.nom_raison_sociale || "", adresse: etab.adresse || "", tva_intra: Array.isArray(entr.tva) ? entr.tva[0] || "" : "", activite: libelleMetierDepuisApe(codeApe) });
+        return res.json({ ok: true, trouve: true, entreprise: entr.nom_complet || entr.nom_raison_sociale || "", siret: etab.siret || "", adresse: etab.adresse || "", tva_intra: Array.isArray(entr.tva) ? entr.tva[0] || "" : "", activite: libelleMetierDepuisApe(codeApe) });
       } catch (e) { console.error("siret_info:", e.message); return res.json({ ok: false, erreur: "Service indisponible pour le moment." }); }
     }
 
