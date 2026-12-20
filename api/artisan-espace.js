@@ -11,6 +11,23 @@ import { auditPub } from "./_coach-pub.js";
 import { ajouterMotsCles, pauserMotsCles, horairesDiffusion } from "./_google-ads.js";
 import { GRILLES, grillePourMetier } from "./_prix-metiers.js";
 
+// 20/12/2026 : code APE/NAF (retourné par recherche-entreprises.api.gouv.fr) → libellé de métier BTP, pour préremplir "Métiers" depuis le SIRET
+function libelleMetierDepuisApe(code) {
+  const c = String(code || "").toUpperCase().replace(/\./g, "");
+  const MAP = {
+    "4120A": "construction de maisons individuelles", "4120B": "construction de bâtiments",
+    "4311Z": "démolition", "4312A": "terrassement", "4312B": "terrassement", "4313Z": "forage et sondage",
+    "4321A": "électricité", "4321B": "électricité", "4322A": "plomberie", "4322B": "chauffage, climatisation",
+    "4329A": "isolation", "4329B": "installation (autres travaux)", "4331Z": "plâtrerie",
+    "4332A": "menuiserie bois et PVC", "4332B": "menuiserie métallique, serrurerie", "4332C": "agencement",
+    "4333Z": "carrelage, revêtement de sols", "4334Z": "peinture, vitrerie", "4339Z": "travaux de finition",
+    "4391A": "charpente", "4391B": "couverture", "4399A": "étanchéité", "4399B": "structures métalliques",
+    "4399C": "maçonnerie", "4399D": "travaux spécialisés de construction", "4399E": "location de matériel de chantier",
+    "8130Z": "paysagisme",
+  };
+  return MAP[c] || "";
+}
+
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const STATUTS = ["nouveau", "appelé", "rdv", "devis envoyé", "signé", "perdu"];
 const REGLAGES = ["metiers", "zone", "rayon_km", "budget_jour", "horaires", "mots_cles_plus", "mots_cles_moins",
@@ -904,7 +921,7 @@ export default async function handler(req, res) {
       return res.json({ ok: envoi.sms || envoi.mail, envoi });
     }
 
-    // 20/12/2026 : SIRET facultatif dans la fiche → préremplit adresse + TVA via l'API officielle (recherche-entreprises.api.gouv.fr, gratuite, sans clé)
+    // 20/12/2026 : SIRET facultatif dans la fiche → préremplit métier + adresse + TVA via l'API officielle (recherche-entreprises.api.gouv.fr, gratuite, sans clé)
     if (b.action === "siret_info") {
       const siret = String(b.siret || "").replace(/\D/g, "");
       if (siret.length !== 14) return res.status(400).json({ ok: false, erreur: "SIRET invalide (14 chiffres)." });
@@ -915,7 +932,8 @@ export default async function handler(req, res) {
         const entr = (j.results || [])[0];
         if (!entr) return res.json({ ok: true, trouve: false });
         const etab = (entr.matching_etablissements || []).find((e) => e.siret === siret) || (entr.siege && entr.siege.siret === siret ? entr.siege : null) || entr.siege || {};
-        return res.json({ ok: true, trouve: true, entreprise: entr.nom_complet || entr.nom_raison_sociale || "", adresse: etab.adresse || "", tva_intra: Array.isArray(entr.tva) ? entr.tva[0] || "" : "" });
+        const codeApe = etab.activite_principale || entr.activite_principale || "";
+        return res.json({ ok: true, trouve: true, entreprise: entr.nom_complet || entr.nom_raison_sociale || "", adresse: etab.adresse || "", tva_intra: Array.isArray(entr.tva) ? entr.tva[0] || "" : "", activite: libelleMetierDepuisApe(codeApe) });
       } catch (e) { console.error("siret_info:", e.message); return res.json({ ok: false, erreur: "Service indisponible pour le moment." }); }
     }
 
