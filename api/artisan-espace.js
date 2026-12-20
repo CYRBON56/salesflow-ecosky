@@ -904,6 +904,28 @@ export default async function handler(req, res) {
       return res.json({ ok: envoi.sms || envoi.mail, envoi });
     }
 
+    // 20/12/2026 : SIRET facultatif dans la fiche → préremplit adresse + TVA via l'API officielle (recherche-entreprises.api.gouv.fr, gratuite, sans clé)
+    if (b.action === "siret_info") {
+      const siret = String(b.siret || "").replace(/\D/g, "");
+      if (siret.length !== 14) return res.status(400).json({ ok: false, erreur: "SIRET invalide (14 chiffres)." });
+      try {
+        const r = await fetch(`https://recherche-entreprises.api.gouv.fr/search?q=${siret}&per_page=1`);
+        if (!r.ok) throw new Error("api " + r.status);
+        const j = await r.json();
+        const entr = (j.results || [])[0];
+        if (!entr) return res.json({ ok: true, trouve: false });
+        const etab = (entr.matching_etablissements || []).find((e) => e.siret === siret) || (entr.siege && entr.siege.siret === siret ? entr.siege : null) || entr.siege || {};
+        return res.json({ ok: true, trouve: true, entreprise: entr.nom_complet || entr.nom_raison_sociale || "", adresse: etab.adresse || "", tva_intra: Array.isArray(entr.tva) ? entr.tva[0] || "" : "" });
+      } catch (e) { console.error("siret_info:", e.message); return res.json({ ok: false, erreur: "Service indisponible pour le moment." }); }
+    }
+
+    // 20/12/2026 : artisan pressé → demande un RDV pour que Skyeco remplisse sa fiche avec lui au téléphone
+    if (b.action === "demander_rdv") {
+      await envoyerMail({ to: EMAIL_RMS, subject: `📞 Demande de RDV : ${artisan.entreprise}`,
+        html: `<p><b>${esc(artisan.entreprise)}</b> (${esc(artisan.telephone || "pas de numéro")}) demande qu'on l'appelle pour remplir sa fiche ensemble.</p>` });
+      return res.json({ ok: true });
+    }
+
     if (b.action === "reglages") {
       const maj = {};
       for (const k of REGLAGES) if (k in (b.reglages || {})) maj[k] = b.reglages[k];

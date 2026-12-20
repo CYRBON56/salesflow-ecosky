@@ -281,6 +281,15 @@
       <button class="big" id="btnCode">Changer mon code</button>
       <div id="cMsg"></div>
     </div>
+    <div class="card" style="border:2px solid #f5b301">
+      <h2>⏱️ Pas le temps de tout remplir ?</h2>
+      <p class="detail" style="margin-bottom:10px">Vous pouvez approvisionner votre budget tout de suite et compléter votre fiche plus tard, ou nous demander un rendez-vous pour la remplir ensemble au téléphone.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="sec" type="button" id="btnApproDirect">💶 Approvisionner directement</button>
+        <button class="sec" type="button" id="btnDemanderRdv">📞 Demander un RDV avec Skyeco</button>
+      </div>
+      <div id="msgRdv"></div>
+    </div>
     <div class="card">
       <h2>Mes réglages de pub</h2>
       <label>Métiers (séparés par des virgules)<input id="rMetiers"></label>
@@ -331,7 +340,8 @@
       <label>Adresse de l'entreprise<input id="rAdresse"></label>
       <label>Forme juridique et capital<input id="rForme" placeholder="Ex. : SARL au capital de 10 000 €"></label>
       <label>RCS ou Répertoire des métiers<input id="rRcs" placeholder="Ex. : RCS Saint-Brieuc"></label>
-      <label>SIRET<input id="rSiret" inputmode="numeric"></label>
+      <label>SIRET (facultatif, mais il préremplit votre adresse et votre TVA)<input id="rSiret" inputmode="numeric" maxlength="14"></label>
+      <div id="msgSiret" class="detail" style="margin:-6px 0 10px"></div>
       <label>N° de TVA intracommunautaire<input id="rTva"></label>
       <label>Assurance décennale (assureur, n° de contrat, zone couverte)<input id="rAssurance"></label>
       <label>IBAN (pour l'acompte)<input id="rIban" placeholder="FR76 …"></label>
@@ -871,6 +881,28 @@ $("btnAppro").onclick = async function () {
   var suite = j.premiere_demande ? " Dès réception, on met vos annonces en ligne (sous 24h) : vous recevrez vos premiers contacts sous 48h après la mise en ligne. Pensez à les rappeler vite dès leur arrivée !" : "";
   if (j.lien) { window.open(j.lien, "_blank"); $("msgAppro").className = "ok"; $("msgAppro").textContent = "Page de paiement ouverte. Votre solde sera crédité dès réception." + suite; }
   else { $("msgAppro").className = "ok"; $("msgAppro").textContent = "Demande envoyée : nous vous envoyons votre lien de paiement pour ce montant (ou nos coordonnées pour un virement)." + suite; }
+};
+// 20/12/2026 : SIRET facultatif, mais il préremplit adresse + TVA via l'API officielle recherche-entreprises.api.gouv.fr
+$("rSiret").addEventListener("blur", async function () {
+  var siret = this.value.replace(/\D/g, "");
+  if (siret.length !== 14) { $("msgSiret").className = ""; $("msgSiret").textContent = ""; return; }
+  $("msgSiret").className = ""; $("msgSiret").textContent = "Recherche…";
+  var j = await api("siret_info", { siret: siret });
+  if (!j.ok || !j.trouve) { $("msgSiret").className = "err"; $("msgSiret").textContent = j.ok ? "SIRET non trouvé, vous pouvez compléter à la main." : "Recherche indisponible pour le moment."; return; }
+  if (!$("rAdresse").value.trim() && j.adresse) $("rAdresse").value = j.adresse;
+  if (!$("rTva").value.trim() && j.tva_intra) $("rTva").value = j.tva_intra;
+  $("msgSiret").className = "ok";
+  $("msgSiret").textContent = "Trouvé : " + j.entreprise + (j.adresse ? " – " + j.adresse : "") + ". Adresse et TVA préremplies, vérifiez avant d'enregistrer.";
+});
+// 20/12/2026 : options rapides pour ceux qui ne veulent pas remplir toute la fiche eux-mêmes
+$("btnApproDirect").onclick = function () { voir("vSolde"); };
+$("btnDemanderRdv").onclick = async function () {
+  var b = $("btnDemanderRdv");
+  b.disabled = true; $("msgRdv").className = ""; $("msgRdv").textContent = "Envoi…";
+  var j = await api("demander_rdv");
+  b.disabled = false;
+  $("msgRdv").className = j.ok ? "ok" : "err";
+  $("msgRdv").textContent = j.ok ? "Demande envoyée : Skyeco vous appelle sous 24h ouvrées pour remplir votre fiche ensemble." : "Erreur, réessayez.";
 };
 $("btnReglages").onclick = async function () {
   var j = await api("reglages", { reglages: {
