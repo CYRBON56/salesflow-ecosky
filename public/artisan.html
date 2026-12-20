@@ -310,16 +310,11 @@
       <label>IBAN (pour l'acompte)<input id="rIban" placeholder="FR76 …"></label>
       <label>BIC<input id="rBic"></label>
       <label>Conditions de paiement<input id="rConditions" placeholder="Ex. : acompte de 30 % à la signature, solde à la fin des travaux"></label>
-      <h2 style="margin-top:18px">Mon abonnement devis</h2>
-      <p class="detail" style="margin-bottom:8px">Vous n'avez pas de logiciel de devis ? Notre outil fonctionne autrement : vous enregistrez vos prix dans <b>« Ma base de prix »</b> ci-dessous, puis vous dictez simplement votre devis à l'oral (les prestations, les quantités…) — le devis est généré automatiquement à partir des prix que vous avez renseignés.</p>
-      <div id="aboInfo" class="detail" style="font-size:15px;margin-bottom:8px"></div>
-      <button type="button" id="btnAbo" style="width:100%">S'abonner : 19,90 € HT / mois (20 devis)</button>
-      <div id="aboMsg"></div>
       <h2 style="margin-top:18px">Ma base de prix</h2>
-      <p class="detail" style="margin-bottom:8px">Vos prix servent à chiffrer automatiquement les devis dictés.</p>
+      <p class="detail" style="margin-bottom:8px">Vous n'avez pas de logiciel de devis ? Enregistrez vos prix ici, puis dictez simplement votre devis à l'oral (les prestations, les quantités…) — il est généré automatiquement à partir de ces prix.</p>
       <button type="button" class="sec" id="btnPrix" style="width:100%">💶 Voir et modifier mes prix</button>
       <h2 style="margin-top:18px">Mon site vitrine</h2>
-      <p class="detail" style="margin-bottom:8px">Votre site est créé automatiquement, mais ce sont <b>vos photos de chantiers et votre logo</b> qui font la différence : pour une vitrine aussi convaincante que les meilleures du secteur (type Pouliquen), envoyez-nous le plus de photos possible. <a href="#" id="lienVitrine2">Voir mon site</a></p>
+      <p class="detail" style="margin-bottom:8px">Votre site est créé automatiquement, mais ce sont <b>vos photos de chantiers et votre logo</b> qui font la différence : pour une vitrine aussi convaincante que les meilleures du secteur (type Pouliquen), envoyez-nous le plus de photos possible. <a href="#" id="lienVitrine2" target="_blank" rel="noopener">Voir mon site</a></p>
       <p class="detail" id="noteGoogle" style="margin:0 0 8px"></p>
       <div class="apercuFond" id="apercuVitrine">Photo du métier (par défaut)</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -1235,13 +1230,15 @@ function texteAbo(ab) {
   if (ab.actif) return "✅ Abonné jusqu'au " + new Date(ab.abonne_jusquau).toLocaleDateString("fr-FR") + " · " + ab.utilises + "/" + ab.quota + " devis ce mois";
   return "⛔ Essai terminé : abonnez-vous pour continuer (19,90 € HT/mois, 20 devis).";
 }
-function afficherAbo(ab) { $("aboInfo").textContent = texteAbo(ab); $("dAbo").textContent = texteAbo(ab); }
+// 20/12/2026 : le bloc « Mon abonnement devis » (aboInfo/btnAbo/aboMsg) a été retiré du formulaire Réglages ;
+// l'abonnement se gère désormais depuis l'onglet Devis (btnAboDevis) et le tableau de bord (dAbo) seulement.
+function afficherAbo(ab) { var t = texteAbo(ab); if ($("aboInfo")) $("aboInfo").textContent = t; if ($("dAbo")) $("dAbo").textContent = t; }
 async function sAbonner() {
   var j = await api("abonnement");
-  if (j.lien) { window.open(j.lien, "_blank"); $("aboMsg").className = "ok"; $("aboMsg").textContent = "Page de paiement ouverte (23,88 € TTC). Votre abonnement est activé dès réception."; }
-  else { $("aboMsg").className = "ok"; $("aboMsg").textContent = "Demande envoyée : nous vous envoyons le lien de paiement."; }
+  if (j.lien) { window.open(j.lien, "_blank"); if ($("aboMsg")) { $("aboMsg").className = "ok"; $("aboMsg").textContent = "Page de paiement ouverte (23,88 € TTC). Votre abonnement est activé dès réception."; } }
+  else if ($("aboMsg")) { $("aboMsg").className = "ok"; $("aboMsg").textContent = "Demande envoyée : nous vous envoyons le lien de paiement."; }
 }
-$("btnAbo").onclick = sAbonner;
+if ($("btnAbo")) $("btnAbo").onclick = sAbonner;
 // ---------- Logo ----------
 function majLogoEntete(src) { var i = $("logoEnt"); if (src) { i.src = src; i.hidden = false; } else { i.removeAttribute("src"); i.hidden = true; } }
 function afficherLogo(slugV) { /* aperçu servi par l'appli seulement après envoi */ }
