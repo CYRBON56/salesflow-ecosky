@@ -292,6 +292,8 @@
     </div>
     <div class="card">
       <h2>Mes réglages de pub</h2>
+      <label>SIRET (facultatif, mais il préremplit votre métier, votre adresse et votre TVA)<input id="rSiret" inputmode="numeric" maxlength="14"></label>
+      <div id="msgSiret" class="detail" style="margin:-6px 0 10px"></div>
       <label>Métiers (séparés par des virgules)<input id="rMetiers"></label>
       <label>Ville de base<input id="rZone"></label>
       <label>Rayon (km)<input id="rRayon" type="number" min="5" max="100"></label>
@@ -300,8 +302,6 @@
       <label>Mots-clés à ajouter<textarea id="rPlus" placeholder="Ex. : raccordement tout à l'égout, drainage maison"></textarea></label>
       <label>Mots-clés à exclure<textarea id="rMoins" placeholder="Ex. : vidange, location, emploi"></textarea></label>
       <h2 style="margin-top:18px">📋 Infos de votre entreprise</h2>
-      <label>SIRET (facultatif, mais il préremplit votre adresse et votre TVA)<input id="rSiret" inputmode="numeric" maxlength="14"></label>
-      <div id="msgSiret" class="detail" style="margin:-6px 0 10px"></div>
       <label>Adresse de l'entreprise<input id="rAdresse"></label>
       <label>Forme juridique et capital<input id="rForme" placeholder="Ex. : SARL au capital de 10 000 €"></label>
       <label>RCS ou Répertoire des métiers<input id="rRcs" placeholder="Ex. : RCS Saint-Brieuc"></label>
@@ -883,17 +883,19 @@ $("btnAppro").onclick = async function () {
   if (j.lien) { window.open(j.lien, "_blank"); $("msgAppro").className = "ok"; $("msgAppro").textContent = "Page de paiement ouverte. Votre solde sera crédité dès réception." + suite; }
   else { $("msgAppro").className = "ok"; $("msgAppro").textContent = "Demande envoyée : nous vous envoyons votre lien de paiement pour ce montant (ou nos coordonnées pour un virement)." + suite; }
 };
-// 20/12/2026 : SIRET facultatif, mais il préremplit adresse + TVA via l'API officielle recherche-entreprises.api.gouv.fr
+// 20/12/2026 : SIRET facultatif, mais il préremplit métier + adresse + TVA via l'API officielle recherche-entreprises.api.gouv.fr
 $("rSiret").addEventListener("blur", async function () {
   var siret = this.value.replace(/\D/g, "");
   if (siret.length !== 14) { $("msgSiret").className = ""; $("msgSiret").textContent = ""; return; }
   $("msgSiret").className = ""; $("msgSiret").textContent = "Recherche…";
   var j = await api("siret_info", { siret: siret });
   if (!j.ok || !j.trouve) { $("msgSiret").className = "err"; $("msgSiret").textContent = j.ok ? "SIRET non trouvé, vous pouvez compléter à la main." : "Recherche indisponible pour le moment."; return; }
-  if (!$("rAdresse").value.trim() && j.adresse) $("rAdresse").value = j.adresse;
-  if (!$("rTva").value.trim() && j.tva_intra) $("rTva").value = j.tva_intra;
+  var prerempli = [];
+  if (!$("rMetiers").value.trim() && j.activite) { $("rMetiers").value = j.activite; prerempli.push("métier"); }
+  if (!$("rAdresse").value.trim() && j.adresse) { $("rAdresse").value = j.adresse; prerempli.push("adresse"); }
+  if (!$("rTva").value.trim() && j.tva_intra) { $("rTva").value = j.tva_intra; prerempli.push("TVA"); }
   $("msgSiret").className = "ok";
-  $("msgSiret").textContent = "Trouvé : " + j.entreprise + (j.adresse ? " – " + j.adresse : "") + ". Adresse et TVA préremplies, vérifiez avant d'enregistrer.";
+  $("msgSiret").textContent = "Trouvé : " + j.entreprise + (j.adresse ? " – " + j.adresse : "") + (prerempli.length ? ". " + prerempli.join(", ") + " préremplis, vérifiez avant d'enregistrer." : "");
 });
 // 20/12/2026 : options rapides pour ceux qui ne veulent pas remplir toute la fiche eux-mêmes
 $("btnApproDirect").onclick = function () { voir("vSolde"); };
