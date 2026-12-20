@@ -462,7 +462,8 @@ export default async function handler(req, res) {
     }
 
     if (b.action === "vitrine_maj") {
-      // 17/12/2026 : l'artisan enrichit son site vitrine (photo d'en-tête, 3 réalisations max, lien vers son site)
+      // 17/12/2026 : l'artisan enrichit son site vitrine (photo d'en-tête, réalisations, lien vers son site)
+      // 20/12/2026 : 3 → 8 photos de chantiers max, pour une vitrine plus riche (type Pouliquen)
       const rows = await sb(`artisans_clients?id=eq.${id}&select=vitrine`);
       const v = (rows && rows[0] && rows[0].vitrine) || {};
       const imgOk = (x) => typeof x === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/.test(x) && x.length <= 600000;
@@ -471,13 +472,13 @@ export default async function handler(req, res) {
         v.fond = b.fond || null;
       }
       if ("photos" in b) {
-        const ph = Array.isArray(b.photos) ? b.photos.filter(Boolean).slice(0, 3) : [];
+        const ph = Array.isArray(b.photos) ? b.photos.filter(Boolean).slice(0, 8) : [];
         if (ph.some((x) => !imgOk(x) && !(v.photos || []).includes(x))) return res.status(400).json({ ok: false, erreur: "Une photo est trop lourde ou dans un format non accepté." });
         v.photos = ph;
       }
       if (b.ajout_photo) {
         if (!imgOk(b.ajout_photo)) return res.status(400).json({ ok: false, erreur: "Photo trop lourde ou format non accepté." });
-        v.photos = (v.photos || []).slice(0, 2).concat([b.ajout_photo]);
+        v.photos = (v.photos || []).slice(0, 7).concat([b.ajout_photo]);
       }
       if ("site" in b) {
         let site = String(b.site || "").trim().slice(0, 200);

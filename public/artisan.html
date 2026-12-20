@@ -290,18 +290,19 @@
       <p class="detail" style="margin-bottom:8px">Vos prix servent à chiffrer automatiquement les devis dictés.</p>
       <button type="button" class="sec" id="btnPrix" style="width:100%">💶 Voir et modifier mes prix</button>
       <h2 style="margin-top:18px">Mon site vitrine</h2>
-      <p class="detail" style="margin-bottom:8px">Votre site est créé automatiquement. Ajoutez vos propres photos et votre site internet pour l'enrichir. <a href="#" id="lienVitrine2">Voir mon site</a></p>
+      <p class="detail" style="margin-bottom:8px">Votre site est créé automatiquement, mais ce sont <b>vos photos de chantiers et votre logo</b> qui font la différence : pour une vitrine aussi convaincante que les meilleures du secteur (type Pouliquen), envoyez-nous le plus de photos possible. <a href="#" id="lienVitrine2">Voir mon site</a></p>
       <p class="detail" id="noteGoogle" style="margin:0 0 8px"></p>
       <div class="apercuFond" id="apercuVitrine">Photo du métier (par défaut)</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <label class="btn" style="margin:0;font-size:15px">📷 Photo d'en-tête<input type="file" id="fichierVitrine" accept="image/*" hidden></label>
         <button class="sec" type="button" id="btnSansVitrine" style="font-size:15px">Photo par défaut</button>
       </div>
-      <p class="detail" id="nbRealisations" style="margin:10px 0 6px">Réalisations : aucune photo</p>
+      <p class="detail" id="nbRealisations" style="margin:10px 0 6px">Photos de chantiers : aucune photo</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <label class="btn" style="margin:0;font-size:15px">➕ Ajouter une réalisation<input type="file" id="fichierRealisation" accept="image/*" hidden></label>
+        <label class="btn" style="margin:0;font-size:15px">➕ Ajouter une photo de chantier<input type="file" id="fichierRealisation" accept="image/*" hidden></label>
         <button class="sec" type="button" id="btnSansRealisations" style="font-size:15px">Retirer les photos</button>
       </div>
+      <p class="detail" style="margin:6px 0 0">Pensez aussi à ajouter votre logo plus bas (section « Mes informations sur les devis ») : il s'affiche aussi sur votre vitrine.</p>
       <label style="margin-top:10px">Mon site internet (facultatif)<input id="vSite" placeholder="www.mon-entreprise.fr" inputmode="url"></label>
       <button type="button" class="sec" id="btnVSite" style="width:100%">Enregistrer le lien</button>
       <div id="msgVitrine"></div>
@@ -375,7 +376,7 @@
   <div style="font-size:15px;line-height:1.6">
     <p>Votre espace est prêt. Une fois vos annonces en ligne, vous recevez vos <b>premiers contacts sous 48h</b> environ.</p>
     <p>Il reste <b>2 étapes</b> avant la mise en ligne :</p>
-    <p><b>1. Complétez votre fiche</b> (dans Réglages) : SIRET, métiers, zone de travail, rayon d'intervention, et les mots-clés à ajouter ou exclure pour vos annonces.</p>
+    <p><b>1. Complétez votre fiche</b> (dans Réglages) : SIRET, métiers, zone de travail, rayon d'intervention, et les mots-clés à ajouter ou exclure pour vos annonces. Pensez aussi à envoyer vos photos de chantiers et votre logo : c'est ce qui rend votre vitrine convaincante.</p>
     <p><b>2. Approvisionnez votre budget pub.</b> Dès réception de votre paiement, on met vos annonces en ligne (sous 24h).</p>
     <p>📞 <b>Pensez à rappeler vos nouveaux contacts dès leur arrivée</b> : c'est souvent ce qui fait la différence pour décrocher le chantier.</p>
   </div>
@@ -936,7 +937,7 @@ function majVitrine(v) {
   var av = S.data && S.data.artisan && S.data.artisan.avis;
   $("noteGoogle").innerHTML = av && av.note ? "⭐ Votre note Google : <b>" + String(av.note).replace(".", ",") + "</b> (" + av.nb + " avis)" + (av.note >= 4 ? ", affichée sur votre site." : ". Elle s'affichera sur votre site à partir de 4 sur 5.") + " Mise à jour chaque mois." : "Votre note Google s'affichera ici et sur votre site dès que votre fiche Google aura des avis.";
   var n = v.nb_photos != null ? v.nb_photos : (v.photos || []).length;
-  $("nbRealisations").textContent = "Réalisations : " + (n ? n + " photo" + (n > 1 ? "s" : "") + " sur 3" : "aucune photo");
+  $("nbRealisations").textContent = "Photos de chantiers : " + (n ? n + " photo" + (n > 1 ? "s" : "") + " sur 8" : "aucune photo");
   if (!v.a_fond) { $("apercuVitrine").style.backgroundImage = ""; $("apercuVitrine").textContent = "Photo du métier (par défaut)"; }
   else if (!$("apercuVitrine").style.backgroundImage) $("apercuVitrine").textContent = "✅ Votre photo est en ligne";
 }
@@ -961,7 +962,7 @@ $("fichierVitrine").onchange = async function () {
 $("btnSansVitrine").onclick = function () { envoyerVitrine({ fond: "" }, "La photo du métier est remise."); };
 $("fichierRealisation").onchange = async function () {
   var f = this.files && this.files[0]; if (!f) return;
-  try { var data = await reduireVitrine(f); await envoyerVitrine({ ajout_photo: data }, "Photo ajoutée (3 maximum, la plus ancienne est remplacée)."); }
+  try { var data = await reduireVitrine(f); await envoyerVitrine({ ajout_photo: data }, "Photo ajoutée (8 maximum, la plus ancienne est remplacée)."); }
   catch (e) { $("msgVitrine").className = "err"; $("msgVitrine").textContent = (e && e.message) || "Envoi impossible."; }
   this.value = "";
 };
