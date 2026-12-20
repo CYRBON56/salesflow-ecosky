@@ -370,6 +370,17 @@
   <button data-v="vRapport"><span>📊</span>Rapport</button>
 </nav>
 
+<dialog id="dlgBienvenue" style="width:min(96vw,520px)">
+  <h2>🎉 Bienvenue sur votre application Skyeco !</h2>
+  <div style="font-size:15px;line-height:1.6">
+    <p>Votre espace est prêt. Une fois vos annonces en ligne, vous recevez vos <b>premiers contacts sous 48h</b> environ.</p>
+    <p>Il reste <b>2 étapes</b> avant la mise en ligne :</p>
+    <p><b>1. Complétez votre fiche</b> (dans Réglages) : SIRET, métiers, zone de travail, rayon d'intervention, et les mots-clés à ajouter ou exclure pour vos annonces.</p>
+    <p><b>2. Approvisionnez votre budget pub.</b> Dès réception de votre paiement, on met vos annonces en ligne (sous 24h).</p>
+    <p>📞 <b>Pensez à rappeler vos nouveaux contacts dès leur arrivée</b> : c'est souvent ce qui fait la différence pour décrocher le chantier.</p>
+  </div>
+  <button class="big" type="button" id="bienvenueOk">Compléter ma fiche</button>
+</dialog>
 <dialog id="dlgAide" style="width:min(96vw,560px)">
   <h2>Comment ça marche ?</h2>
   <div style="font-size:15px;line-height:1.55;max-height:70vh;overflow:auto">
@@ -492,6 +503,7 @@ async function connexion() {
     S.data = j; afficher(); afficherChoix();
     if (j.artisan.a_un_fond) appliquerFond(S.slug, j.artisan.fond_maj || "1");
     $("vConnexion").classList.add("hidden"); $("nav").classList.remove("hidden"); voir("vContacts");
+    if (j.artisan.premiere_connexion) $("dlgBienvenue").showModal();
   } catch (e) {
     $("errConnexion").textContent = e.message === "401" ? "Identifiant, numéro ou code incorrect." : /Trop d'essais/.test(e.message) ? e.message : "Connexion impossible, réessayez.";
   }
@@ -847,8 +859,9 @@ document.addEventListener("click", function (e) {
 });
 $("btnAppro").onclick = async function () {
   var j = await api("approvisionner", { montant: $("montant").value });
-  if (j.lien) { window.open(j.lien, "_blank"); $("msgAppro").className = "ok"; $("msgAppro").textContent = "Page de paiement ouverte. Votre solde sera crédité dès réception."; }
-  else { $("msgAppro").className = "ok"; $("msgAppro").textContent = "Demande envoyée : nous vous envoyons votre lien de paiement pour ce montant (ou nos coordonnées pour un virement)."; }
+  var suite = j.premiere_demande ? " Dès réception, on met vos annonces en ligne (sous 24h) : vous recevrez vos premiers contacts sous 48h après la mise en ligne. Pensez à les rappeler vite dès leur arrivée !" : "";
+  if (j.lien) { window.open(j.lien, "_blank"); $("msgAppro").className = "ok"; $("msgAppro").textContent = "Page de paiement ouverte. Votre solde sera crédité dès réception." + suite; }
+  else { $("msgAppro").className = "ok"; $("msgAppro").textContent = "Demande envoyée : nous vous envoyons votre lien de paiement pour ce montant (ou nos coordonnées pour un virement)." + suite; }
 };
 $("btnReglages").onclick = async function () {
   var j = await api("reglages", { reglages: {
@@ -1083,6 +1096,7 @@ $("btnAboDevis").onclick = function () { sAbonner(); };
 // ---------- Aide « Comment ça marche ? » ----------
 $("btnAide").onclick = function () { $("lienVitrine").href = "/vitrine.html?s=" + encodeURIComponent(S.slug) + "&retour=app"; $("dlgAide").showModal(); };
 $("aideFermer").onclick = function () { $("dlgAide").close(); };
+$("bienvenueOk").onclick = function () { $("dlgBienvenue").close(); voir("vReglages"); };
 
 // ---------- Activation par lien d'invitation ----------
 (async function () {

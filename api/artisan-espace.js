@@ -959,24 +959,27 @@ export default async function handler(req, res) {
     }
 
     if (b.action === "approvisionner") {
+      const premiereDemande = !artisan.premier_appro_demande_le;
       await envoyerMail({
         to: EMAIL_RMS,
-        subject: `Approvisionnement demandé : ${artisan.entreprise}`,
+        subject: `${premiereDemande ? "🆕 Premier a" : "A"}pprovisionnement demandé : ${artisan.entreprise}`,
         html: (() => {
           const ht = Number(b.montant) || 0;
           const txt = ht > 0
             ? `${ht.toFixed(2)} € HT, soit ${(ht * 1.2).toFixed(2)} € TTC (TVA 20 % : ${(ht * 0.2).toFixed(2)} €)`
             : "montant libre";
-          return `<p><b>${esc(artisan.entreprise)}</b> a cliqué sur « Approvisionner » : ${esc(txt)}.</p>`;
+          return `<p><b>${esc(artisan.entreprise)}</b> a cliqué sur « Approvisionner » : ${esc(txt)}.${premiereDemande ? " <b>C'est sa première demande</b> — pensez à mettre ses annonces en ligne dès réception du paiement." : ""}</p>`;
         })(),
       });
+      if (premiereDemande) await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ premier_appro_demande_le: new Date().toISOString() }) });
       // Un lien Qonto par montant (150, 300, 500 € HT…) ; sinon l'ancien lien unique
       const liens = artisan.liens_paiement || {};
       const lien = Object.keys(liens).length ? liens[String(Number(b.montant))] || null : artisan.lien_paiement || null;
-      return res.json({ ok: true, lien });
+      return res.json({ ok: true, lien, premiere_demande: premiereDemande });
     }
 
     // 19/12/2026 : "donnees" = chargement initial de l'appli à chaque ouverture — sert de trace d'utilisation
+    const premiereConnexion = !artisan.derniere_connexion_le;
     if (b.action === "donnees" || !b.action) await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ derniere_connexion_le: new Date().toISOString() }) });
 
     const { contacts, mouvements, pub, devis } = await charger();
@@ -1001,6 +1004,7 @@ export default async function handler(req, res) {
     infos.logo = logo || null; // affiché en haut à gauche de l'appli
     infos.abonnement = await etatAbonnement(artisan);
     infos.a_un_fond = !!fond;
+    infos.premiere_connexion = premiereConnexion && (b.action === "donnees" || !b.action);
     return res.json({ ok: true, artisan: infos, contacts, mouvements: mouvementsAffiches(mouvements), solde: soldeAffiche(solde),
       pub: { ...pub, cout: affiche(pub.cout) }, devis, statuts: STATUTS });
   } catch (e) {
