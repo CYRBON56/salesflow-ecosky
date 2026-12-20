@@ -299,6 +299,17 @@
       <label>Jours et horaires de diffusion<input id="rHoraires" placeholder="Ex. : lundi-vendredi 7h-19h"></label>
       <label>Mots-clés à ajouter<textarea id="rPlus" placeholder="Ex. : raccordement tout à l'égout, drainage maison"></textarea></label>
       <label>Mots-clés à exclure<textarea id="rMoins" placeholder="Ex. : vidange, location, emploi"></textarea></label>
+      <h2 style="margin-top:18px">📋 Infos de votre entreprise</h2>
+      <label>SIRET (facultatif, mais il préremplit votre adresse et votre TVA)<input id="rSiret" inputmode="numeric" maxlength="14"></label>
+      <div id="msgSiret" class="detail" style="margin:-6px 0 10px"></div>
+      <label>Adresse de l'entreprise<input id="rAdresse"></label>
+      <label>Forme juridique et capital<input id="rForme" placeholder="Ex. : SARL au capital de 10 000 €"></label>
+      <label>RCS ou Répertoire des métiers<input id="rRcs" placeholder="Ex. : RCS Saint-Brieuc"></label>
+      <label>N° de TVA intracommunautaire<input id="rTva"></label>
+      <label>Assurance décennale (assureur, n° de contrat, zone couverte)<input id="rAssurance"></label>
+      <label>IBAN (pour l'acompte)<input id="rIban" placeholder="FR76 …"></label>
+      <label>BIC<input id="rBic"></label>
+      <label>Conditions de paiement<input id="rConditions" placeholder="Ex. : acompte de 30 % à la signature, solde à la fin des travaux"></label>
       <h2 style="margin-top:18px">Mon abonnement devis</h2>
       <div id="aboInfo" class="detail" style="font-size:15px;margin-bottom:8px"></div>
       <button type="button" id="btnAbo" style="width:100%">S'abonner : 19,90 € HT / mois (20 devis)</button>
@@ -337,16 +348,6 @@
         <button class="sec" type="button" id="btnSansLogo" style="font-size:15px">Retirer</button>
       </div>
       <div id="msgLogo"></div>
-      <label>Adresse de l'entreprise<input id="rAdresse"></label>
-      <label>Forme juridique et capital<input id="rForme" placeholder="Ex. : SARL au capital de 10 000 €"></label>
-      <label>RCS ou Répertoire des métiers<input id="rRcs" placeholder="Ex. : RCS Saint-Brieuc"></label>
-      <label>SIRET (facultatif, mais il préremplit votre adresse et votre TVA)<input id="rSiret" inputmode="numeric" maxlength="14"></label>
-      <div id="msgSiret" class="detail" style="margin:-6px 0 10px"></div>
-      <label>N° de TVA intracommunautaire<input id="rTva"></label>
-      <label>Assurance décennale (assureur, n° de contrat, zone couverte)<input id="rAssurance"></label>
-      <label>IBAN (pour l'acompte)<input id="rIban" placeholder="FR76 …"></label>
-      <label>BIC<input id="rBic"></label>
-      <label>Conditions de paiement<input id="rConditions" placeholder="Ex. : acompte de 30 % à la signature, solde à la fin des travaux"></label>
       <button class="big" id="btnReglages">Enregistrer</button>
       <div id="msgReglages"></div>
       <p class="detail" style="margin-top:10px">Le rayon, les mots-clés, les mots exclus et les horaires sont appliqués tout de suite sur vos annonces Google (et le rayon aussi sur Facebook). Le budget et la zone sont ajustés par notre équipe sous 24 h ouvrées.</p>
