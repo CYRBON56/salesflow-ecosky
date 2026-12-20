@@ -344,7 +344,7 @@ async function adminListe(req, res, b) {
     await noterEssai("admin_ip", ip);
     return res.status(401).json({ ok: false, erreur: "Code maître incorrect." });
   }
-  const rows = await sb("artisans_clients?select=slug,entreprise,zone,telephone,email,metiers,actif,prospect,source_siren,invitation_token,invitation_video,invitation_vue_le,invitation_video_vue_le,invitation_activee_le,sms_invitation_le,archive_le,created_at,essai_debut,abonnement_jusquau,pause_budget&order=created_at.desc&limit=1000");
+  const rows = await sb("artisans_clients?select=slug,entreprise,zone,telephone,email,metiers,actif,prospect,source_siren,invitation_token,invitation_video,invitation_vue_le,invitation_video_vue_le,invitation_activee_le,sms_invitation_le,archive_le,derniere_connexion_le,created_at,essai_debut,abonnement_jusquau,pause_budget&order=created_at.desc&limit=1000");
   return res.json({ ok: true, artisans: rows || [] });
 }
 
@@ -975,6 +975,9 @@ export default async function handler(req, res) {
       const lien = Object.keys(liens).length ? liens[String(Number(b.montant))] || null : artisan.lien_paiement || null;
       return res.json({ ok: true, lien });
     }
+
+    // 19/12/2026 : "donnees" = chargement initial de l'appli à chaque ouverture — sert de trace d'utilisation
+    if (b.action === "donnees" || !b.action) await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ derniere_connexion_le: new Date().toISOString() }) });
 
     const { contacts, mouvements, pub, devis } = await charger();
     const solde = soldeDepuis(mouvements);
