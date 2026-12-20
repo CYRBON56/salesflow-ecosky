@@ -170,6 +170,14 @@
 
   <!-- Annonce et mots-clés -->
   <section id="vAnnonce" class="hidden">
+    <div class="card hidden" id="valBandeau" style="border:2px solid #2e7d32;background:#f3faf3">
+      <h2>✅ Réglages enregistrés — vérifiez vos annonces</h2>
+      <p class="detail" style="margin-bottom:10px">Voici vos annonces Google et Meta, mises à jour avec vos métiers, votre zone et vos mots-clés. Relisez-les, modifiez-les si besoin, puis validez pour passer au paiement.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="sec" type="button" id="valModifier">✏️ Modifier mes réglages</button>
+        <button class="big" type="button" id="valPayer">✅ Valider, passer au paiement</button>
+      </div>
+    </div>
     <div class="card">
       <h2>Mon annonce Google</h2>
       <div id="annonces"><div class="vide">Chargement…</div></div>
@@ -872,7 +880,15 @@ $("btnReglages").onclick = async function () {
     forme_juridique: $("rForme").value, rcs: $("rRcs").value, iban: $("rIban").value, bic: $("rBic").value, conditions_paiement: $("rConditions").value } });
   if (j.ok) Object.assign(S.data.artisan, { adresse: $("rAdresse").value, siret: $("rSiret").value, assurance: $("rAssurance").value, forme_juridique: $("rForme").value, iban: $("rIban").value });
   $("msgReglages").className = j.ok ? "ok" : "err"; $("msgReglages").textContent = j.ok ? "Réglages enregistrés." : "Erreur, réessayez.";
+  // 20/12/2026 : avant le premier paiement, on montre les annonces Google/Meta (avec les mots-clés à jour) pour validation avant de passer au paiement
+  if (j.ok && S.data.artisan && !S.data.artisan.premier_appro_demande_le) {
+    S.pubCharge = false;
+    voir("vAnnonce");
+    $("valBandeau").classList.remove("hidden");
+  }
 };
+$("valModifier").onclick = function () { voir("vReglages"); };
+$("valPayer").onclick = function () { $("valBandeau").classList.add("hidden"); voir("vSolde"); };
 $("btnRapport").onclick = async function () {
   this.disabled = true; $("rapport").textContent = "Analyse en cours…";
   var j = await api("compte_rendu"); $("rapport").textContent = j.texte || "Compte rendu indisponible.";
