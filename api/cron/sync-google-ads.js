@@ -122,7 +122,11 @@ export default async function handler(req, res) {
       const budgetJour = Number(a.budget_jour || 10);
       const majArtisan = (champs) => sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", body: JSON.stringify(champs), prefer: "return=minimal" });
 
-      if (solde.solde <= seuil) {
+      // 21/12/2026 : arrêt automatique suspendu pour cet artisan (ex. RMS avance la pub en attendant
+      // son réapprovisionnement) : on enregistre les dépenses mais on ne coupe rien.
+      if (a.arret_auto_suspendu && solde.solde <= seuil) {
+        ligne.action = `⚠️ solde ${solde.solde} € sous le seuil (${seuil} €) mais arrêt automatique SUSPENDU : pubs non coupées`;
+      } else if (solde.solde <= seuil) {
         // Budget pub (presque) épuisé : on coupe tout de suite, Google ET Meta
         const coupe = [];
         if (google) {
