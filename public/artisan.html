@@ -44,6 +44,7 @@
   .contact .meta{color:var(--g);font-size:14px}
   .badge{font-size:12px;font-weight:700;padding:4px 8px;border-radius:99px;background:#eceae4;white-space:nowrap}
   .badge.nouveau{background:var(--j)}
+  .badge.injoignable{background:#fde2c4}
   .badge.signé{background:#c9efd5}
   .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
   .actions .btn,.actions button{padding:10px 4px;font-size:14px}
@@ -618,6 +619,8 @@ function remplirFiche(c, messages, devis) {
     ["Distance", c.distance_km >= 0 ? c.distance_km + " km de chez vous (à vol d'oiseau)" : ""],
     ["Travaux", esc(c.travaux || "")],
     ["Délai", esc(c.qualif_delai || "")],
+    // 21/12/2026 : relance automatique à 3 jours (« projet toujours d'actualité ? »)
+    ["Relance 3 jours", c.relance_reponse === "oui" ? "✅ projet toujours d'actualité (répondu le " + DATE(c.relance_repondu_at) + ")" : c.relance_reponse === "non" ? "❌ préfère en rester là (répondu le " + DATE(c.relance_repondu_at) + "), carte de visite envoyée" : c.relance_envoyee_at ? "SMS envoyé le " + DATE(c.relance_envoyee_at) + ", pas encore de réponse" : ""],
     ["Réponse SMS", c.qualif_repondu_at ? "✅ précisé le " + DATE(c.qualif_repondu_at) : c.qualif_envoye_at ? "envoyé le " + DATE(c.qualif_envoye_at) + ", pas encore de réponse" : ""],
     ["Reçu le", DATE(c.created_at)],
     ["Provenance", esc(c.source || "annonce Google")],
