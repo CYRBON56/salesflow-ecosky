@@ -189,6 +189,7 @@
     </div>
     <div class="card">
       <h2>Mes mots-clés (30 derniers jours)</h2>
+      <p id="intentions" class="detail" style="margin-bottom:10px"></p>
       <div id="motsCles"></div>
       <p class="detail" style="margin-top:8px">Pour ajouter ou exclure des mots-clés : onglet Réglages.</p>
     </div>
@@ -731,6 +732,11 @@ async function chargerPub() {
     S.annonces = j.annonces;
     var ar = S.data && S.data.artisan;
     if (ar) $("annonces").insertAdjacentHTML("beforeend", '<p class="detail" style="margin-top:4px">📍 Zone de diffusion : ' + esc(ar.rayon_km || 30) + " km autour de " + esc(ar.zone || "chez vous") + ". Vous pouvez passer à 50, 60, 70 km ou plus dans Réglages. Tout est modifiable : textes, mots-clés, zone et budget.</p>");
+    // 21/12/2026 : part des clics venant de personnes qui veulent vraiment faire faire des travaux
+    var it = j.intentions;
+    $("intentions").innerHTML = it && it.taux != null && it.clics >= 10
+      ? "🎯 <b>" + Number(it.taux) + " % des clics</b> viennent de personnes qui cherchent un artisan, un devis ou un prix avec pose. " + (Number(it.exclues) || 0) + " recherches inutiles bloquées."
+      : "🎯 Vos annonces visent les personnes qui cherchent un artisan, un devis ou un prix avec pose. Les recherches inutiles (emploi, bricolage, magasins, aides…) sont bloquées.";
     $("motsCles").innerHTML = j.motsCles.length ? '<table><tr><th>Mot-clé</th><th>Affich.</th><th>Clics</th><th>Coût</th></tr>' + j.motsCles.map(function (k) {
       var n = function (v) { return v == null ? "–" : Number(v).toLocaleString("fr-FR"); };
       return "<tr><td>" + esc(k.texte) + "</td><td>" + n(k.impressions) + "</td><td>" + n(k.clics) + "</td><td>" + (k.cout == null ? "–" : euro(k.cout)) + "</td></tr>";

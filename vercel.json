@@ -37,6 +37,10 @@
       "schedule": "7 * * * *"
     },
     {
+      "path": "/api/cron/tri-intentions",
+      "schedule": "40 4 * * *"
+    },
+    {
       "path": "/api/cron/rappel-essai-devis",
       "schedule": "23 8 * * *"
     },

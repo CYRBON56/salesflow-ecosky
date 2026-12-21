@@ -9,6 +9,7 @@ const COMMUNS_D = [
 
 export default {
   nom: "Pouliquen TP – Recherche Plérin 30 km",
+  metiers: ["terrassement", "assainissement"], // 21/12/2026 : ajoute les exclusions « bonnes intentions » du métier
   budgetJour: 10,
   cpcMax: 3,
   lat: 48.5355, lng: -2.7700, rayonKm: 30, // Plérin (22190)

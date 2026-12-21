@@ -1,4 +1,5 @@
 // api/_google-ads.js
+import { negatifsPour } from "./_intentions.js";
 // Client minimal de l'API Google Ads (REST) pour les campagnes gérées par RMS.
 // Variables Vercel attendues :
 //   GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET (le jeton durable est enregistré par /api/google-ads-oauth)
@@ -254,7 +255,10 @@ export async function creerCampagneRecherche(customerId, spec) {
     geoPoint: { latitudeInMicroDegrees: Math.round(spec.lat * 1e6), longitudeInMicroDegrees: Math.round(spec.lng * 1e6) },
     radius: spec.rayonKm, radiusUnits: "KILOMETERS" } } } });
   ops.push({ campaignCriterionOperation: { create: { campaign: C, language: { languageConstant: "languageConstants/1002" } } } });
-  for (const n of spec.negatifs || []) {
+  // 21/12/2026 : bonnes intentions seulement → exclusions communes + propres au métier, en plus de celles de la campagne
+  const achetes = spec.groupes.flatMap((g) => g.motsCles);
+  const negatifs = [...new Set([...(spec.negatifs || []), ...(spec.metiers ? negatifsPour(spec.metiers, achetes) : [])])];
+  for (const n of negatifs) {
     ops.push({ campaignCriterionOperation: { create: { campaign: C, negative: true, keyword: { text: n, matchType: "PHRASE" } } } });
   }
   spec.groupes.forEach((g, i) => {
@@ -437,4 +441,29 @@ export async function horairesDiffusion(compte, jours, debut, fin) {
   for (const j of jours) operations.push({ create: { campaign: camp, adSchedule: { dayOfWeek: NOMS[j], startHour: debut, startMinute: "ZERO", endHour: fin, endMinute: "ZERO" } } });
   await appel(c, "campaignCriteria:mutate", { operations });
   return jours.length;
+}
+
+// 21/12/2026 : tri des intentions — recherches tapées (30 j) dans les campagnes EN LIGNE de l'artisan
+export async function recherchesPourTri(compte) {
+  const rows = await gaql(compte, `
+    SELECT search_term_view.search_term, search_term_view.status, metrics.clicks, metrics.cost_micros
+    FROM search_term_view WHERE segments.date DURING LAST_30_DAYS AND campaign.status = 'ENABLED'${filtre(compte)}`);
+  return rows.map((r) => ({ terme: r.searchTermView?.searchTerm, statut: r.searchTermView?.status,
+    clics: Number(r.metrics?.clicks || 0), cout: Math.round(Number(r.metrics?.costMicros || 0) / 10000) / 100 })).filter((t) => t.terme);
+}
+// Ajoute des mots exclus sans doublon. exacts = recherche entière bloquée ; sinon expression.
+export async function completerNegatifs(compte, mots, exacts) {
+  const type = exacts ? "EXACT" : "PHRASE", f = filtre(compte);
+  const camps = await gaql(compte, `SELECT campaign.resource_name FROM campaign WHERE campaign.status = 'ENABLED'${f}`);
+  if (!camps.length) return 0;
+  const deja = new Set((await gaql(compte, `SELECT campaign.resource_name, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type
+    FROM campaign_criterion WHERE campaign_criterion.type = 'KEYWORD' AND campaign_criterion.negative = TRUE AND campaign.status = 'ENABLED'${f}`))
+    .map((r) => `${r.campaign.resourceName}|${r.campaignCriterion.keyword?.matchType}|${String(r.campaignCriterion.keyword?.text || "").toLowerCase()}`));
+  const operations = [];
+  for (const c of camps) for (const m of new Set(mots.map((x) => String(x).trim().toLowerCase()).filter(Boolean))) {
+    if (m.length > 80 || m.split(/\s+/).length > 10) continue; // limites Google
+    if (!deja.has(`${c.campaign.resourceName}|${type}|${m}`)) operations.push({ create: { campaign: c.campaign.resourceName, negative: true, keyword: { text: m, matchType: type } } });
+  }
+  for (let i = 0; i < operations.length; i += 1000) await appel(compte, "campaignCriteria:mutate", { operations: operations.slice(i, i + 1000), partialFailure: true });
+  return operations.length;
 }

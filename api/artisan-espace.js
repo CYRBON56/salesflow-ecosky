@@ -552,7 +552,7 @@ export default async function handler(req, res) {
         motsCles = String(artisan.mots_cles_plus || "").split(/[,\n]/).map((t) => t.trim()).filter(Boolean)
           .map((texte) => ({ texte, impressions: null, clics: null, cout: null }));
       }
-      return res.json({ ok: true, direct, erreur, annonces, motsCles });
+      return res.json({ ok: true, direct, erreur, annonces, motsCles, intentions: artisan.intentions || null });
     }
 
     // 17/12/2026 : annonces Facebook / Instagram de l'artisan (liste, pause/relance, modification du texte)

@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import { sb, telInter, ipDe, nbEssais, noterEssai, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
-import { nomPropre, villePropre, annonce, MOTS, MOINS, registre, METIERS_ANNONCE } from "./campagne-auto.js";
+import { nomPropre, villePropre, annonce, motsPour, MOINS, registre, METIERS_ANNONCE } from "./campagne-auto.js";
 import { chercherAvisGoogle } from "./_avis-google.js";
 
 const BASE = "https://www.skyeco.fr"; // 18/12/2026 : liens sur skyeco.fr (relayés vers SalesFlow) plutôt que vercel.app, jugé « spam »
@@ -63,7 +63,7 @@ export default async function handler(req, res) {
     slug, entreprise: ent, telephone: tel, code_acces: crypto.randomBytes(16).toString("hex"), metiers: [m], zone: ville,
     adresse: e.siege?.adresse || ville, siret: e.siege?.siret || null, actif: false, prospect: true,
     invitation_token: crypto.randomBytes(18).toString("base64url"), source_siren: siren, invitation_video: "a", rayon_km: 30,
-    annonce: an, mots_cles_plus: MOTS[mAnnonce], mots_cles_moins: MOINS,
+    annonce: an, mots_cles_plus: motsPour(mAnnonce, ville), mots_cles_moins: MOINS,
   };
   try { fiche.avis_google = await chercherAvisGoogle({ entreprise: ent, ville }); } catch { /* facultatif */ }
   const [cree] = await sb("artisans_clients", { method: "POST", prefer: "return=representation", body: JSON.stringify(fiche) }) || [];

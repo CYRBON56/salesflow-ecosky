@@ -10,6 +10,7 @@ import { sb, telInter, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import { texteInvitation } from "./campagne-sms.js";
 import { chercherAvisGoogle } from "./_avis-google.js";
+import { motsBonneIntention } from "./_intentions.js";
 
 const BASE = "https://www.skyeco.fr"; // 18/12/2026 : liens sur skyeco.fr (relayés vers SalesFlow) plutôt que vercel.app, jugé « spam »
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -103,15 +104,8 @@ export function annonce(slug, ent, ville, metier) {
     meta: { texte, titre: M.mt, description: M.md + a, bouton: "GET_QUOTE", image: `${BASE}/vitrine/${m}.jpg` },
   };
 }
-export const MOTS = {
-  maconnerie: "maçon, maçonnerie, entreprise de maçonnerie, artisan maçon, devis maçonnerie, extension maison, agrandissement maison, construction garage, mur de clôture, muret, dalle béton, terrasse béton, chape béton, fondations, ouverture mur porteur, rénovation façade, ravalement façade, enduit façade, petite maçonnerie",
-  renovation: "rénovation maison, rénovation appartement, entreprise rénovation, artisan rénovation, rénovation salle de bain, rénovation cuisine, travaux de rénovation, peinture intérieure, pose carrelage, faïence, cloison placo, faux plafond, devis rénovation",
-  terrassement: "terrassement, terrassier, entreprise de terrassement, devis terrassement, tranchée, assainissement individuel, fosse septique, micro station, raccordement tout à l'égout, tout à l'égout, drainage maison, drain périphérique, préparation terrain, viabilisation terrain, accès maison, plateforme",
-  chauffage: "chauffagiste, chauffage, pompe à chaleur, installation pompe à chaleur, pac air eau, remplacement chaudière, chaudière gaz, chaudière fioul, entretien chaudière, plombier chauffagiste, chauffe eau, ballon thermodynamique, plancher chauffant, dépannage chauffage, devis chauffage",
-  menuiserie: "menuisier, menuiserie, entreprise de menuiserie, fenêtres, pose fenêtre, baie vitrée, porte d'entrée, volets roulants, volets, placard sur mesure, dressing sur mesure, escalier bois, parquet, terrasse bois, devis menuiserie",
-  isolation: "isolation, isolation combles, isolation maison, isolation murs, isolation extérieure, isolation thermique, isolation sol, plaquiste, plâtrerie, placo, isolation toiture, artisan isolation, devis isolation",
-  paysage: "paysagiste, création jardin, aménagement jardin, entretien jardin, jardinier, terrasse jardin, allée jardin, clôture jardin, taille de haie, élagage, pose gazon, engazonnement, plantation, aménagement extérieur, devis paysagiste",
-};
+// 21/12/2026 : uniquement des recherches de personnes qui veulent un artisan, un devis ou un prix posé (voir _intentions.js)
+export const motsPour = (metier, ville) => motsBonneIntention(metier, ville).join(", ");
 export const MOINS = "emploi, recrutement, offre d'emploi, formation, salaire, stage, apprentissage, location, occasion, pdf, définition, cours, bricolage, tuto, leroy merlin, castorama, brico dépôt, point p";
 
 export async function registre(siren) {
@@ -140,7 +134,7 @@ async function preparer(c, video) {
     slug, entreprise: ent, telephone: telInter(c.portable), code_acces: crypto.randomBytes(16).toString("hex"), metiers: [m], zone: ville,
     adresse: e.siege?.adresse || ville, siret: e.siege?.siret || null, actif: false, prospect: true,
     invitation_token: crypto.randomBytes(18).toString("base64url"), source_siren: c.siren, invitation_video: video, rayon_km: 30,
-    annonce: annonce(slug, ent, ville, m), mots_cles_plus: MOTS[m], mots_cles_moins: MOINS,
+    annonce: annonce(slug, ent, ville, m), mots_cles_plus: motsPour(m, ville), mots_cles_moins: MOINS,
   };
   try { fiche.avis_google = await chercherAvisGoogle({ entreprise: ent, ville }); } catch { /* note Google facultative */ }
   const r = await sb("artisans_clients", { method: "POST", prefer: "return=representation", body: JSON.stringify(fiche) });

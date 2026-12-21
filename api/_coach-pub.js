@@ -6,6 +6,7 @@
 import { sb, affiche } from "./_artisan-lib.js";
 import { googleAdsConfigure, compteAds, statsParJour, motsClesPerf, termesRecherche, prixMotsCles } from "./_google-ads.js";
 import { annoncesMeta } from "./_meta-ads.js";
+import { classer } from "./_intentions.js";
 
 const KEY = process.env.ANTHROPIC_API_KEY;
 const COMPTE_PLANIFICATEUR = process.env.GOOGLE_ADS_CUSTOMER_ID || "7849903984"; // lecture seule
@@ -47,6 +48,7 @@ GOOGLE
 - Avec 150 €/mois (≈5 €/jour), concentrer : un seul groupe d'annonces par prestation phare, la zone où sont les clients, diffusion aux heures où les clients cherchent et où l'artisan peut rappeler.
 - Annonce : le nom de la ville dans les titres, « Devis gratuit », la preuve (avis Google, années d'expérience), un appel à l'action ; extensions d'appel et de lieu.
 - Ciblage « présence » (personnes qui sont dans la zone), pas « intérêt ».
+- RÈGLE STRICTE : chaque mot-clé proposé doit montrer que la personne veut un artisan, un devis ou un prix AVEC pose. Jamais un produit ou un métier seul trop vague (« pompe à chaleur », « fosse septique », « tranchée »). N'exclus jamais « gratuit » (il bloquerait « devis gratuit »).
 - Ajouter chaque semaine les termes inutiles en mots exclus. Passer en « Maximiser les conversions » seulement après ~15 conversions suivies.
 META (Facebook/Instagram)
 - Une campagne Meta « Prospects » avec formulaire instantané n'envoie PAS de clic vers le site : clics_vers_site proche de 0 est NORMAL. Juge Meta sur prospects_formulaire_instantane (dans meta_annonces) et sur demandes_de_devis_30j.par_source.facebook_instagram_formulaire, jamais sur les clics.
@@ -66,7 +68,7 @@ Après tes éventuelles recherches web, n'écris AUCUN texte d'analyse : répond
 {"score":72,"resume":"2-3 phrases","objectif":{"budget":150,"demandes":"6 à 10","cout_par_demande":"15 à 25 €","explication":""},
 "repartition":{"google":40,"meta":60,"pourquoi":""},
 "mots_cles":[{"texte":"terrassement plérin","type":"PHRASE","recherches":90,"cpc":2.1,"pourquoi":""}],
-"exclure":["gratuit","emploi"],
+"exclure":["tuto","emploi"],
 "titres":["≤30 caractères", "…"],"descriptions":["≤90 caractères","…"],
 "meta":{"texte":"","titre":"≤40 caractères","format":"Formulaire instantané","ciblage":""},
 "actions":[{"titre":"","detail":"","priorite":1,"type":"exclure","params":{}}]}
@@ -156,7 +158,7 @@ export async function auditPub(artisan) {
     resume: court(o.resume, 1000),
     objectif: { budget: 150, demandes: court(o.objectif?.demandes, 80), cout_par_demande: court(o.objectif?.cout_par_demande, 60), explication: court(o.objectif?.explication, 1500) },
     repartition: { google: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.google) ?? 50))), meta: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.meta) ?? 50))), pourquoi: court(o.repartition?.pourquoi, 1000) },
-    mots_cles: (o.mots_cles || []).slice(0, 25).map((k) => ({ texte: court(k.texte, 80).toLowerCase(), type: k.type === "EXACT" ? "EXACT" : "PHRASE", recherches: nombre(k.recherches), cpc: nombre(k.cpc), pourquoi: court(k.pourquoi, 300) })).filter((k) => k.texte),
+    mots_cles: (o.mots_cles || []).slice(0, 25).map((k) => ({ texte: court(k.texte, 80).toLowerCase(), type: k.type === "EXACT" ? "EXACT" : "PHRASE", recherches: nombre(k.recherches), cpc: nombre(k.cpc), pourquoi: court(k.pourquoi, 300) })).filter((k) => k.texte && classer(k.texte, artisan.metiers).note === "bonne"),
     exclure: (o.exclure || []).slice(0, 40).map((x) => court(x, 50).toLowerCase()).filter(Boolean),
     titres: (o.titres || []).map((x) => String(x)).filter((x) => [...x].length <= 30).slice(0, 15),
     descriptions: (o.descriptions || []).map((x) => String(x)).filter((x) => [...x].length <= 90).slice(0, 4),
