@@ -115,3 +115,12 @@ export async function majRayonMeta(campaignId, km) {
   }
   return n;
 }
+
+// 21/12/2026 : pause / relance d'une campagne entière (arrêt automatique quand le budget de l'artisan est épuisé)
+export async function statutCampagneMeta(campaignId, actif) {
+  await graph(`${campaignId}`, { method: "POST", params: { status: actif ? "ACTIVE" : "PAUSED" } });
+}
+export async function campagneMetaActive(campaignId) {
+  const j = await graph(`${campaignId}`, { params: { fields: "status" } });
+  return j.status === "ACTIVE";
+}
