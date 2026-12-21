@@ -29,7 +29,7 @@ function libelleMetierDepuisApe(code) {
 }
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
-const STATUTS = ["nouveau", "appelé", "rdv", "devis envoyé", "signé", "perdu"];
+const STATUTS = ["nouveau", "injoignable", "appelé", "rdv", "devis envoyé", "signé", "perdu"];
 const REGLAGES = ["metiers", "zone", "rayon_km", "budget_jour", "horaires", "mots_cles_plus", "mots_cles_moins",
   "adresse", "siret", "tva_intra", "assurance", "iban", "bic", "forme_juridique", "rcs", "conditions_paiement"];
 const PRIX_ABONNEMENT_HT = 19.9, DEVIS_PAR_MOIS = 20, JOURS_ESSAI = 30;

@@ -55,6 +55,10 @@
     {
       "path": "/api/cron/envoyer-skyeco-artisans",
       "schedule": "0 8 * * 1-6"
+    },
+    {
+      "path": "/api/cron/relance-contacts-artisans",
+      "schedule": "41 9 * * 1-6"
     }
   ],
   "rewrites": [
@@ -65,6 +69,14 @@
     {
       "source": "/p/:t",
       "destination": "/projet.html?t=:t"
+    },
+    {
+      "source": "/r/:t",
+      "destination": "/relance.html?t=:t"
+    },
+    {
+      "source": "/c/:t",
+      "destination": "/carte.html?t=:t"
     },
     {
       "source": "/e/:t",

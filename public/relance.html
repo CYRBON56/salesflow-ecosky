@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Votre projet</title>
+<!-- 21/12/2026 : réponse au SMS de relance à 3 jours (api/relance-reponse.js), lien court skyeco.fr/r/<jeton> -->
+<style>
+  :root{--j:#f2b705;--n:#16181b;--g:#5d636b;--f:#f4f2ed;--b:#fff;--err:#a11d1d}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--f);color:var(--n);line-height:1.45}
+  header{background:var(--n);color:#fff;padding:16px 18px}
+  header b{color:var(--j);font-size:18px}
+  main{max-width:480px;margin:0 auto;padding:16px}
+  .card{background:var(--b);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  h1{font-size:19px;margin:0 0 6px}
+  p.sous{color:var(--g);margin:0 0 16px;font-size:15px}
+  button,a.btn{display:block;width:100%;font:inherit;font-weight:700;border:2px solid transparent;border-radius:10px;padding:15px;cursor:pointer;font-size:17px;text-align:center;text-decoration:none;margin-bottom:10px}
+  .oui{background:var(--j);color:var(--n)}
+  .non{background:#fff;color:var(--n);border-color:#d6d2ca}
+  a.btn.appel{background:var(--n);color:#fff}
+  .err{color:var(--err);font-weight:600;margin-top:8px;min-height:1em}
+  .merci{text-align:center;padding:24px 8px}
+  .merci .ic{font-size:42px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><b id="ent">Votre projet</b></header>
+<main>
+  <div class="card" id="chargement">Chargement…</div>
+
+  <div class="card" id="question" hidden>
+    <h1 id="titre">Votre projet est-il toujours d'actualité ?</h1>
+    <p class="sous">Nous n'avons pas réussi à vous joindre. Dites-nous simplement où vous en êtes.</p>
+    <button class="oui" data-r="oui">✅ Oui, mon projet est toujours d'actualité</button>
+    <button class="non" data-r="non">Non, on en reste là</button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card merci" id="merciOui" hidden>
+    <div class="ic">📞</div>
+    <h1>Merci, c'est noté !</h1>
+    <p class="sous"><span class="nomEnt"></span> vous rappelle rapidement. Vous pouvez aussi appeler directement :</p>
+    <a class="btn appel" id="appel" hidden>Appeler</a>
+  </div>
+
+  <div class="card merci" id="merciNon" hidden>
+    <div class="ic">👋</div>
+    <h1>Merci pour votre réponse</h1>
+    <p class="sous">Nous vous envoyons par SMS la carte de visite de <span class="nomEnt"></span>, si vous avez besoin de nous un jour.</p>
+    <button class="non" data-r="oui">Finalement, je veux bien être rappelé</button>
+  </div>
+
+  <div class="card" id="introuvable" hidden>Ce lien n'est plus valide. Vous pouvez simplement répondre à notre SMS ou nous rappeler.</div>
+</main>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var t = new URLSearchParams(location.search).get("t") || location.pathname.split("/").pop();
+var D = null;
+
+function etat(rep) {
+  ["question", "merciOui", "merciNon"].forEach(function (id) { $(id).hidden = true; });
+  $(rep === "oui" ? "merciOui" : rep === "non" ? "merciNon" : "question").hidden = false;
+}
+
+fetch("/api/relance-reponse?t=" + encodeURIComponent(t)).then(function (r) { return r.json(); }).then(function (d) {
+  $("chargement").hidden = true;
+  if (!d.ok) { $("introuvable").hidden = false; return; }
+  D = d;
+  $("ent").textContent = d.entreprise;
+  document.title = d.entreprise + " – votre projet";
+  Array.prototype.forEach.call(document.querySelectorAll(".nomEnt"), function (x) { x.textContent = d.entreprise; });
+  if (d.prenom) $("titre").textContent = "Bonjour " + d.prenom + ", votre projet est-il toujours d'actualité ?";
+  if (d.telephone) { $("appel").href = "tel:" + d.telephone; $("appel").textContent = "📞 Appeler " + d.telephone; $("appel").hidden = false; }
+  etat(d.reponse);
+}).catch(function () { $("chargement").textContent = "Connexion impossible, réessayez dans un instant."; });
+
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("button[data-r]");
+  if (!b || !D) return;
+  var rep = b.dataset.r;
+  b.disabled = true; $("err").textContent = "";
+  fetch("/api/relance-reponse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: t, reponse: rep }) })
+    .then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) throw new Error(j.erreur || "Erreur");
+      etat(rep);
+    }).catch(function (err) { etat(null); $("err").textContent = err.message || "Erreur, réessayez."; })
+    .then(function () { b.disabled = false; });
+});
+</script>
+</body>
+</html>

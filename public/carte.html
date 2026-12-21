@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Carte de visite</title>
+<!-- 21/12/2026 : carte de visite de l'artisan envoyée par SMS au prospect qui répond « non » à la relance
+     (api/relance-reponse.js?carte=1), lien court skyeco.fr/c/<jeton> -->
+<style>
+  :root{--j:#f2b705;--n:#16181b;--g:#5d636b;--f:#f4f2ed;--b:#fff}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--f);color:var(--n);line-height:1.45}
+  main{max-width:440px;margin:0 auto;padding:20px 16px}
+  .carte{background:var(--b);border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .haut{background:var(--n);color:#fff;padding:22px 20px;display:flex;gap:14px;align-items:center}
+  .haut img{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:10px;padding:4px}
+  .haut h1{margin:0;font-size:21px;color:var(--j)}
+  .haut .qui{font-size:15px;opacity:.9}
+  .corps{padding:18px 20px}
+  .ligne{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}
+  .ligne:last-child{border-bottom:0}
+  .ligne span:first-child{width:22px;text-align:center}
+  .ligne a{color:var(--n);font-weight:600}
+  .metiers{color:var(--g);font-size:14px;margin:0 0 8px}
+  a.btn{display:block;text-align:center;font-weight:700;border-radius:10px;padding:14px;text-decoration:none;margin-top:10px;font-size:16px}
+  .appel{background:var(--j);color:var(--n)}
+  .contact{background:var(--n);color:#fff}
+  .site{background:#fff;color:var(--n);border:2px solid #d6d2ca}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div id="chargement">Chargement…</div>
+  <div class="carte" id="carte" hidden>
+    <div class="haut"><img id="logo" alt="" hidden><div><h1 id="ent"></h1><div class="qui" id="qui"></div></div></div>
+    <div class="corps">
+      <p class="metiers" id="metiers"></p>
+      <div id="lignes"></div>
+      <a class="btn appel" id="appel" hidden>📞 Appeler</a>
+      <a class="btn contact" id="vcf" href="#">👤 Enregistrer dans mes contacts</a>
+      <a class="btn site" id="site" target="_blank" rel="noopener">Voir nos réalisations</a>
+    </div>
+  </div>
+  <div id="introuvable" hidden>Ce lien n'est plus valide.</div>
+</main>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var t = new URLSearchParams(location.search).get("t") || location.pathname.split("/").pop();
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function v(s) { return String(s || "").replace(/[\\;,]/g, "\\$&").replace(/\n/g, " "); }
+
+fetch("/api/relance-reponse?carte=1&t=" + encodeURIComponent(t)).then(function (r) { return r.json(); }).then(function (d) {
+  $("chargement").hidden = true;
+  if (!d.ok) { $("introuvable").hidden = false; return; }
+  var c = d.carte;
+  document.title = c.entreprise + " – carte de visite";
+  $("ent").textContent = c.entreprise;
+  $("qui").textContent = c.contact;
+  if (c.logo) { $("logo").src = c.logo; $("logo").hidden = false; }
+  $("metiers").textContent = (c.metiers || []).join(" · ");
+  var l = [];
+  if (c.telephone) l.push(["📞", '<a href="tel:' + esc(c.telephone) + '">' + esc(c.telephone) + "</a>"]);
+  if (c.email) l.push(["✉️", '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + "</a>"]);
+  if (c.adresse || c.zone) l.push(["📍", esc(c.adresse || c.zone)]);
+  $("lignes").innerHTML = l.map(function (x) { return '<div class="ligne"><span>' + x[0] + "</span><span>" + x[1] + "</span></div>"; }).join("");
+  if (c.telephone) { $("appel").href = "tel:" + c.telephone; $("appel").hidden = false; }
+  $("site").href = c.vitrine;
+
+  var vcf = ["BEGIN:VCARD", "VERSION:3.0", "FN:" + v(c.contact ? c.contact + " - " + c.entreprise : c.entreprise), "ORG:" + v(c.entreprise)];
+  if (c.telephone) vcf.push("TEL;TYPE=WORK,VOICE:" + c.telephone);
+  if (c.email) vcf.push("EMAIL;TYPE=WORK:" + c.email);
+  if (c.adresse) vcf.push("ADR;TYPE=WORK:;;" + v(c.adresse) + ";;;;");
+  if (c.vitrine) vcf.push("URL:" + c.vitrine);
+  if ((c.metiers || []).length) vcf.push("NOTE:" + v(c.metiers.join(", ")));
+  vcf.push("END:VCARD");
+  var blob = new Blob([vcf.join("\r\n")], { type: "text/vcard;charset=utf-8" });
+  $("vcf").href = URL.createObjectURL(blob);
+  $("vcf").download = c.entreprise.replace(/[^\w\- ]+/g, "").trim() + ".vcf";
+  $("carte").hidden = false;
+}).catch(function () { $("chargement").textContent = "Connexion impossible, réessayez dans un instant."; });
+</script>
+</body>
+</html>
