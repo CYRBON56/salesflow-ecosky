@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Tous les espaces artisans – Skyeco</title>
+<title>Skyeco – Mon suivi</title>
+<link rel="apple-touch-icon" href="https://salesflow-ecosky.vercel.app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Skyeco">
 <style>
   :root { --vert:#1f6f43; --encre:#14211a; --gris:#5d6b63; --fond:#f4f6f3; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--encre); }
-  main { max-width:760px; margin:0 auto; padding:16px 14px 40px; }
+  main { max-width:760px; margin:0 auto; padding:16px 14px 96px; }
   h1 { font-size:22px; margin:6px 0 12px; }
   input, select { width:100%; padding:12px; font-size:16px; border-radius:10px; border:1px solid #cfd8d2; }
   button { padding:12px 14px; font-size:16px; font-weight:700; border-radius:10px; border:0; background:var(--vert); color:#fff; cursor:pointer; }
@@ -34,18 +36,63 @@
   .selection input[type=checkbox] { width:18px; height:18px; }
   .selection button { background:#2f3f9c; margin-left:auto; }
   .case { margin-right:8px; width:18px; height:18px; flex-shrink:0; }
+  h2 { font-size:17px; margin:22px 0 8px; }
+  nav { position:fixed; left:0; right:0; bottom:0; display:flex; background:#fff; border-top:1px solid #dfe6e1; padding-bottom:env(safe-area-inset-bottom); z-index:5; }
+  nav button { flex:1; background:none; color:var(--gris); border-radius:0; font-size:12px; font-weight:600; padding:9px 2px; }
+  nav button span { display:block; font-size:20px; line-height:1.2; }
+  nav button.on { color:var(--vert); box-shadow:inset 0 3px 0 var(--vert); }
+  .tab { width:100%; border-collapse:collapse; background:#fff; border:1px solid #e3e8e4; border-radius:12px; overflow:hidden; font-size:15px; }
+  .tab th { font-size:12px; color:var(--gris); font-weight:600; text-align:right; padding:8px 10px; } .tab td { padding:9px 10px; border-top:1px solid #eef1ee; text-align:right; font-variant-numeric:tabular-nums; }
+  .tab th:first-child, .tab td:first-child { text-align:left; } .tab td b { font-size:17px; }
+  .evt { display:flex; gap:10px; padding:10px 0; border-top:1px solid #eef1ee; } .evt:first-child { border-top:0; } .evt i { font-style:normal; font-size:18px; }
+  .evt div { flex:1; min-width:0; overflow-wrap:anywhere; } .evt time { color:var(--gris); font-size:12px; white-space:nowrap; }
+  .etat { display:flex; align-items:center; justify-content:space-between; gap:10px; } .etat b { display:block; }
+  .etat button { background:#fff; color:#b3261e; border:1px solid #e2b9b5; padding:9px 12px; font-size:14px; white-space:nowrap; } .etat button.relance { color:var(--vert); border-color:#a9cdb6; }
+  .rouge { color:#b3261e; font-weight:700; } details summary { cursor:pointer; font-weight:700; } .texte { white-space:pre-wrap; overflow-wrap:anywhere; margin-top:8px; font-size:14px; }
+  iframe.mail { width:100%; height:560px; border:0; margin-top:8px; background:#fff; } .plus { width:100%; margin-top:10px; background:#eef3ef; color:var(--encre); }
+  .tete { display:flex; justify-content:space-between; align-items:center; } .tete button { background:none; color:var(--vert); padding:6px; font-size:14px; }
+  #liste .ligne { justify-content:flex-start; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Tous les espaces artisans</h1>
+  <div class="tete"><h1 id="titre">Skyeco</h1><button id="actualiser" class="hidden">↻ Actualiser</button></div>
   <div id="vCode" class="carte">
     <label>Code maître<input id="code" type="password" autocomplete="current-password"></label>
-    <button id="btnCode" style="width:100%;margin-top:10px">Afficher les espaces</button>
+    <button id="btnCode" style="width:100%;margin-top:10px">Ouvrir mon suivi</button>
     <div id="errCode" class="err"></div>
   </div>
-  <div id="vListe" class="hidden">
-    <div class="funnel" id="funnel"></div>
+  <div id="vAccueil" class="vue hidden">
+    <table class="tab" id="chiffres"></table>
+    <h2>Les envois automatiques</h2><div id="etats"></div>
+    <h2>Mes clients</h2><div id="clients"></div>
+    <h2>Ce qui vient de se passer</h2><div class="carte" id="fil"></div>
+    <h2>Quelqu'un ne veut plus rien recevoir ?</h2>
+    <div class="carte"><input id="stopVal" placeholder="Son mail ou son portable"><button id="btnStop" style="width:100%;margin-top:8px">Ne plus lui écrire</button><div class="petit" id="stopRet"></div></div>
+  </div>
+  <div id="vMails" class="vue hidden">
+    <table class="tab" id="cMails"></table><div class="petit">Les visites depuis le mail sont comptées à partir du 23 décembre.</div>
+    <details class="carte"><summary>Voir le mail envoyé</summary><div class="petit" id="objet"></div><iframe class="mail" id="apercuMail" sandbox="" title="Aperçu du mail"></iframe></details>
+    <h2>À qui</h2>
+    <input id="qMails" placeholder="Rechercher (nom, mail)">
+    <div class="filtres"><select id="fMails"><option value="tous">Tous les mails</option><option value="venus">Venus sur la page</option></select></div>
+    <div id="lMails"></div><button class="plus hidden" id="plusMails">Voir la suite</button>
+  </div>
+  <div id="vSms" class="vue hidden">
+    <table class="tab" id="cSms"></table>
+    <details class="carte"><summary>Voir le SMS envoyé</summary><div class="texte" id="texteSms"></div></details>
+    <h2>À qui</h2>
+    <div class="filtres"><select id="fSms"><option value="tous">Tous les SMS</option><option value="ouverts">Lien ouvert</option><option value="video">Vidéo lancée</option><option value="non">Lien jamais ouvert</option></select><div class="compte" id="nSms" style="align-self:center"></div></div>
+    <div id="lSms"></div><button class="plus hidden" id="plusSms">Voir la suite</button>
+    <h2>Réponses reçues</h2><div id="lRecus"></div>
+    <h2>SMS partis vers les clients de tes artisans</h2><div id="lAuto"></div>
+  </div>
+  <div id="vAudits" class="vue hidden">
+    <table class="tab" id="cAudits"></table>
+    <h2>Audits demandés</h2><div id="lAudits"></div><button class="plus hidden" id="plusAudits">Voir la suite</button>
+  </div>
+  <div id="vListe" class="vue hidden">
+    <div class="funnel hidden" id="funnel"></div>
     <input id="recherche" placeholder="Rechercher (nom, ville, téléphone)">
     <div class="filtres">
       <select id="filtre">
@@ -67,6 +114,7 @@
     <div id="liste"></div>
   </div>
 </main>
+<nav id="nav" class="hidden"><button data-v="vAccueil"><span>🏠</span>Accueil</button><button data-v="vMails"><span>✉️</span>Mails</button><button data-v="vSms"><span>📲</span>SMS</button><button data-v="vAudits"><span>📊</span>Audits</button><button data-v="vListe"><span>👷</span>Artisans</button></nav>
 <script>
 function $(id) { return document.getElementById(id); }
 var TOUS = [], CODE = "", SELECTION = {};
@@ -80,7 +128,7 @@ async function charger() {
   $("btnCode").disabled = false;
   if (!j.ok) { $("errCode").textContent = j.erreur || "Erreur, réessayez."; memo("admin_code", ""); $("vCode").classList.remove("hidden"); return; }
   memo("admin_code", CODE);
-  TOUS = j.artisans; $("vCode").classList.add("hidden"); $("vListe").classList.remove("hidden"); afficherFunnel(); afficher();
+  TOUS = j.artisans; $("vCode").classList.add("hidden"); $("nav").classList.remove("hidden"); $("actualiser").classList.remove("hidden"); afficherFunnel(); afficher(); listeSms(); aller(memo("suivi_vue") || "vAccueil"); await resume();
 }
 function afficherFunnel() {
   var campagne = TOUS.filter(function (a) { return a.sms_invitation_le; });
@@ -192,6 +240,107 @@ $("liste").onclick = async function (e) {
   memo("artisan_slug", s); memo("artisan_code", CODE);
   location.href = "/artisan.html";
 };
+// ---------- Suivi complet (22/12/2026) ----------
+var R = null, TITRES = { vAccueil: "Skyeco", vMails: "Mails", vSms: "SMS", vAudits: "Audits", vListe: "Artisans" }, CHARGE = {}, PAGES = { mails: 0, audits: 0 }, nSms = 50;
+var QUOI = { visite_mail: ["✉️", "est venu depuis le mail"], lien_sms: ["👀", "a ouvert le lien du SMS"], video: ["🎬", "a lancé la vidéo"], audit: ["📊", "a fait son audit"], inscrit: ["🎉", "s'est inscrit"], contact: ["📞", "a reçu un contact"], paiement: ["💶", "a payé"], sms_recu: ["💬", "a répondu par SMS"] };
+async function api(d) {
+  d.code = CODE;
+  try { var r = await fetch("/api/pilote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }); return await r.json(); }
+  catch (e) { return { ok: false, erreur: "Connexion impossible, réessayez." }; }
+}
+function n(x) { return Number(x || 0).toLocaleString("fr-FR"); }
+function eur(x) { return Number(x || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"; }
+function tableau(id, lignes) {
+  $(id).innerHTML = "<tr><th></th><th>Aujourd'hui</th><th>7 jours</th><th>Total</th></tr>" + lignes.map(function (l) { return "<tr><td>" + l[0] + "</td>" + l[1].map(function (v, i) { return "<td>" + (i === 0 ? "<b>" + n(v) + "</b>" : n(v)) + "</td>"; }).join("") + "</tr>"; }).join("");
+}
+async function resume() {
+  var j = await api({ action: "resume" });
+  if (!j.ok) { $("fil").innerHTML = '<p class="err">' + esc(j.erreur || "Chargement impossible.") + "</p>"; return; }
+  R = j;
+  tableau("chiffres", [["✉️ Mails envoyés", j.mail.envoyes], ["Venus depuis le mail", j.mail.visites], ["📲 SMS envoyés", j.sms.envoyes], ["Liens SMS ouverts", j.sms.ouverts], ["📊 Audits faits", j.audits], ["🎉 Inscrits", j.inscrits], ["📞 Contacts pour tes clients", j.contacts]]);
+  tableau("cMails", [["Envoyés", j.mail.envoyes], ["Venus sur la page", j.mail.visites]]);
+  tableau("cSms", [["Envoyés", j.sms.envoyes], ["Lien ouvert", j.sms.ouverts], ["Vidéo lancée", j.sms.videos]]);
+  tableau("cAudits", [["Audits faits", j.audits], ["Inscrits", j.inscrits]]);
+  etats();
+  $("clients").innerHTML = j.clients.map(function (c) {
+    return '<div class="carte"><div class="nom">' + esc(c.entreprise) + '</div><div class="petit">' + esc(c.zone || "") + " · appli ouverte : " + (c.derniere_connexion_le ? date(c.derniere_connexion_le) : "jamais") + '</div><table class="tab" style="margin-top:8px"><tr><td>A payé</td><td>' + eur(c.verse) + "</td></tr><tr><td>Budget pub</td><td>" + eur(c.budget_pub) + "</td></tr><tr><td>Pub dépensée</td><td>" + eur(c.depense) + "</td></tr><tr><td>Reste</td><td" + (c.solde < 0 ? ' class="rouge"' : "") + ">" + eur(c.solde) + (c.solde < 0 ? " (avancé par toi)" : "") + "</td></tr><tr><td>Contacts reçus</td><td>" + n(c.contacts) + (c.a_rappeler ? ", dont " + n(c.a_rappeler) + " à rappeler" : "") + "</td></tr></table>"
+      + (c.derniers.length ? '<details style="margin-top:8px"><summary>Derniers contacts</summary>' + c.derniers.map(function (x) { return '<div class="evt"><div>' + esc(x.nom || "Sans nom") + '<div class="petit">' + esc([x.travaux, x.commune, x.statut].filter(Boolean).join(" · ")) + "</div></div><time>" + date(x.created_at) + "</time></div>"; }).join("") + "</details>" : "")
+      + '<div class="liens"><button data-ouvrir="' + esc(c.slug) + '">🔑 Ouvrir son espace</button>' + (c.telephone ? '<a href="tel:' + esc(c.telephone) + '">📞 Appeler</a>' : "") + "</div></div>";
+  }).join("") || '<p class="compte">Aucun client pour le moment.</p>';
+  $("fil").innerHTML = j.fil.map(function (e) { var k = QUOI[e.quoi] || ["•", ""]; return '<div class="evt"><i>' + k[0] + "</i><div><b>" + esc(e.qui || "Quelqu'un") + "</b> " + k[1] + (e.detail ? '<div class="petit">' + esc(e.detail) + "</div>" : "") + "</div><time>" + date(e.le) + "</time></div>"; }).join("") || '<p class="compte">Rien pour le moment.</p>';
+}
+function etats() {
+  $("etats").innerHTML = [["mail", "✉️ Mails", "du lundi au samedi à 9h, 1 000 par jour · " + n(R.mail_restants) + " artisans à contacter"], ["sms", "📲 SMS", "du lundi au samedi à 10h et 18h, environ 100 par jour"]].map(function (x) {
+    var p = R.pause[x[0]];
+    return '<div class="carte etat"><div><b>' + x[1] + " : " + (p ? '<span class="rouge">en pause</span>' : "en marche") + '</b><div class="petit">' + x[2] + '</div></div><button data-pause="' + x[0] + '"' + (p ? ' class="relance"' : "") + ">" + (p ? "Reprendre" : "Mettre en pause") + "</button></div>";
+  }).join("");
+}
+$("etats").onclick = async function (e) {
+  var q = e.target.getAttribute("data-pause"); if (!q) return;
+  var v = !R.pause[q], nom = q === "mail" ? "les mails" : "les SMS";
+  if (!confirm((v ? "Mettre en pause " : "Reprendre ") + nom + " automatiques ?")) return;
+  e.target.disabled = true;
+  var j = await api({ action: "pause", quoi: q, valeur: v });
+  if (j.ok) R.pause[q] = v; else alert(j.erreur || "Action impossible.");
+  etats();
+};
+$("btnStop").onclick = async function () {
+  this.disabled = true; var j = await api({ action: "stop", valeur: $("stopVal").value }); this.disabled = false;
+  $("stopRet").textContent = j.ok ? "✅ " + j.message : (j.erreur || "Action impossible."); if (j.ok) $("stopVal").value = "";
+};
+function ligne(nom, detail, badges) { return '<div class="carte"><div class="nom">' + esc(nom) + '</div><div class="petit">' + detail + "</div>" + badges + "</div>"; }
+function badge(c, t) { return '<span class="badge ' + c + '">' + t + "</span>"; }
+var demande = 0;
+async function listeMails(suite) {
+  var no = ++demande; if (!suite) PAGES.mails = 0;
+  var j = await api({ action: "mails", page: PAGES.mails, filtre: $("fMails").value, q: $("qMails").value });
+  if (no !== demande) return;
+  if (!j.ok) { $("lMails").innerHTML = '<p class="err">' + esc(j.erreur || "Chargement impossible.") + "</p>"; return; }
+  var h = j.lignes.map(function (m) { return ligne(m.nom || m.email, esc(m.email) + " · envoyé le " + date(m.envoye_le), m.clic_le ? badge("actif", "Venu sur la page le " + date(m.clic_le) + (m.nb_clics > 1 ? " (" + m.nb_clics + " fois)" : "")) : ""); }).join("");
+  if (suite) $("lMails").insertAdjacentHTML("beforeend", h); else $("lMails").innerHTML = h || '<p class="compte">Aucun mail.</p>';
+  $("plusMails").classList.toggle("hidden", !j.suite);
+}
+function listeSms() {
+  var f = $("fSms").value, l = TOUS.filter(function (a) { return a.sms_invitation_le && (f === "tous" || (f === "ouverts" && a.invitation_vue_le) || (f === "video" && a.invitation_video_vue_le) || (f === "non" && !a.invitation_vue_le)); })
+    .sort(function (a, b) { return a.sms_invitation_le < b.sms_invitation_le ? 1 : -1; });
+  $("nSms").textContent = n(l.length) + " SMS";
+  $("lSms").innerHTML = l.slice(0, nSms).map(function (a) { return ligne(a.entreprise, esc([a.zone, a.telephone].filter(Boolean).join(" · ")) + " · envoyé le " + date(a.sms_invitation_le), (a.invitation_vue_le ? badge("vu", "Lien ouvert le " + date(a.invitation_vue_le)) : "") + (a.invitation_video_vue_le ? badge("joue", "Vidéo lancée") : "") + (a.actif ? badge("actif", "Inscrit") : "")); }).join("") || '<p class="compte">Aucun SMS.</p>';
+  $("plusSms").classList.toggle("hidden", l.length <= nSms);
+}
+async function autresSms() {
+  var j = await api({ action: "sms" }); if (!j.ok) { $("lRecus").innerHTML = '<p class="err">' + esc(j.erreur || "Chargement impossible.") + "</p>"; return; }
+  $("lRecus").innerHTML = j.recus.map(function (m) { return ligne(m.de, date(m.recu_at), '<div class="texte">' + esc(m.message) + "</div>"); }).join("") || '<p class="compte">Aucune réponse.</p>';
+  $("lAuto").innerHTML = j.auto.map(function (m) { return ligne(m.entreprise || "Artisan", date(m.le) + (m.ok === false ? ' · <span class="rouge">non parti</span>' : ""), '<div class="texte">' + esc(m.texte) + "</div>"); }).join("") || '<p class="compte">Aucun SMS.</p>';
+}
+async function listeAudits(suite) {
+  if (!suite) PAGES.audits = 0;
+  var j = await api({ action: "audits", page: PAGES.audits });
+  if (!j.ok) { $("lAudits").innerHTML = '<p class="err">' + esc(j.erreur || "Chargement impossible.") + "</p>"; return; }
+  var V = { mail: "depuis le mail", sms: "depuis le SMS", tiktok: "depuis TikTok", direct: "venu directement" };
+  var h = j.lignes.map(function (a) { return ligne(a.entreprise, esc([a.metier, a.ville, a.rayon_km + " km"].join(" · ")) + " · " + date(a.created_at) + " · " + esc(V[a.source] || a.source || ""), badge("video", a.mini + " à " + a.maxi + " contacts annoncés") + (a.inscrit_le ? badge("actif", "Inscrit") : badge("brouillon", "Pas encore inscrit"))); }).join("");
+  if (suite) $("lAudits").insertAdjacentHTML("beforeend", h); else $("lAudits").innerHTML = h || '<p class="compte">Aucun audit pour le moment.</p>';
+  $("plusAudits").classList.toggle("hidden", !j.suite);
+}
+async function textes() {
+  var j = await api({ action: "textes" }); if (!j.ok) { CHARGE.textes = 0; return; }
+  $("objet").textContent = "Objet : " + j.mail.objet; $("apercuMail").srcdoc = '<meta charset="utf-8">' + j.mail.html; $("texteSms").textContent = j.sms;
+}
+function aller(v) {
+  if (!TITRES[v]) v = "vAccueil";
+  document.querySelectorAll(".vue").forEach(function (x) { x.classList.toggle("hidden", x.id !== v); });
+  document.querySelectorAll("nav button").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-v") === v); });
+  $("titre").textContent = TITRES[v]; memo("suivi_vue", v); window.scrollTo(0, 0);
+  if ((v === "vMails" || v === "vSms") && !CHARGE.textes) { CHARGE.textes = 1; textes(); }
+  if (CHARGE[v]) return; CHARGE[v] = 1;
+  if (v === "vMails") listeMails(); if (v === "vSms") autresSms(); if (v === "vAudits") listeAudits();
+}
+$("nav").onclick = function (e) { var b = e.target.closest("button"); if (b) aller(b.getAttribute("data-v")); };
+$("actualiser").onclick = async function () { this.disabled = true; CHARGE = {}; nSms = 50; await charger(); this.disabled = false; };
+var attente; $("qMails").oninput = function () { clearTimeout(attente); attente = setTimeout(function () { listeMails(); }, 350); };
+$("fMails").onchange = function () { listeMails(); }; $("plusMails").onclick = function () { PAGES.mails++; listeMails(true); };
+$("fSms").onchange = function () { nSms = 50; listeSms(); }; $("plusSms").onclick = function () { nSms += 50; listeSms(); };
+$("plusAudits").onclick = function () { PAGES.audits++; listeAudits(true); };
+$("clients").onclick = function (e) { var s = e.target.getAttribute("data-ouvrir"); if (!s) return; memo("artisan_slug", s); memo("artisan_code", CODE); location.href = "/artisan.html"; };
 $("btnCode").onclick = function () { CODE = $("code").value.trim(); charger(); };
 $("code").onkeydown = function (e) { if (e.key === "Enter") $("btnCode").click(); };
 $("recherche").oninput = afficher; $("filtre").onchange = afficher;

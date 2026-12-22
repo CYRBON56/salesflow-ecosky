@@ -45,6 +45,10 @@ export default async function handler(req, res) {
   const resultats = { eligibles: 0, envoyes: 0, erreurs: 0 };
 
   try {
+    // Arrêt depuis la page de suivi (skyeco.fr/suivi)
+    const { data: arret } = await supabase.from('app_secrets').select('valeur').eq('cle', 'campagne_mail_pause').maybeSingle();
+    if (arret?.valeur === '1') return res.status(200).json({ rien: 'envoi en pause' });
+
     // Adresses déjà désinscrites sur n'importe quelle autre campagne mail
     const { data: stops } = await supabase.from('prospection_stop').select('email');
     const emailsStop = new Set((stops || []).map((s) => (s.email || '').toLowerCase()));
@@ -116,7 +120,7 @@ export default async function handler(req, res) {
   }
 }
 
-function construireEmail(c) {
+export function construireEmail(c) {
   // Numéro du prospect dans le lien : la page signale la visite (api/audit.js, action « visite »)
   const lien = `${LIEN_INSCRIPTION}&e=${encodeURIComponent(c.id)}`;
   // 22/12/2026 (soir) : l'audit gratuit et la nouvelle vidéo en accroche, à la demande de Cyrille. Estimation, jamais de promesse.
