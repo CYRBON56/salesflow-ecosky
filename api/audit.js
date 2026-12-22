@@ -109,13 +109,13 @@ export default async function handler(req, res) {
     const indice = k != null && m.communNb >= 3 && m.communFrance > 0 ? (m.communLocal / pop.departement) / (m.communFrance / pop.france) : null;
     const est = estimer({ recherches, cpc: m?.cpc, population: pop?.zone, indice });
     const resultat = { entreprise: e.entreprise, ville: pt.ville, cp: pt.cp, metier, metierNom: NOMS[metier], rayon, prix: 150, mini: est.mini, maxi: est.maxi, population: pop?.zone || null,
-      recherches, demande: indice == null ? null : Math.round((indice - 1) * 100), concurrence: m?.concurrence || null, partGoogle: est.partGoogle, mots: k == null ? [] : m.mots.map((x) => x.texte).slice(0, 5),
+      recherches, demande: indice == null ? null : indice >= 1.2 ? "plus forte que la moyenne" : indice <= 0.8 ? "plus faible que la moyenne" : "dans la moyenne", concurrence: m?.concurrence || null, partGoogle: est.partGoogle, mots: k == null ? [] : m.mots.map((x) => x.texte).slice(0, 5),
       avis: avis?.trouve ? { trouve: true, note: avis.note, nb: avis.nb } : { trouve: false } };
     resultat.conseils = conseils({ ...resultat });
 
     const deja = await sb(`audits_artisans?siren=eq.${e.siren}&created_at=gte.${jours(1)}&select=id&limit=1`) || [];
     await sb("audits_artisans", { method: "POST", prefer: "return=minimal", body: JSON.stringify({ siren: e.siren, entreprise: e.entreprise, ville: pt.ville, code_postal: pt.cp, metier, rayon_km: rayon, mini: est.mini, maxi: est.maxi,
-      resultat: { ...resultat, cpc: m?.cpc ?? null, clicsGoogle: est.clicsGoogle, departement: m }, source: String(p.source || "direct").slice(0, 30), artisan_id: e.id || null }) }).catch((x) => console.error("audit enregistrement:", x.message));
+      resultat: { ...resultat, cpc: m?.cpc ?? null, clicsGoogle: est.clicsGoogle, departement: m, indice }, source: String(p.source || "direct").slice(0, 30), artisan_id: e.id || null }) }).catch((x) => console.error("audit enregistrement:", x.message));
     if (!deja.length && p.source !== "test") await envoyerMail({ to: EMAIL_RMS, subject: `📊 Audit gratuit : ${e.entreprise} (${pt.ville})`,
       html: `<p><b>${esc(e.entreprise)}</b> vient de faire son audit gratuit.</p><p>${esc(NOMS[metier])} · ${esc(pt.ville)} (${esc(pt.cp)}) · ${rayon} km<br>Résultat affiché : <b>${est.mini} à ${est.maxi} contacts</b> pour 150 € HT (estimation).<br>Recherches Google dans la zone : ${recherches ?? "non disponible"} par mois.</p>` }).catch(() => {});
     return res.json({ ok: true, ...resultat });

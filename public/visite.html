@@ -56,6 +56,22 @@
   .ok { color:var(--vert); font-weight:700; } .err { color:#b3261e; font-weight:600; }
   .lire { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
   .cadreVideo { position:relative; }
+  /* 22/12/2026 : audit gratuit */
+  .audit { background:#fff; border:2px solid var(--vert); border-radius:16px; padding:16px 14px; display:flex; flex-direction:column; gap:10px; }
+  .audit h2 { margin:0; font-size:21px; line-height:1.25; }
+  .audit label { font-size:14px; font-weight:700; display:flex; flex-direction:column; gap:5px; }
+  .audit input, .audit select { padding:13px; font-size:17px; border:1px solid #cdd5d0; border-radius:10px; font-family:inherit; width:100%; background:#fff; color:var(--encre); font-weight:400; }
+  .audit .deux { display:grid; grid-template-columns:1fr 110px; gap:8px; }
+  .rayons { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .rayons button { padding:12px 2px; border:1px solid #cdd5d0; background:#fff; color:var(--encre); border-radius:10px; font-size:15px; font-weight:700; }
+  .rayons button.on { background:var(--vert); color:#fff; border-color:var(--vert); }
+  .jauge { height:10px; background:#e6ece8; border-radius:5px; overflow:hidden; } .jauge i { display:block; height:100%; width:5%; background:var(--vert); border-radius:5px; transition:width 1.2s; }
+  .grand { text-align:center; background:#091931; color:#fff; border-radius:16px; padding:18px 12px; }
+  .grand b { display:block; font-size:46px; line-height:1.1; color:#ffce2e; } .grand span { display:block; font-size:17px; font-weight:700; } .grand small { display:block; margin-top:8px; font-size:13px; line-height:1.4; color:#c8d2e0; }
+  .chiffres { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .chiffres div { background:#f1f5f2; border-radius:12px; padding:11px; font-size:13px; color:var(--gris); line-height:1.35; } .chiffres b { display:block; font-size:18px; color:var(--encre); }
+  .audit ol { margin:0; padding-left:22px; font-size:15px; line-height:1.45; } .audit li { margin-bottom:8px; }
+  .mots { display:flex; flex-wrap:wrap; gap:6px; } .mots span { background:#eaf3ee; color:var(--vert); border-radius:20px; padding:6px 11px; font-size:14px; font-weight:600; }
+  .lien { background:none; border:0; color:var(--gris); text-decoration:underline; font-size:14px; padding:4px; font-family:inherit; }
   /* 22/12/2026 : vidéo d'accroche verticale en premier, visite de l'appli en dessous */
   .accroche { position:relative; width:min(100%, 40vh, 340px); margin:0 auto; }
   .accroche video { max-width:100%; aspect-ratio:9/16; border-radius:18px; }
@@ -68,19 +84,45 @@
 <body>
 <div class="page">
   <div class="accroche">
-    <video id="accroche" playsinline autoplay muted preload="auto" src="/videos/sans-pub.mp4" poster="/videos/sans-pub.jpg"></video>
+    <video id="accroche" playsinline autoplay muted preload="auto" src="/videos/audit-gratuit.mp4" poster="/videos/audit-gratuit.jpg"></video>
     <button type="button" class="son" id="son">🔊 Activer le son</button>
   </div>
+  <section class="audit" id="audit">
+    <h2>Audit gratuit : combien de contacts pour 150 € HT ?</h2>
+    <form id="a1" class="audit" style="border:0;padding:0">
+      <span class="detailI">On compte les recherches de votre métier autour de chez vous. Résultat en moins d'une minute, sans engagement. Nous gardons l'audit pour préparer votre application.</span>
+      <label>Votre SIRET<input id="aSiret" inputmode="numeric" autocomplete="off" placeholder="14 chiffres" required></label>
+      <button class="btn principal" type="submit" id="a1Go">Commencer mon audit</button>
+    </form>
+    <form id="a2" class="audit hidden" style="border:0;padding:0">
+      <span id="aEnt" class="ok"></span>
+      <label>Votre métier<select id="aMetier"></select></label>
+      <div class="deux"><label>Votre ville<input id="aVille" autocomplete="address-level2" required></label><label>Code postal<input id="aCp" inputmode="numeric" maxlength="5" autocomplete="postal-code"></label></div>
+      <label for="aRayons">Jusqu'où travaillez-vous ?</label>
+      <div class="rayons" id="aRayons"></div>
+      <button class="btn principal" type="submit" id="a2Go">Calculer mon potentiel</button>
+    </form>
+    <div id="a3" class="hidden" role="status"><b id="aEtape">Nous cherchons votre zone…</b><div class="jauge" style="margin-top:10px"><i id="aBarre"></i></div></div>
+    <div id="a4" class="audit hidden" style="border:0;padding:0" tabindex="-1">
+      <div class="grand"><span>Votre potentiel</span><b id="rNb"></b><span>contacts pour 150 € HT</span><small id="rNote"></small></div>
+      <div class="chiffres" id="rChiffres"></div>
+      <div id="rMotsBloc"><b style="font-size:15px">Ce que les gens tapent près de chez vous</b><div class="mots" id="rMots" style="margin-top:7px"></div></div>
+      <b style="font-size:17px">Nos conseils pour vous</b><ol id="rConseils"></ol>
+      <button type="button" class="lien" id="aRefaire">Changer de métier ou de zone</button>
+    </div>
+    <div id="aErr" class="err hidden" role="alert"></div>
+  </section>
   <a class="btn principal" id="btnAppli" href="/artisan.html">Ouvrir mon application</a>
   <form id="inscr" class="inscr" style="display:none">
-    <b style="font-size:19px">Créer mon application</b>
-    <span class="detailI">Votre SIRET suffit : nous retrouvons votre entreprise et nous préparons tout.</span>
+    <b style="font-size:19px" id="titreInscr">Créer mon application</b>
+    <span class="detailI" id="texteInscr">Votre SIRET suffit : nous retrouvons votre entreprise et nous préparons tout.</span>
     <input id="siret" inputmode="numeric" autocomplete="off" placeholder="Numéro SIRET (14 chiffres)" required>
     <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="Votre portable : 06 12 34 56 78" required>
     <button class="btn principal" type="submit" id="go">Créer mon application</button>
     <span class="detailI" style="font-size:12px">Application devis offerte 30 jours, puis 19,90 € HT/mois, sans engagement. Vos annonces ne démarrent que lorsque vous choisissez votre budget. Le lien de votre application vous est envoyé par SMS (STOP pour ne plus recevoir de messages).</span>
     <div id="retour"></div>
   </form>
+  <button type="button" class="lien hidden" id="sansAudit">Créer mon application sans faire l'audit</button>
   <a class="btn second" href="tel:+33645688394">📞 Appeler Cyrille</a>
   <h2 class="titreVisite">L'application en détail</h2>
   <div class="etapes" id="etapes"></div>
@@ -187,10 +229,73 @@ $("video").addEventListener("play", function () {
   accroche.pause(); videoLancee();
 });
 $("lire").onclick = function () { $("video").play(); };
+// ---------- Audit gratuit ----------
+var auditFait = null, aRayon = 30;
+function voir(n) { ["a1", "a2", "a3", "a4"].forEach(function (i) { $(i).classList.toggle("hidden", i !== n); }); $("aErr").classList.add("hidden"); }
+function auditErreur(m) { $("aErr").textContent = m; $("aErr").classList.remove("hidden"); }
+function montrerInscription() { $("inscr").style.display = "flex"; $("sansAudit").classList.add("hidden"); }
+async function appelAudit(d) {
+  if (token) d.token = token; else d.siret = $("aSiret").value;
+  d.source = q.get("utm_source") || (token ? "sms" : "direct");
+  try { var r = await fetch("/api/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }); return await r.json(); }
+  catch (e) { return { ok: false, erreur: "Connexion impossible, réessayez." }; }
+}
+[10, 20, 30, 50, 70].forEach(function (k) {
+  var b = document.createElement("button"); b.type = "button"; b.textContent = k + " km"; b.dataset.k = k;
+  b.onclick = function () { choisirRayon(k); }; $("aRayons").appendChild(b);
+});
+function choisirRayon(k) { aRayon = Number(k); document.querySelectorAll("#aRayons button").forEach(function (b) { var o = Number(b.dataset.k) === aRayon; b.classList.toggle("on", o); b.setAttribute("aria-pressed", o); }); }
+function remplirAudit(j) {
+  $("aEnt").textContent = "✅ " + j.entreprise; $("aMetier").innerHTML = "";
+  Object.keys(j.metiers).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = j.metiers[k].charAt(0).toUpperCase() + j.metiers[k].slice(1); o.selected = k === j.metier; $("aMetier").appendChild(o); });
+  $("aVille").value = j.ville || ""; $("aCp").value = j.cp || ""; choisirRayon([10, 20, 30, 50, 70].indexOf(Number(j.rayon)) >= 0 ? j.rayon : 30); voir("a2");
+}
+$("aVille").oninput = function () { $("aCp").value = ""; };
+$("a1").onsubmit = async function (e) {
+  e.preventDefault(); $("a1Go").disabled = true; $("a1Go").textContent = "Nous retrouvons votre entreprise…";
+  var j = await appelAudit({ action: "infos" });
+  $("a1Go").disabled = false; $("a1Go").textContent = "Commencer mon audit";
+  if (!j.ok) return auditErreur(j.erreur || "Impossible pour le moment, réessayez.");
+  remplirAudit(j);
+};
+$("a2").onsubmit = async function (e) {
+  e.preventDefault(); voir("a3");
+  var E = ["Nous cherchons votre zone…", "Nous comptons les recherches Google…", "Nous comparons avec la moyenne nationale…", "Nous calculons votre potentiel…"], n = 0;
+  $("aEtape").textContent = E[0]; $("aBarre").style.width = "15%";
+  var h = setInterval(function () { n = Math.min(n + 1, E.length - 1); $("aEtape").textContent = E[n]; $("aBarre").style.width = 15 + n * 25 + "%"; }, 1800);
+  var j = await appelAudit({ action: "calcul", metier: $("aMetier").value, ville: $("aVille").value, cp: $("aCp").value, rayon: aRayon });
+  clearInterval(h);
+  if (!j.ok) { voir("a2"); return auditErreur(j.erreur || "Impossible pour le moment, réessayez."); }
+  afficherAudit(j);
+};
+function afficherAudit(j) {
+  var f = function (x) { return Number(x).toLocaleString("fr-FR"); }, arrondi = function (x) { return x >= 1000 ? Math.round(x / 100) * 100 : x >= 100 ? Math.round(x / 10) * 10 : x; };
+  $("rNb").textContent = j.mini + " à " + j.maxi;
+  $("rNote").textContent = "Publicité et gestion comprises. C'est une estimation pour " + j.metierNom + " dans un rayon de " + j.rayon + " km autour de " + j.ville + ", pas une garantie : le résultat dépend de la saison, de votre annonce et de la concurrence.";
+  var C = [];
+  if (j.recherches != null) C.push([f(arrondi(j.recherches)), "recherches Google par mois liées à votre métier dans la zone"]);
+  if (j.population) C.push([f(Math.round(j.population / 1000) * 1000), "habitants dans votre zone"]);
+  if (j.demande) C.push([j.demande.charAt(0).toUpperCase() + j.demande.slice(1), "la demande, par rapport au reste de la France"]);
+  if (j.concurrence) C.push([j.concurrence.charAt(0).toUpperCase() + j.concurrence.slice(1), "la concurrence sur Google"]);
+  if (j.avis && j.avis.trouve) C.push([String(j.avis.note || "–").replace(".", ",") + "/5", "votre note Google (" + (j.avis.nb || 0) + " avis)"]);
+  $("rChiffres").innerHTML = "";
+  C.forEach(function (c) { var d = document.createElement("div"), b = document.createElement("b"); b.textContent = c[0]; d.appendChild(b); d.appendChild(document.createTextNode(c[1])); $("rChiffres").appendChild(d); });
+  $("rMots").innerHTML = ""; (j.mots || []).forEach(function (m) { var s = document.createElement("span"); s.textContent = m; $("rMots").appendChild(s); });
+  $("rMotsBloc").classList.toggle("hidden", !(j.mots || []).length);
+  $("rConseils").innerHTML = ""; (j.conseils || []).forEach(function (m) { var l = document.createElement("li"); l.textContent = m; $("rConseils").appendChild(l); });
+  auditFait = { siret: $("aSiret").value.replace(/\D/g, ""), metier: j.metier, ville: j.ville, rayon: j.rayon };
+  voir("a4"); accroche.pause();
+  if (!token) { $("siret").value = $("aSiret").value; $("siret").classList.add("hidden"); $("titreInscr").textContent = "Étape suivante : votre application"; $("texteInscr").textContent = "Votre application est préparée avec cet audit : annonces, site et zone. Indiquez votre portable, nous vous envoyons le lien."; montrerInscription(); }
+  else $("btnAppli").textContent = "Ouvrir mon application, déjà prête";
+  $("audit").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("aRefaire").onclick = function () { voir("a2"); };
+if (token) appelAudit({ action: "infos" }).then(function (j) { if (j.ok) remplirAudit(j); });
 var INSCRIPTION = !token && (/inscription/.test(location.pathname) || q.get("mode") === "inscription");
 if (INSCRIPTION) {
   document.title = "Skyeco – Votre application et vos annonces pour trouver des clients";
-  $("btnAppli").style.display = "none"; $("inscr").style.display = "flex";
+  $("btnAppli").style.display = "none"; $("sansAudit").classList.remove("hidden");
+  $("sansAudit").onclick = function () { montrerInscription(); $("siret").focus(); };
   info = { entreprise: "Votre entreprise", ville: "", metier: "maconnerie" };
   $("nomAppli").textContent = "Votre entreprise";
   $("titreAnnonce").textContent = "Votre entreprise – Maçon près de chez vous";
@@ -201,7 +306,7 @@ if (INSCRIPTION) {
     e.preventDefault();
     $("go").disabled = true; $("go").textContent = "Nous préparons votre application…"; $("retour").className = ""; $("retour").textContent = "";
     try {
-      var r = await fetch("/api/inscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ siret: $("siret").value, telephone: $("tel").value, source: src }) });
+      var r = await fetch("/api/inscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ siret: $("siret").value, telephone: $("tel").value, source: src }, auditFait && auditFait.siret === $("siret").value.replace(/\D/g, "") ? { metier: auditFait.metier, ville: auditFait.ville, rayon: auditFait.rayon } : {})) });
       var j = await r.json().catch(function () { return { ok: false }; });
       if (j.ok && j.token) { $("retour").className = "ok"; $("retour").textContent = "✅ C'est prêt ! Voici votre application…"; location.href = "/visite.html?i=" + encodeURIComponent(j.token); return; }
       if (j.ok) { $("retour").className = "ok"; $("retour").textContent = "✅ " + (j.message || "C'est envoyé par SMS."); return; }

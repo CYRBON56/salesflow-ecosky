@@ -22,7 +22,7 @@ const borne = (x, a, b) => Math.min(b, Math.max(a, x));
 // indice = recherches par habitant dans le département / moyenne nationale du même métier (1 = moyenne)
 export function estimer({ recherches = null, cpc = null, population = null, indice = null }) {
   const H = HYPOTHESES, pub = H.prixHT * (1 - PART_RMS);
-  const prixClic = borne(cpc || H.cpcDefaut, 0.8, 12), d = borne(indice || 1, 0.75, 1.25);
+  const prixClic = borne(cpc || H.cpcDefaut, 0.8, 12), d = borne(indice || 1, 0.8, 1.15);
   const moy = ([a, b]) => (a + b) / 2;
   const facebookVaut = moy(H.coutFacebook) / d, googleVaut = prixClic / moy(H.contactGoogle);
   // Google seulement s'il ne coûte pas nettement plus cher par contact que Facebook
