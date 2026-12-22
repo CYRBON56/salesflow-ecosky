@@ -7,10 +7,11 @@ import { sb, telInter, ipDe, nbEssais, noterEssai, envoyerMail, esc, EMAIL_RMS }
 import { sendSms } from "./_sms.js";
 import { nomPropre, villePropre, annonce, motsPour, MOINS, registre, METIERS_ANNONCE } from "./campagne-auto.js";
 import { chercherAvisGoogle } from "./_avis-google.js";
+import { METIERS_INTENTION } from "./_intentions.js";
 
 const BASE = "https://www.skyeco.fr"; // 18/12/2026 : liens sur skyeco.fr (relayés vers SalesFlow) plutôt que vercel.app, jugé « spam »
 // Code APE → métier de la vitrine et des annonces
-function metierAPE(ape, nom) {
+export function metierAPE(ape, nom) {
   const a = String(ape || "").replace(".", "");
   if (/^4312/.test(a) || /^4211|^4221|^4299/.test(a)) return "terrassement";
   if (/^4332/.test(a)) return "menuiserie";
@@ -53,8 +54,11 @@ export default async function handler(req, res) {
 
   const brut = e.nom_complet || e.nom_raison_sociale || "Mon entreprise";
   const ent = nomPropre(brut);
-  const ville = villePropre(e.siege?.libelle_commune || "");
-  const m = metierAPE(e.activite_principale || e.siege?.activite_principale, brut);
+  const villeAudit = String(b.ville || "").replace(/[^\p{L}' -]/gu, "").trim().slice(0, 60);
+  const ville = villeAudit || villePropre(e.siege?.libelle_commune || "");
+  // 22/12/2026 : métier, ville et rayon choisis pendant l'audit gratuit (sinon : code APE et siège)
+  const m = METIERS_INTENTION[b.metier] ? b.metier : metierAPE(e.activite_principale || e.siege?.activite_principale, brut);
+  const rayon = [10, 20, 30, 50, 70].includes(Number(b.rayon)) ? Number(b.rayon) : 30;
   const mAnnonce = METIERS_ANNONCE.includes(m) ? m : "renovation"; // 19/12/2026 : un jeu de textes par métier
   const base = ent.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "artisan";
   const slug = `${base}-${100 + Math.floor(Math.random() * 900)}`;
@@ -62,7 +66,7 @@ export default async function handler(req, res) {
   const fiche = {
     slug, entreprise: ent, telephone: tel, code_acces: crypto.randomBytes(16).toString("hex"), metiers: [m], zone: ville,
     adresse: e.siege?.adresse || ville, siret: e.siege?.siret || null, actif: false, prospect: true,
-    invitation_token: crypto.randomBytes(18).toString("base64url"), source_siren: siren, invitation_video: "a", rayon_km: 30,
+    invitation_token: crypto.randomBytes(18).toString("base64url"), source_siren: siren, invitation_video: "a", rayon_km: rayon,
     annonce: an, mots_cles_plus: motsPour(mAnnonce, ville), mots_cles_moins: MOINS,
   };
   try { fiche.avis_google = await chercherAvisGoogle({ entreprise: ent, ville }); } catch { /* facultatif */ }
@@ -72,5 +76,6 @@ export default async function handler(req, res) {
   await sendSms(tel, `Votre application Skyeco pour ${ent} est prête. Gardez ce lien pour la retrouver : ${BASE}/e/${fiche.invitation_token} STOP pour ne plus recevoir de messages.`);
   await envoyerMail({ to: EMAIL_RMS, subject: `🎉 Nouvelle inscription Skyeco : ${ent}`,
     html: `<p><b>${esc(ent)}</b> (${esc(ville)}, SIRET ${esc(fiche.siret || siren)}) vient de créer son espace depuis la page d'inscription.<br>Portable : ${esc(tel)} · Métier : ${esc(m)} · Source : ${esc(String(b.source || "direct").slice(0, 30))}</p>` }).catch(() => {});
+  await sb(`audits_artisans?siren=eq.${siren}&artisan_id=is.null`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ artisan_id: cree.id, inscrit_le: new Date().toISOString() }) }).catch(() => {});
   return res.json({ ok: true, token: fiche.invitation_token, entreprise: ent });
 }

@@ -136,6 +136,9 @@
     "api/coach-pub-run.js": {
       "maxDuration": 300
     },
+    "api/audit.js": {
+      "maxDuration": 60
+    },
     "api/inscription.js": {
       "maxDuration": 60
     }
