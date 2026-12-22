@@ -317,7 +317,7 @@ async function listeAudits(suite) {
   var j = await api({ action: "audits", page: PAGES.audits });
   if (!j.ok) { $("lAudits").innerHTML = '<p class="err">' + esc(j.erreur || "Chargement impossible.") + "</p>"; return; }
   var V = { mail: "depuis le mail", sms: "depuis le SMS", tiktok: "depuis TikTok", direct: "venu directement" };
-  var h = j.lignes.map(function (a) { return ligne(a.entreprise, esc([a.metier, a.ville, a.rayon_km + " km"].join(" · ")) + " · " + date(a.created_at) + " · " + esc(V[a.source] || a.source || ""), badge("video", a.mini + " à " + a.maxi + " contacts annoncés") + (a.inscrit_le ? badge("actif", "Inscrit") : badge("brouillon", "Pas encore inscrit"))); }).join("");
+  var h = j.lignes.map(function (a) { return ligne(a.entreprise, esc([a.metier, a.travaux, a.ville, a.rayon_km + " km"].filter(Boolean).join(" · ")) + " · " + date(a.created_at) + " · " + esc(V[a.source] || a.source || ""), badge("video", a.mini + " à " + a.maxi + " contacts annoncés") + (a.inscrit_le ? badge("actif", "Inscrit") : badge("brouillon", "Pas encore inscrit"))); }).join("");
   if (suite) $("lAudits").insertAdjacentHTML("beforeend", h); else $("lAudits").innerHTML = h || '<p class="compte">Aucun audit pour le moment.</p>';
   $("plusAudits").classList.toggle("hidden", !j.suite);
 }

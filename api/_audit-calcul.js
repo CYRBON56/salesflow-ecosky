@@ -6,6 +6,10 @@
 // Le résultat est toujours une FOURCHETTE et une ESTIMATION, jamais une garantie.
 import { PART_RMS } from "./_artisan-lib.js";
 
+// 22/12/2026 : Google Ads en stand-by (décision de Cyrille). On n'annonce pas de contacts Google tant que c'est le cas.
+// Repasser à false quand Google redémarre.
+export const GOOGLE_EN_PAUSE = true;
+
 export const HYPOTHESES = {
   prixHT: 150,
   partVisible: 0.6,        // part des recherches où l'annonce peut s'afficher
@@ -26,7 +30,7 @@ export function estimer({ recherches = null, cpc = null, population = null, indi
   const moy = ([a, b]) => (a + b) / 2;
   const facebookVaut = moy(H.coutFacebook) / d, googleVaut = prixClic / moy(H.contactGoogle);
   // Google seulement s'il ne coûte pas nettement plus cher par contact que Facebook
-  const budgetGoogle = recherches && googleVaut <= facebookVaut * 1.3 ? Math.min(pub * H.partGoogleMax, recherches * H.partVisible * H.tauxClic * prixClic) : 0;
+  const budgetGoogle = !GOOGLE_EN_PAUSE && recherches && googleVaut <= facebookVaut * 1.3 ? Math.min(pub * H.partGoogleMax, recherches * H.partVisible * H.tauxClic * prixClic) : 0;
   const clics = budgetGoogle / prixClic, reste = pub - budgetGoogle, f = facteurPopulation(population) * d;
   const g = H.contactGoogle.map((x) => clics * x), m = H.coutFacebook.map((x) => (reste / x) * f);
   const mini = Math.max(1, Math.round(g[0] + m[0])), maxi = Math.max(mini + 1, Math.round(g[1] + m[1]));
@@ -49,18 +53,61 @@ export function niveauConcurrence(idees) {
   if (!n) return null;
   const x = s / n; return x < 0.67 ? "faible" : x < 1.34 ? "moyenne" : "forte";
 }
-export function conseils({ metierNom, recherches, concurrence, avis, rayon, partGoogle, population }) {
+// Le potentiel dit franchement : fort / correct / limité, et ce qu'on ferait à sa place.
+// parRayon : { 10: habitants, 20: …, 30: …, 50: …, 70: … }
+export function niveauZone(population, indice) {
+  if (!population) return null;
+  if (population < 15000 || (population < 40000 && indice != null && indice <= 0.8)) return "limité";
+  if (population >= 100000 && indice != null && indice >= 0.95) return "fort";
+  return "correct";
+}
+const hab = (n) => (n >= 10000 ? Math.round(n / 1000) * 1000 : Math.round(n / 100) * 100).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ");
+export function potentiel({ population, indice = null, rayon, parRayon = {}, concurrence = null, travaux = null, recherches = null }) {
+  const quoi = travaux ? "ce type de travaux" : "votre métier";
+  const niveau = niveauZone(population, indice);
+  if (!niveau) return { niveau: null, titre: "Zone à vérifier ensemble", texte: "Nous n'avons pas pu mesurer votre zone cette fois. Nous préférons vous le dire plutôt que d'inventer un chiffre : appelez Cyrille, il regarde avec vous.", elargir: null };
+  const monde = `Environ ${hab(population)} habitants dans vos ${rayon} km`;
+  const demande = indice == null ? "" : indice >= 1.2 ? `, et ${quoi} y est plus recherché que la moyenne en France` : indice <= 0.8 ? `, mais ${quoi} y est moins recherché que la moyenne en France` : `, et ${quoi} y est recherché comme ailleurs en France`;
+  // Élargir : seulement si le rayon supérieur change vraiment quelque chose
+  let elargir = null;
+  if (population < 40000) {
+    const plus = Object.keys(parRayon).map(Number).filter((k) => k > rayon).sort((a, b) => a - b);
+    const k = plus.find((x) => parRayon[x] >= 40000) || plus.reverse().find((x) => parRayon[x] >= population * 1.5);
+    if (k) elargir = { rayon: k, population: parRayon[k], texte: `En allant jusqu'à ${k} km, vous passez à environ ${hab(parRayon[k])} habitants. C'est ce qui vous apporterait le plus de demandes, si vous acceptez de faire la route.` };
+  }
+  let titre, texte;
+  if (niveau === "fort") {
+    titre = "Bonne zone : il y a un vrai potentiel";
+    texte = `${monde}${demande}. Chez vous, le plus important n'est pas de trouver du monde, c'est de toucher les bonnes personnes.` + (concurrence === "forte" ? " Il y a aussi beaucoup de concurrence : l'annonce devra montrer ce que vous faites de mieux." : "");
+  } else if (niveau === "correct") {
+    titre = "Potentiel correct";
+    texte = `${monde}${demande}. Il y a de quoi travailler` + (elargir ? ", mais la zone est un peu juste." : ", à condition de bien cibler l'annonce.");
+  } else {
+    titre = "Potentiel limité : nous préférons vous le dire";
+    texte = `${monde}${demande}. C'est peu pour une publicité.` + (elargir ? "" : " Même en élargissant, vous risquez de recevoir peu de demandes. Appelez Cyrille avant de dépenser quoi que ce soit.");
+  }
+  if (niveau !== "limité" && recherches != null && recherches < 50) texte += " Peu de gens le cherchent sur Google : nous irons les trouver sur Facebook et Instagram.";
+  return { niveau, titre, texte, elargir };
+}
+
+// Ce qu'on met en place, étape par étape
+export function plan({ metierNom, specialiteNom, ville, rayon }) {
+  return [
+    ["Une annonce près de chez vous", `Sur Facebook et Instagram, autour de ${ville}, dans un rayon de ${rayon} km. ${specialiteNom ? `Elle parle uniquement de ce que vous voulez développer : ${specialiteNom.charAt(0).toLowerCase() + specialiteNom.slice(1)}.` : `Elle parle de votre métier (${metierNom}). Le mieux est de choisir un seul type de travaux au départ.`}`],
+    ["Des questions pour trier", "Quels travaux, quel délai, propriétaire ou non, dans votre zone ou non. Vous voyez tout de suite qui est sérieux."],
+    ["Les demandes dans votre application", "Vous êtes prévenu par SMS. Chaque contact est noté chaud, tiède ou froid, pour savoir qui rappeler en premier."],
+    ["Vous gardez la main", "Vous choisissez votre budget, et la publicité se coupe quand il est presque épuisé. Rien ne démarre sans vous."],
+  ];
+}
+
+// Ce que l'artisan peut faire de son côté
+export function conseils({ avis }) {
   const c = [];
-  if (partGoogle >= 15) c.push(`Des gens cherchent déjà « ${metierNom} » sur Google près de chez vous : une partie du budget doit être là.`);
-  else if ((recherches || 0) >= 100) c.push("Les clics Google sont chers pour votre métier. Avec 150 €, commencez par Facebook et Instagram avec un formulaire simple, puis ajoutez Google quand vous augmentez le budget.");
-  else c.push("Peu de recherches Google dans votre zone : mieux vaut aller chercher les clients sur Facebook et Instagram, avec un formulaire simple.");
   if (!avis) ; // Google n'a pas répondu : on n'affirme rien
-  else if (!avis.trouve) c.push("Je n'ai pas retrouvé votre fiche Google avec le nom de votre entreprise. Si vous n'en avez pas, créez-la : c'est gratuit, et c'est ce que les clients regardent en premier.");
-  else if ((avis.nb || 0) < 10) c.push(`Votre fiche Google a ${avis.nb || 0} avis. Demandez-en à vos derniers clients : au-delà de 10, on vous rappelle plus facilement.`);
-  else if ((avis.note || 0) >= 4.5) c.push(`${String(avis.note).replace(".", ",")}/5 avec ${avis.nb} avis : c'est votre meilleur argument, il faut le mettre dans l'annonce.`);
+  else if (!avis.trouve) c.push("Nous n'avons pas retrouvé votre fiche Google avec le nom de votre entreprise. Si vous n'en avez pas, créez-la : c'est gratuit, et beaucoup de clients la regardent avant d'appeler.");
+  else if ((avis.nb || 0) < 10) c.push(`Votre fiche Google a ${avis.nb || 0} avis. Demandez-en à vos derniers clients : cela rassure ceux qui ne vous connaissent pas.`);
+  else if ((avis.note || 0) >= 4.5) c.push(`${String(avis.note).replace(".", ",")}/5 avec ${avis.nb} avis : c'est un très bon argument, nous le mettrons en avant.`);
   else c.push(`Votre note est de ${String(avis.note).replace(".", ",")}/5. Répondez à tous les avis, surtout aux moins bons : les clients les lisent.`);
-  if (rayon <= 20 && (population || 0) < 60000) c.push("Votre zone est petite. En l'élargissant de 10 à 20 km, vous toucheriez nettement plus de monde.");
-  else if (concurrence === "forte") c.push("Il y a beaucoup de concurrence : visez un seul type de travaux au départ, celui que vous préférez faire.");
-  c.push("Rappelez chaque demande dans l'heure : c'est ce qui fait la différence entre un contact et un chantier.");
+  c.push("Rappelez chaque demande dans l'heure si vous le pouvez : c'est souvent ce qui décide du chantier.");
   return c;
 }

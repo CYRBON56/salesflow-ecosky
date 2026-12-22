@@ -55,7 +55,7 @@ export default async function handler(req, res) {
       return res.json({ ok: true, recus: recus || [], auto: (auto || []).map((x) => ({ le: x.created_at, texte: x.texte, ok: x.ok, entreprise: x.artisans_clients?.entreprise || "" })) });
     }
     if (b.action === "audits")
-      return rendre(await sb(`audits_artisans?source=neq.test&select=created_at,entreprise,ville,metier,rayon_km,mini,maxi,source,inscrit_le,siren${q ? `&entreprise=ilike.*${encodeURIComponent(q)}*` : ""}&order=created_at.desc${suite}`));
+      return rendre(await sb(`audits_artisans?source=neq.test&select=created_at,entreprise,ville,metier,travaux:resultat->>specialiteNom,rayon_km,mini,maxi,source,inscrit_le,siren${q ? `&entreprise=ilike.*${encodeURIComponent(q)}*` : ""}&order=created_at.desc${suite}`));
     if (b.action === "textes") {
       const m = construireEmail({ id: "exemple", email: "" });
       return res.json({ ok: true, mail: { objet: m.subject, html: m.html }, sms: texteInvitation("[entreprise]", "[lien]") });

@@ -8,7 +8,8 @@ import { metierAPE } from "./inscription.js";
 import { METIERS_INTENTION, cleIntention, classer } from "./_intentions.js";
 import { prixMotsCles, compteAds, googleAdsConfigure } from "./_google-ads.js";
 import { chercherAvisGoogle } from "./_avis-google.js";
-import { estimer, cpcMoyen, niveauConcurrence, conseils } from "./_audit-calcul.js";
+import { specialite, LISTE_SPECIALITES, SPECIALITES } from "./_specialites.js";
+import { estimer, cpcMoyen, niveauConcurrence, conseils, potentiel, plan } from "./_audit-calcul.js";
 
 export const NOMS = { maconnerie: "maçon", renovation: "rénovation", terrassement: "terrassement", assainissement: "assainissement", chauffage: "chauffagiste", plomberie: "plombier",
   electricite: "électricien", menuiserie: "menuisier", isolation: "isolation", toiture: "couvreur", peinture: "peintre", carrelage: "carreleur", paysage: "paysagiste", portails: "portails et clôtures", enr: "panneaux solaires" };
@@ -34,32 +35,35 @@ async function populations(pt, rayon) {
     communes = (await r.json()).filter((c) => c.centre && c.population).map((c) => [c.codeDepartement, c.population, c.centre.coordinates[0], c.centre.coordinates[1]]);
   }
   const rad = Math.PI / 180, dep = pt.insee.slice(0, 2), kx = 111.32 * Math.cos(pt.lat * rad);
-  let zone = 0, total = 0, france = 0;
+  let total = 0, france = 0; const parRayon = Object.fromEntries(RAYONS.map((k) => [k, 0]));
   for (const [d, p, lon, lat] of communes) {
     france += p; if (d === dep) total += p;
-    if (Math.hypot((lon - pt.lon) * kx, (lat - pt.lat) * 110.57) <= rayon) zone += p;
+    const km = Math.hypot((lon - pt.lon) * kx, (lat - pt.lat) * 110.57);
+    for (const k of RAYONS) if (km <= k) parRayon[k] += p;
   }
-  return { zone, departement: total, france };
+  return { zone: parRayon[rayon], parRayon, departement: total, france };
 }
 
-// Recherches Google du métier dans le département (30 jours de cache : un seul appel par métier et département)
-async function marche(metier, cp) {
-  const cle = `${metier}|${cp.slice(0, 2)}|v3`;
+// Recherches Google du métier — ou du seul type de travaux choisi — dans le département (30 jours de cache)
+async function marche(metier, cp, sp) {
+  const cle = `${metier}${sp ? ":" + sp.cle : ""}|${cp.slice(0, 2)}|v4`;
   const [c] = await sb(`audit_cache?cle=eq.${encodeURIComponent(cle)}&maj=gte.${jours(30)}&select=donnees`) || [];
   if (c) return c.donnees;
   if (!googleAdsConfigure()) throw new Error("Google Ads non configuré");
   const [cpt] = await sb("artisans_clients?google_compte_partage=eq.true&google_customer_id=not.is.null&select=google_customer_id,google_login_customer_id,google_campaign,google_compte_partage&limit=1") || [];
   if (!cpt) throw new Error("compte Google Ads introuvable");
-  const M = METIERS_INTENTION[metier], graines = [...M.pros.slice(0, 5), ...M.travaux.slice(0, 15)].slice(0, 20), compte = compteAds(cpt);
+  const M = METIERS_INTENTION[metier], graines = sp ? sp.graines : [...M.pros.slice(0, 5), ...M.travaux.slice(0, 15)].slice(0, 20), compte = compteAds(cpt);
   const [local, france] = await Promise.all([prixMotsCles(compte, graines, cp, 300), prixMotsCles(compte, graines, "", 300)]);
-  const trier = (l) => l.idees.filter((i) => i.recherches > 0).map((i) => ({ ...i, note: classer(i.texte, [metier]).note })).filter((i) => i.note !== "mauvaise");
+  const trier = (l) => l.idees.filter((i) => i.recherches > 0).map((i) => ({ ...i, note: classer(i.texte, [metier]).note })).filter((i) => i.note !== "mauvaise" && (!sp || sp.ok(i.texte)));
   const L = trier(local), F = trier(france);
   const bonnes = L.filter((i) => i.note === "bonne");
   // Même liste de mots-clés des deux côtés, et sans les petits volumes (Google arrondit à 10 : cela gonfle les petits départements)
   const nat = new Map(F.map((i) => [i.texte, i.recherches])), commun = L.filter((i) => i.recherches >= 30 && nat.has(i.texte));
   // Prix du clic : le plus prudent entre local et national, jamais sous 2 € (constaté en Bretagne : 2,37 € quand Google annonçait 0,71 €)
   const cpc = Math.max(2, cpcMoyen(bonnes) || 0, cpcMoyen(F.filter((i) => i.note === "bonne")) || 0);
-  const d = { lieu: local.lieu, bonnes: bonnes.reduce((s, i) => s + i.recherches, 0), toutes: L.reduce((s, i) => s + i.recherches, 0), communLocal: commun.reduce((s, i) => s + i.recherches, 0), communFrance: commun.reduce((s, i) => s + nat.get(i.texte), 0), communNb: commun.length,
+  // Sans choix précis : quels travaux sont les plus recherchés dans le département
+  const parTravaux = sp ? [] : (SPECIALITES[metier] || []).map(([c, nom]) => { const s = specialite(metier, c); return { cle: c, nom, recherches: L.filter((i) => s.ok(i.texte)).reduce((t, i) => t + i.recherches, 0) }; }).filter((x) => x.recherches >= 50).sort((a, b) => b.recherches - a.recherches).slice(0, 3);
+  const d = { parTravaux, lieu: local.lieu, bonnes: bonnes.reduce((s, i) => s + i.recherches, 0), toutes: L.reduce((s, i) => s + i.recherches, 0), communLocal: commun.reduce((s, i) => s + i.recherches, 0), communFrance: commun.reduce((s, i) => s + nat.get(i.texte), 0), communNb: commun.length,
     cpc, concurrence: niveauConcurrence(bonnes.length ? bonnes : L),
     mots: [...bonnes, ...L.filter((i) => i.note !== "bonne")].slice(0, 8).map((i) => ({ texte: i.texte, recherches: i.recherches })) };
   await sb("audit_cache?on_conflict=cle", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: JSON.stringify({ cle, donnees: d, maj: new Date().toISOString() }) }).catch(() => {});
@@ -101,15 +105,16 @@ export default async function handler(req, res) {
     await noterEssai("audit", ip);
     const e = await entrepriseDe(p);
     if (e.erreur) return res.status(400).json({ ok: false, erreur: e.erreur });
-    const base = { entreprise: e.entreprise, ville: e.ville, cp: e.cp, metier: e.metier, rayon: e.rayon, metiers: NOMS };
+    const base = { entreprise: e.entreprise, ville: e.ville, cp: e.cp, metier: e.metier, rayon: e.rayon, metiers: NOMS, specialites: LISTE_SPECIALITES };
     if (p.action !== "calcul") return res.json({ ok: true, ...base });
 
     const metier = METIERS_INTENTION[p.metier] ? p.metier : e.metier, rayon = RAYONS.includes(Number(p.rayon)) ? Number(p.rayon) : 30;
     const ville = String(p.ville || e.ville).replace(/[^\p{L}' -]/gu, "").trim().slice(0, 60), cp = /^\d{5}$/.test(p.cp || "") ? p.cp : ville === e.ville ? e.cp : "";
+    const sp = specialite(metier, String(p.specialite || "")); // null = « je ne sais pas encore » : tout le métier
     const pt = await geocoder(ville, cp).catch(() => null);
     if (!pt) return res.status(400).json({ ok: false, erreur: "Ville introuvable. Ajoutez le code postal." });
     const [m, pop, avis] = await Promise.all([
-      marche(metier, pt.cp).catch((x) => { console.error("audit marche:", x.message); return null; }),
+      marche(metier, pt.cp, sp).catch((x) => { console.error("audit marche:", x.message); return null; }),
       populations(pt, rayon).catch((x) => { console.error("audit population:", x.message); return null; }),
       e.avis?.trouve ? e.avis : chercherAvisGoogle({ entreprise: e.entreprise, ville: e.ville }).catch((x) => { console.error("audit avis:", x.message); return null; }),
     ]);
@@ -119,16 +124,18 @@ export default async function handler(req, res) {
     // Demande locale comparée à la moyenne nationale, par habitant
     const indice = k != null && m.communNb >= 3 && m.communFrance > 0 ? (m.communLocal / pop.departement) / (m.communFrance / pop.france) : null;
     const est = estimer({ recherches, cpc: m?.cpc, population: pop?.zone, indice });
-    const resultat = { entreprise: e.entreprise, ville: pt.ville, cp: pt.cp, metier, metierNom: NOMS[metier], rayon, prix: 150, mini: est.mini, maxi: est.maxi, population: pop?.zone || null,
+    const resultat = { entreprise: e.entreprise, ville: pt.ville, cp: pt.cp, metier, metierNom: NOMS[metier], specialite: sp?.cle || null, specialiteNom: sp?.nom || null, plusDemandes: k == null ? [] : (m.parTravaux || []).map(({ cle, nom }) => ({ cle, nom })), departementNom: m?.lieu || null, rayon, prix: 150, mini: est.mini, maxi: est.maxi, population: pop?.zone || null,
       recherches, demande: indice == null ? null : indice >= 1.2 ? "plus forte que la moyenne" : indice <= 0.8 ? "plus faible que la moyenne" : "dans la moyenne", concurrence: m?.concurrence || null, partGoogle: est.partGoogle, mots: k == null ? [] : m.mots.map((x) => x.texte).slice(0, 5),
       avis: avis?.trouve ? { trouve: true, note: avis.note, nb: avis.nb } : avis ? { trouve: false } : null };
-    resultat.conseils = conseils({ ...resultat });
+    resultat.potentiel = potentiel({ population: pop?.zone, indice, rayon, parRayon: pop?.parRayon, concurrence: m?.concurrence, travaux: sp?.nom, recherches });
+    resultat.plan = plan(resultat);
+    resultat.conseils = conseils(resultat);
 
     const deja = await sb(`audits_artisans?siren=eq.${e.siren}&created_at=gte.${jours(1)}&select=id&limit=1`) || [];
     await sb("audits_artisans", { method: "POST", prefer: "return=minimal", body: JSON.stringify({ siren: e.siren, entreprise: e.entreprise, ville: pt.ville, code_postal: pt.cp, metier, rayon_km: rayon, mini: est.mini, maxi: est.maxi,
       resultat: { ...resultat, cpc: m?.cpc ?? null, clicsGoogle: est.clicsGoogle, departement: m, indice }, source: String(p.source || "direct").slice(0, 30), artisan_id: e.id || null }) }).catch((x) => console.error("audit enregistrement:", x.message));
     if (!deja.length && p.source !== "test") await envoyerMail({ to: EMAIL_RMS, subject: `📊 Audit gratuit : ${e.entreprise} (${pt.ville})`,
-      html: `<p><b>${esc(e.entreprise)}</b> vient de faire son audit gratuit.</p><p>${esc(NOMS[metier])} · ${esc(pt.ville)} (${esc(pt.cp)}) · ${rayon} km<br>Résultat affiché : <b>${est.mini} à ${est.maxi} contacts</b> pour 150 € HT (estimation).<br>Recherches Google dans la zone : ${recherches ?? "non disponible"} par mois.</p>` }).catch(() => {});
+      html: `<p><b>${esc(e.entreprise)}</b> vient de faire son audit gratuit.</p><p>${esc(NOMS[metier])}${sp ? " · veut développer : <b>" + esc(sp.nom) + "</b>" : ""} · ${esc(pt.ville)} (${esc(pt.cp)}) · ${rayon} km<br>Résultat affiché : <b>${est.mini} à ${est.maxi} contacts</b> pour 150 € HT (estimation).<br>Potentiel de la zone : <b>${esc(resultat.potentiel.niveau || "non mesuré")}</b>.<br>Recherches Google dans la zone : ${recherches ?? "non disponible"} par mois.</p>` }).catch(() => {});
     return res.json({ ok: true, ...resultat });
   } catch (x) {
     console.error("audit:", x.message);
