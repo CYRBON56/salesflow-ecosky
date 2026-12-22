@@ -1,5 +1,6 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
+import { noteContact } from "./_note-contact.js";
 import { ipDe, nbEssais, noterEssai, hashCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
@@ -425,6 +426,7 @@ export default async function handler(req, res) {
         appels: t.appels + (s.appels || 0), cout: t.cout + Number(s.cout || 0),
       }), { impressions: 0, clics: 0, appels: 0, cout: 0 });
       try { await distancesContacts(artisan, contacts || []); } catch (e) { console.error("distances:", e.message); }
+      for (const c of contacts || []) c.note = noteContact(c, artisan); // chaud / tiède / froid
       return { contacts: contacts || [], mouvements: mouvements || [], pub, devis: devis || [] };
     };
 
@@ -530,6 +532,7 @@ export default async function handler(req, res) {
         sb(`artisan_devis?contact_id=eq.${cid}&artisan_id=eq.${id}&order=created_at.desc&select=${DEVIS_CHAMPS}`),
       ]);
       if (!c?.[0]) return res.status(404).json({ ok: false });
+      if (c[0]) c[0].note = noteContact(c[0], artisan);
       return res.json({ ok: true, contact: c[0], messages: messages || [], devis: devis || [] });
     }
 

@@ -44,6 +44,10 @@
   .contact .meta{color:var(--g);font-size:14px}
   .badge{font-size:12px;font-weight:700;padding:4px 8px;border-radius:99px;background:#eceae4;white-space:nowrap}
   .badge.nouveau{background:var(--j)}
+  .note{display:inline-block;font-size:13px;font-weight:700;padding:3px 9px;border-radius:99px;margin:6px 0 2px}
+  .note.chaud{background:#fbd5cd;color:#8f1d0c}
+  .note.tiède{background:#fdeabf;color:#6b4700}
+  .note.froid{background:#dbe7f3;color:#234a6e}
   .badge.injoignable{background:#fde2c4}
   .badge.signé{background:#c9efd5}
   .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
@@ -555,12 +559,12 @@ function afficher() {
   // Contacts
   $("kNb").textContent = d.contacts.length;
   $("kNouveaux").textContent = d.contacts.filter(function (c) { return c.statut === "nouveau"; }).length;
-  $("listeContacts").innerHTML = d.contacts.length ? d.contacts.map(function (c) {
+  $("listeContacts").innerHTML = d.contacts.length ? aRappelerDabord(d.contacts).map(function (c) {
     var tel = esc(c.telephone || "");
     var nbDevis = (d.devis || []).filter(function (x) { return x.contact_id === c.id; }).length;
     return '<div class="card contact">' +
       '<div class="haut" data-fiche="' + c.id + '"><div><div class="nom">' + esc(c.nom) + ' <span style="color:var(--g);font-size:14px">›</span></div>' +
-      '<div class="meta">' + esc(c.travaux || "") + (c.commune ? " · " + esc(c.commune) : "") + distanceTxt(c, a) + '</div>' +
+      '<div class="meta">' + esc(c.travaux || "") + (c.commune ? " · " + esc(c.commune) : "") + distanceTxt(c, a) + '</div>' + noteTxt(c) +
       (c.qualif_repondu_at ? '<div class="detail" style="color:var(--ok);font-weight:600">✅ Projet précisé par le client' + (c.qualif_delai ? " · " + esc(c.qualif_delai) : "") + '</div>'
         : c.qualif_envoye_at ? '<div class="detail">💬 SMS « précisez votre projet » envoyé, en attente de réponse</div>' : "") +
       '<div class="detail">' + new Date(c.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + '</div></div>' +
@@ -611,6 +615,17 @@ async function ouvrirFiche(id) {
     if (j.ok) remplirFiche(j.contact, j.messages, j.devis);
   } catch (e) {}
 }
+// 22/12/2026 : note chaud / tiède / froid (calculée par l'appli), et nouveaux contacts à rappeler en premier
+var NOTES = { "chaud": "🔥 Chaud", "tiède": "🌤️ Tiède", "froid": "❄️ Froid" };
+function noteTxt(c) {
+  if (!c.note || !NOTES[c.note.niveau] || ["signé", "perdu"].indexOf(c.statut) >= 0) return "";
+  return '<div><span class="note ' + c.note.niveau + '">' + NOTES[c.note.niveau] + '</span></div>' +
+    (c.note.raisons.length ? '<div class="detail">' + esc(c.note.raisons.join(" · ")) + '</div>' : "");
+}
+function aRappelerDabord(liste) {
+  var rang = function (c) { return c.statut !== "nouveau" ? 9 : !c.note ? 2 : { "chaud": 0, "tiède": 1, "froid": 3 }[c.note.niveau]; };
+  return liste.map(function (c, i) { return [rang(c), i, c]; }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1]; }).map(function (x) { return x[2]; });
+}
 // 19/12/2026 : distance artisan → prospect (rouge si hors de la zone de diffusion)
 function distanceTxt(c, a) {
   if (!(c.distance_km >= 0)) return "";
@@ -626,6 +641,7 @@ function remplirFiche(c, messages, devis) {
     ["E-mail", c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ""],
     ["Adresse", esc(c.adresse || "")],
     ["Commune", esc(c.commune || "")],
+    ["Intérêt", noteTxt(c)],
     ["Distance", c.distance_km >= 0 ? c.distance_km + " km de chez vous (à vol d'oiseau)" : ""],
     ["Travaux", esc(c.travaux || "")],
     ["Délai", esc(c.qualif_delai || "")],
