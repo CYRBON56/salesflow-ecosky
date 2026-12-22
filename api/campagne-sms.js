@@ -14,7 +14,8 @@ function egal(a, b) {
 }
 
 export function texteInvitation(entreprise, token) {
-  return `Bonjour, Cyrille Bon, fondateur de Skyeco. J'ai préparé pour ${entreprise} un site vitrine et une application qui garantissent 5 contacts qualifiés minimum par mois. Laissez-moi 1 minute pour vous convaincre, promis vous n'entendrez plus jamais parler de moi après : ${BASE}/inscription?i=${token} Numéro issu d'un annuaire pro. STOP pour ne plus recevoir de SMS.`;
+  // 22/12/2026 : texte validé par Cyrille, sans promesse « garantie »
+  return `Bonjour, Cyrille Bon, artisan depuis 20 ans et fondateur de Skyeco. Comment trouver des chantiers en 2027 ? J'ai préparé pour ${entreprise} un site et une appli pour recevoir des demandes près de chez vous. Tout en 1 minute : ${BASE}/inscription?i=${token} Numéro issu d'un annuaire pro. STOP pour ne plus recevoir de SMS.`;
 }
 
 export default async function handler(req, res) {
