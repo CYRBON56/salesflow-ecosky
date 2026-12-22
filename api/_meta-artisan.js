@@ -24,6 +24,16 @@ export async function artisanDuFormulaire(nomFormulaire) {
   }) || null;
 }
 
+// Réponses aux questions de tri (clés « proprietaire » et « dans_zone » des formulaires).
+// alerte : texte court pour le SMS à l'artisan, seulement s'il y a une réserve.
+export function reponsesTri(champ) {
+  const lire = (v, libelles) => (v ? libelles[String(v).toLowerCase()] || String(v) : null);
+  const proprietaire = lire(champ.proprietaire, { oui: "oui", non: "non", achat_en_cours: "achat en cours" });
+  const zone = lire(champ.dans_zone, { oui: "oui", non: "non", ne_sait_pas: "ne sait pas" });
+  const alerte = [proprietaire && /^non/i.test(proprietaire) ? "pas propriétaire" : null, zone && /^non/i.test(zone) ? "hors zone" : null].filter(Boolean).join(", ") || null;
+  return { proprietaire, zone, alerte };
+}
+
 // Retourne true si un nouveau contact a été créé, false s'il existait déjà.
 export async function traiterProspectArtisan(artisan, form, lead, notifier) {
   const source = `meta:${lead.id}`;
@@ -40,9 +50,11 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
   const telephone = champ.phone_number || champ.phone || "";
   // 18/12/2026 : les questions personnalisées ont des clés libres (ex. « quels_travaux_vous_intéressent_? »)
   const parCle = (re) => { const k = Object.keys(champ).find((x) => re.test(x)); return k ? champ[k] : null; };
-  const commune = champ.commune || champ.city || champ.ville || parCle(/commune|ville|livraison|chantier/) || null;
+  const commune = champ.commune || champ.city || champ.ville || parCle(/^(?!dans_zone).*(commune|ville|livraison|chantier)/) || null;
   const travaux = champ.type_travaux || parCle(/travaux/) || null;
   const delai = champ.delai || parCle(/d[ée]lai|quand/) || null;
+  // 22/12/2026 : questions de tri « propriétaire ? » et « dans la zone ? »
+  const { proprietaire, zone, alerte } = reponsesTri(champ);
 
   // 18/12/2026 : jeton du lien court skyeco.fr/p/<jeton> (SMS « précisez votre projet »)
   const jeton = crypto.randomBytes(6).toString("base64url");
@@ -54,7 +66,7 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
       nom, telephone,
       email: champ.email || null,
       commune, travaux,
-      message: [delai ? `Délai : ${delai}` : null, `Formulaire Facebook : ${form.name}`].filter(Boolean).join("\n"),
+      message: [delai ? `Délai : ${delai}` : null, proprietaire ? `Propriétaire : ${proprietaire}` : null, zone ? `Dans la zone : ${zone}` : null, `Formulaire Facebook : ${form.name}`].filter(Boolean).join("\n"),
       consentement: true,
       source,
     }),
@@ -66,7 +78,7 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
     await smsQualification(artisan, cree[0].id, jeton, nom, telephone).catch((e) => console.error("sms qualif:", e.message));
   }
 
-  const lignes = [["Nom", nom], ["Téléphone", telephone], ["Commune", commune], ["Travaux", travaux], ["Délai", delai]].filter(([, v]) => v);
+  const lignes = [["Nom", nom], ["Téléphone", telephone], ["Commune", commune], ["Travaux", travaux], ["Délai", delai], ["Propriétaire", proprietaire], ["Dans la zone", zone]].filter(([, v]) => v);
   const tableau = `<table cellpadding="6" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:15px">${lignes
     .map(([k, v]) => `<tr><td style="font-weight:bold;vertical-align:top">${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
   const sujet = `Nouveau contact : ${travaux || "travaux"} – ${commune || nom}`;
@@ -91,7 +103,7 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
   if (artisan.telephone) {
     await sendSms(
       telInter(artisan.telephone),
-      `Nouveau contact : ${nom}, ${telephone}${commune ? ", " + commune : ""}${travaux ? " – " + travaux : ""}${delai ? " (" + delai + ")" : ""}. Rappelez-le vite !`
+      `Nouveau contact : ${nom}, ${telephone}${commune ? ", " + commune : ""}${travaux ? " – " + travaux : ""}${delai ? " (" + delai + ")" : ""}${alerte ? ". Attention : " + alerte : ""}. Rappelez-le vite !`
     );
   }
   return true;
