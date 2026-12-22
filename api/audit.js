@@ -100,7 +100,7 @@ export default async function handler(req, res) {
     const [m, pop, avis] = await Promise.all([
       marche(metier, pt.cp).catch((x) => { console.error("audit marche:", x.message); return null; }),
       populations(pt, rayon).catch((x) => { console.error("audit population:", x.message); return null; }),
-      e.avis?.trouve ? e.avis : chercherAvisGoogle({ entreprise: e.entreprise, ville: e.ville }).catch(() => null),
+      e.avis?.trouve ? e.avis : chercherAvisGoogle({ entreprise: e.entreprise, ville: e.ville }).catch((x) => { console.error("audit avis:", x.message); return null; }),
     ]);
     // Département → zone, au prorata de la population. Sans population : non calculé plutôt que faux.
     const k = pop?.departement && m && m.lieu !== "France" ? pop.zone / pop.departement : null;
@@ -110,7 +110,7 @@ export default async function handler(req, res) {
     const est = estimer({ recherches, cpc: m?.cpc, population: pop?.zone, indice });
     const resultat = { entreprise: e.entreprise, ville: pt.ville, cp: pt.cp, metier, metierNom: NOMS[metier], rayon, prix: 150, mini: est.mini, maxi: est.maxi, population: pop?.zone || null,
       recherches, demande: indice == null ? null : indice >= 1.2 ? "plus forte que la moyenne" : indice <= 0.8 ? "plus faible que la moyenne" : "dans la moyenne", concurrence: m?.concurrence || null, partGoogle: est.partGoogle, mots: k == null ? [] : m.mots.map((x) => x.texte).slice(0, 5),
-      avis: avis?.trouve ? { trouve: true, note: avis.note, nb: avis.nb } : { trouve: false } };
+      avis: avis?.trouve ? { trouve: true, note: avis.note, nb: avis.nb } : avis ? { trouve: false } : null };
     resultat.conseils = conseils({ ...resultat });
 
     const deja = await sb(`audits_artisans?siren=eq.${e.siren}&created_at=gte.${jours(1)}&select=id&limit=1`) || [];

@@ -54,7 +54,8 @@ export function conseils({ metierNom, recherches, concurrence, avis, rayon, part
   if (partGoogle >= 15) c.push(`Des gens cherchent déjà « ${metierNom} » sur Google près de chez vous : une partie du budget doit être là.`);
   else if ((recherches || 0) >= 100) c.push("Les clics Google sont chers pour votre métier. Avec 150 €, commencez par Facebook et Instagram avec un formulaire simple, puis ajoutez Google quand vous augmentez le budget.");
   else c.push("Peu de recherches Google dans votre zone : mieux vaut aller chercher les clients sur Facebook et Instagram, avec un formulaire simple.");
-  if (!avis?.trouve) c.push("Je n'ai pas trouvé votre fiche Google. C'est gratuit, et c'est la première chose que regardent les clients : à créer en priorité.");
+  if (!avis) ; // Google n'a pas répondu : on n'affirme rien
+  else if (!avis.trouve) c.push("Je n'ai pas retrouvé votre fiche Google avec le nom de votre entreprise. Si vous n'en avez pas, créez-la : c'est gratuit, et c'est ce que les clients regardent en premier.");
   else if ((avis.nb || 0) < 10) c.push(`Votre fiche Google a ${avis.nb || 0} avis. Demandez-en à vos derniers clients : au-delà de 10, on vous rappelle plus facilement.`);
   else if ((avis.note || 0) >= 4.5) c.push(`${String(avis.note).replace(".", ",")}/5 avec ${avis.nb} avis : c'est votre meilleur argument, il faut le mettre dans l'annonce.`);
   else c.push(`Votre note est de ${String(avis.note).replace(".", ",")}/5. Répondez à tous les avis, surtout aux moins bons : les clients les lisent.`);
