@@ -17,7 +17,7 @@ export const METIERS_INTENTION = {
     pros: ["maçon", "artisan maçon", "entreprise de maçonnerie", "entreprise maçonnerie"],
     travaux: ["travaux de maçonnerie", "extension maison", "agrandissement maison", "construction garage", "construction mur de clôture", "construction muret", "mur de soutènement", "dalle béton", "coulage dalle béton", "terrasse béton", "ouverture mur porteur", "ravalement de façade", "enduit façade", "réparation fissure façade", "fondations maison"],
     racines: ["macon", "extension", "agrandi", "garage", "mur", "muret", "cloture", "dalle", "beton", "terrasse", "facade", "ravalement", "enduit", "fissure", "fondation", "parpaing", "chape", "soutenement", "crepi", "seuil"],
-    moins: ["bétonnière", "toupie", "dosage", "parpaing prix", "sac de ciment", "franc maçon", "franc-maçon", "franc maçonnerie", "abeille", "garage auto", "garage voiture", "mécanicien", "en bois", "en kit", "autoportant"],
+    moins: ["bétonnière", "toupie", "dosage", "prix parpaing", "prix d'un parpaing", "sac de ciment", "franc maçon", "franc-maçon", "franc maçonnerie", "abeille", "garage auto", "garage voiture", "mécanicien", "en bois", "en kit", "autoportant"],
   },
   renovation: {
     pros: ["entreprise de rénovation", "entreprise rénovation", "artisan rénovation", "entreprise générale du bâtiment", "artisan tous corps d'état"],
