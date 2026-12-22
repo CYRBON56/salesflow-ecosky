@@ -22,7 +22,7 @@ export const METIERS_INTENTION = {
   renovation: {
     pros: ["entreprise de rénovation", "entreprise rénovation", "artisan rénovation", "entreprise générale du bâtiment", "artisan tous corps d'état"],
     travaux: ["rénovation maison", "rénovation complète maison", "rénovation appartement", "rénovation salle de bain", "rénovation cuisine", "réfection salle de bain", "travaux de rénovation", "travaux de rénovation intérieure", "remplacer baignoire par douche", "pose carrelage", "pose cloison", "pose placo", "peinture intérieure maison", "aménagement de combles"],
-    racines: ["renov", "refection", "refaire", "salle de bain", "cuisine", "travaux", "carrel", "faience", "cloison", "placo", "peint", "comble", "douche", "baignoire", "parquet", "batiment", "corps d etat", "amenag"],
+    racines: ["renov", "refection", "refaire", "salle de bain", "cuisine", "travaux", "carrel", "faience", "cloison", "placo", "peint", "comble", "douche", "baignoire", "parquet", "agrandi", "batiment", "corps d etat", "amenag"],
     moins: ["voiture", "carrosserie", "meuble", "location salle", "ikea", "ma prime rénov", "maprimerénov", "éco prêt", "avant après", "idée", "inspiration", "logiciel"],
   },
   terrassement: {
@@ -52,7 +52,7 @@ export const METIERS_INTENTION = {
   isolation: {
     pros: ["entreprise isolation", "artisan isolation", "entreprise d'isolation", "plaquiste", "artisan plaquiste", "plâtrier plaquiste"],
     travaux: ["isolation combles perdus", "isolation combles aménageables", "isolation maison", "isolation thermique par l'extérieur", "isolation mur intérieur", "isolation mur extérieur", "isolation plancher bas", "isolation toiture par l'extérieur", "isolation toiture", "pose placo", "pose faux plafond", "pose cloison placo"],
-    racines: ["isol", "comble", "placo", "plaquiste", "platr", "plafond", "cloison", "ite"],
+    racines: ["isol", "sarking", "comble", "placo", "plaquiste", "platr", "plafond", "cloison", "ite"],
     moins: ["phonique", "sonore", "studio", "laine de verre", "laine de roche", "rouleau", "polystyrène", "ouate de cellulose", "épaisseur", "coefficient", "résistance thermique", "fourgon", "van", "caravane", "1 euro", "électrique"],
   },
   paysage: {

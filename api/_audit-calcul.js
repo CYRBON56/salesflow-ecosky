@@ -6,10 +6,6 @@
 // Le résultat est toujours une FOURCHETTE et une ESTIMATION, jamais une garantie.
 import { PART_RMS } from "./_artisan-lib.js";
 
-// 22/12/2026 : Google Ads en stand-by (décision de Cyrille). On n'annonce pas de contacts Google tant que c'est le cas.
-// Repasser à false quand Google redémarre.
-export const GOOGLE_EN_PAUSE = true;
-
 export const HYPOTHESES = {
   prixHT: 150,
   partVisible: 0.6,        // part des recherches où l'annonce peut s'afficher
@@ -30,7 +26,7 @@ export function estimer({ recherches = null, cpc = null, population = null, indi
   const moy = ([a, b]) => (a + b) / 2;
   const facebookVaut = moy(H.coutFacebook) / d, googleVaut = prixClic / moy(H.contactGoogle);
   // Google seulement s'il ne coûte pas nettement plus cher par contact que Facebook
-  const budgetGoogle = !GOOGLE_EN_PAUSE && recherches && googleVaut <= facebookVaut * 1.3 ? Math.min(pub * H.partGoogleMax, recherches * H.partVisible * H.tauxClic * prixClic) : 0;
+  const budgetGoogle = recherches && googleVaut <= facebookVaut * 1.3 ? Math.min(pub * H.partGoogleMax, recherches * H.partVisible * H.tauxClic * prixClic) : 0;
   const clics = budgetGoogle / prixClic, reste = pub - budgetGoogle, f = facteurPopulation(population) * d;
   const g = H.contactGoogle.map((x) => clics * x), m = H.coutFacebook.map((x) => (reste / x) * f);
   const mini = Math.max(1, Math.round(g[0] + m[0])), maxi = Math.max(mini + 1, Math.round(g[1] + m[1]));
@@ -86,14 +82,17 @@ export function potentiel({ population, indice = null, rayon, parRayon = {}, con
     titre = "Potentiel limité : nous préférons vous le dire";
     texte = `${monde}${demande}. C'est peu pour une publicité.` + (elargir ? "" : " Même en élargissant, vous risquez de recevoir peu de demandes. Appelez Cyrille avant de dépenser quoi que ce soit.");
   }
-  if (niveau !== "limité" && recherches != null && recherches < 50) texte += " Peu de gens le cherchent sur Google : nous irons les trouver sur Facebook et Instagram.";
+  if (niveau !== "limité" && recherches != null && recherches < 50) texte += " Peu de gens le cherchent sur Google : nous irons surtout les trouver sur Facebook et Instagram.";
   return { niveau, titre, texte, elargir };
 }
 
 // Ce qu'on met en place, étape par étape
-export function plan({ metierNom, specialiteNom, ville, rayon }) {
+export function plan({ metierNom, specialiteNom, ville, rayon, partGoogle = 0 }) {
+  // Google seulement quand le calcul montre que ça vaut le coup avec 150 € ; sinon on le dit
+  const ou = partGoogle >= 15 ? "Sur Google, Facebook et Instagram" : "Sur Facebook et Instagram pour commencer";
+  const google = partGoogle >= 15 ? "" : " Google viendra ensuite, si votre budget augmente : pour ces travaux, il serait moins rentable avec 150 €.";
   return [
-    ["Une annonce près de chez vous", `Sur Facebook et Instagram, autour de ${ville}, dans un rayon de ${rayon} km. ${specialiteNom ? `Elle parle uniquement de ce que vous voulez développer : ${specialiteNom.charAt(0).toLowerCase() + specialiteNom.slice(1)}.` : `Elle parle de votre métier (${metierNom}). Le mieux est de choisir un seul type de travaux au départ.`}`],
+    ["Une annonce près de chez vous", `${ou}, autour de ${ville}, dans un rayon de ${rayon} km. ${specialiteNom ? `Elle parle uniquement de ce que vous voulez développer : ${specialiteNom.charAt(0).toLowerCase() + specialiteNom.slice(1)}.` : `Elle parle de votre métier (${metierNom}). Le mieux est de choisir un seul type de travaux au départ.`}${google}`],
     ["Des questions pour trier", "Quels travaux, quel délai, propriétaire ou non, dans votre zone ou non. Vous voyez tout de suite qui est sérieux."],
     ["Les demandes dans votre application", "Vous êtes prévenu par SMS. Chaque contact est noté chaud, tiède ou froid, pour savoir qui rappeler en premier."],
     ["Vous gardez la main", "Vous choisissez votre budget, et la publicité se coupe quand il est presque épuisé. Rien ne démarre sans vous."],
