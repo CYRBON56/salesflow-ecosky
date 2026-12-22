@@ -38,6 +38,7 @@ export const config = {
     "/api/pac-admin",
     "/api/laposte-test-token",
     "/api/google-ads-oauth",
+    "/api/qonto-oauth",
     "/api/google-ads-campagne",
   ],
 };
