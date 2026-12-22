@@ -1035,13 +1035,13 @@ export default async function handler(req, res) {
       const premiereDemande = !artisan.premier_appro_demande_le;
       await envoyerMail({
         to: EMAIL_RMS,
-        subject: `${premiereDemande ? "🆕 Premier a" : "A"}pprovisionnement demandé : ${artisan.entreprise}`,
+        subject: `⏳ ${artisan.entreprise} a ouvert la page de paiement (pas encore payé)`,
         html: (() => {
           const ht = Number(b.montant) || 0;
           const txt = ht > 0
             ? `${ht.toFixed(2)} € HT, soit ${(ht * 1.2).toFixed(2)} € TTC (TVA 20 % : ${(ht * 0.2).toFixed(2)} €)`
             : "montant libre";
-          return `<p><b>${esc(artisan.entreprise)}</b> a cliqué sur « Approvisionner » : ${esc(txt)}.${premiereDemande ? " <b>C'est sa première demande</b> — pensez à mettre ses annonces en ligne dès réception du paiement." : ""}</p>`;
+          return `<p><b>${esc(artisan.entreprise)}</b> a cliqué sur « Approvisionner » : ${esc(txt)}.${premiereDemande ? " <b>C'est sa première demande</b> — pensez à mettre ses annonces en ligne dès réception du paiement." : ""}</p><p>⚠️ <b>Ce n'est pas une confirmation de paiement.</b> Quand Qonto aura validé un paiement fait avec son lien, vous recevrez un autre mail : « 💶 … € crédités ».</p>`;
         })(),
       });
       if (premiereDemande) await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ premier_appro_demande_le: new Date().toISOString() }) });
