@@ -56,13 +56,35 @@
   .ok { color:var(--vert); font-weight:700; } .err { color:#b3261e; font-weight:600; }
   .lire { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
   .cadreVideo { position:relative; }
+  /* 22/12/2026 : vidéo d'accroche verticale en premier, visite de l'appli en dessous */
+  .accroche { position:relative; width:min(100%, 40vh, 340px); margin:0 auto; }
+  .accroche video { max-width:100%; aspect-ratio:9/16; border-radius:18px; }
+  .accroche .son { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); white-space:nowrap; background:#ffce2e; color:#091931; border:0; border-radius:30px; padding:12px 18px; font-size:16px; font-weight:800; box-shadow:0 4px 14px rgba(0,0,0,.3); cursor:pointer; }
+  .titreVisite { margin:16px 0 0; font-size:20px; text-align:center; }
+  .hidden { display:none !important; }
   .lire button { background:rgba(31,111,67,.92); color:#fff; border:0; border-radius:40px; padding:14px 22px; font-size:17px; font-weight:700; }
 </style>
 </head>
 <body>
 <div class="page">
+  <div class="accroche">
+    <video id="accroche" playsinline autoplay muted preload="auto" src="/videos/sans-pub.mp4" poster="/videos/sans-pub.jpg"></video>
+    <button type="button" class="son" id="son">🔊 Activer le son</button>
+  </div>
+  <a class="btn principal" id="btnAppli" href="/artisan.html">Ouvrir mon application</a>
+  <form id="inscr" class="inscr" style="display:none">
+    <b style="font-size:19px">Créer mon application</b>
+    <span class="detailI">Votre SIRET suffit : nous retrouvons votre entreprise et nous préparons tout.</span>
+    <input id="siret" inputmode="numeric" autocomplete="off" placeholder="Numéro SIRET (14 chiffres)" required>
+    <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="Votre portable : 06 12 34 56 78" required>
+    <button class="btn principal" type="submit" id="go">Créer mon application</button>
+    <span class="detailI" style="font-size:12px">Application devis offerte 30 jours, puis 19,90 € HT/mois, sans engagement. Vos annonces ne démarrent que lorsque vous choisissez votre budget. Le lien de votre application vous est envoyé par SMS (STOP pour ne plus recevoir de messages).</span>
+    <div id="retour"></div>
+  </form>
+  <a class="btn second" href="tel:+33645688394">📞 Appeler Cyrille</a>
+  <h2 class="titreVisite">L'application en détail</h2>
   <div class="etapes" id="etapes"></div>
-  <div class="ecran" id="ecran">
+  <div class="ecran" id="ecran" style="flex:none;height:380px">
     <!-- 1. L'application -->
     <div class="vue on" data-l="Votre application">
       <h3 id="nomAppli">Mon espace contacts</h3>
@@ -118,20 +140,9 @@
     <div class="legende" id="legende">Votre application</div>
   </div>
   <div class="cadreVideo">
-    <video id="video" playsinline controls preload="metadata" src="/videos/visite-skyeco.mp4" poster="/videos/visite-skyeco.jpg"></video>
+    <video id="video" playsinline controls preload="none" src="/videos/visite-skyeco.mp4" poster="/videos/visite-skyeco.jpg"></video>
     <div class="lire" id="lire"><button type="button">▶ Voir comment ça marche</button></div>
   </div>
-  <a class="btn principal" id="btnAppli" href="/artisan.html">Ouvrir mon application</a>
-  <form id="inscr" class="inscr" style="display:none">
-    <b style="font-size:19px">Créer mon application</b>
-    <span class="detailI">Votre SIRET suffit : nous retrouvons votre entreprise et nous préparons tout.</span>
-    <input id="siret" inputmode="numeric" autocomplete="off" placeholder="Numéro SIRET (14 chiffres)" required>
-    <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="Votre portable : 06 12 34 56 78" required>
-    <button class="btn principal" type="submit" id="go">Créer mon application</button>
-    <span class="detailI" style="font-size:12px">Application devis offerte 30 jours, puis 19,90 € HT/mois, sans engagement. Vos annonces ne démarrent que lorsque vous choisissez votre budget. Le lien de votre application vous est envoyé par SMS (STOP pour ne plus recevoir de messages).</span>
-    <div id="retour"></div>
-  </form>
-  <a class="btn second" href="tel:+33645688394">📞 Appeler Cyrille</a>
 </div>
 <script>
 function $(id) { return document.getElementById(id); }
@@ -160,12 +171,20 @@ $("video").addEventListener("timeupdate", function () {
   montrer(n);
 });
 var videoVueEnvoyee = false;
+// « Vidéo lancée » dans le suivi = la personne a mis le son ou lancé une vidéo, pas le démarrage automatique muet.
+function videoLancee() {
+  if (videoVueEnvoyee || !token || q.get("apercu") === "1") return;
+  videoVueEnvoyee = true;
+  fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invitation_video", token: token }) }).catch(function () {});
+}
+var accroche = $("accroche");
+function avecSon() { $("son").classList.add("hidden"); accroche.muted = false; accroche.controls = true; accroche.currentTime = 0; $("video").pause(); accroche.play().catch(function () {}); videoLancee(); }
+$("son").onclick = avecSon;
+accroche.onclick = function () { if (accroche.muted && !accroche.controls) avecSon(); };
+var essai = accroche.play(); if (essai && essai.catch) essai.catch(function () { $("son").textContent = "▶ Lire la vidéo"; });
 $("video").addEventListener("play", function () {
   $("lire").classList.add("hidden"); $("lire").style.display = "none";
-  if (!videoVueEnvoyee && token && q.get("apercu") !== "1") {
-    videoVueEnvoyee = true;
-    fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invitation_video", token: token }) }).catch(function () {});
-  }
+  accroche.pause(); videoLancee();
 });
 $("lire").onclick = function () { $("video").play(); };
 var INSCRIPTION = !token && (/inscription/.test(location.pathname) || q.get("mode") === "inscription");
