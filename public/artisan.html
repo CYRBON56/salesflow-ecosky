@@ -361,6 +361,15 @@
       <div id="coachPub" style="margin-top:12px"></div>
     </div>
     <div class="card">
+      <h2>💡 Mes idées marketing</h2>
+      <p class="detail" style="font-size:14px;margin-bottom:12px">Trois outils pour vous faire connaître. Rien n'est publié sans vous : vous relisez, vous corrigez, vous décidez.</p>
+      <button class="big sec" style="margin-bottom:8px" data-atelier="accroches">📣 Trouver des idées de pub</button>
+      <button class="big sec" style="margin-bottom:8px" data-atelier="vitrine">✍️ Améliorer les textes de mon site</button>
+      <label style="margin:8px 0">Une hésitation ? Posez votre question à 3 conseillers<textarea id="atQuestion" maxlength="500" placeholder="Ex. : est-ce que je dois baisser mes prix cet hiver ?"></textarea></label>
+      <button class="big sec" data-atelier="conseil">🧠 Demander conseil</button>
+      <div id="atelier" style="margin-top:12px" aria-live="polite"></div>
+    </div>
+    <div class="card">
       <h2>🌐 Ma vitrine (30 derniers jours)</h2>
       <div id="statsVitrine" class="detail">Chargement…</div>
     </div>
@@ -1399,6 +1408,10 @@ function afficherCoachPub(j) {
   var c = j.coach || {}, h = "";
   var coul = c.score >= 75 ? "#1f7a3f" : c.score >= 50 ? "#c77d00" : "#b3261e";
   h += '<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><div style="min-width:64px;height:64px;border-radius:50%;border:5px solid ' + coul + ';display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px">' + c.score + '</div><p style="margin:0;font-size:15px">' + esc(c.resume) + '</p></div>';
+  // 22/12/2026 : une décision claire, et ce qui manque pour être sûr
+  var DEC = { ATTENDRE: ["⏳ Ne rien changer pour l'instant", "#eef3fb"], CORRIGER: ["🔧 Un point à corriger", "#fdeceb"], TESTER: ["🧪 Une idée à tester", "#eef7f0"], VERIFIER: ["🔎 À vérifier d'abord", "#fff6e5"] };
+  if (c.decision && DEC[c.decision.type]) h += '<div style="background:' + DEC[c.decision.type][1] + ';border-radius:12px;padding:12px;margin:10px 0"><b>' + DEC[c.decision.type][0] + '</b><br><span style="font-size:14px">' + esc(c.decision.pourquoi) + '</span></div>';
+  if ((c.manque || []).length) h += '<p class="detail"><b>Ce qui manque au coach pour être plus sûr :</b> ' + c.manque.map(esc).join(" · ") + '</p>';
   if (c.objectif) h += '<div style="background:#eef7f0;border-radius:12px;padding:12px;margin:10px 0"><b>🎯 Objectif pour 150 € par mois :</b> ' + esc(c.objectif.demandes) + ' demandes de devis, soit ' + esc(c.objectif.cout_par_demande) + ' par demande.<br><span class="detail">' + esc(c.objectif.explication) + '</span></div>';
   if (c.repartition) h += '<p style="margin:10px 0 4px"><b>Répartition conseillée du budget</b></p><div style="display:flex;height:26px;border-radius:8px;overflow:hidden;font-size:13px;font-weight:700;color:#fff"><div style="width:' + c.repartition.google + '%;background:#1a73e8;display:flex;align-items:center;justify-content:center">Google ' + c.repartition.google + ' %</div><div style="width:' + c.repartition.meta + '%;background:#0866ff99;background:#7b3fe4;display:flex;align-items:center;justify-content:center">Facebook ' + c.repartition.meta + ' %</div></div><p class="detail" style="margin-top:4px">' + esc(c.repartition.pourquoi) + '</p>';
   if ((c.actions || []).length) {
@@ -1457,6 +1470,53 @@ async function lancerCoachPub(actualiser) {
   } catch (e) { $("coachPub").innerHTML = '<p class="err">Analyse impossible pour le moment, réessayez plus tard.</p>'; $("btnCoachPub").disabled = false; }
 }
 $("btnCoachPub").onclick = function () { lancerCoachPub(false); };
+
+// ---------- Mes idées marketing (22/12/2026) ----------
+function bloc(titre, corps) { return '<div style="background:#f5f6f3;border-radius:12px;padding:12px;margin-bottom:10px;font-size:15px"><b>' + titre + '</b><div style="margin-top:4px;white-space:pre-line">' + corps + '</div></div>'; }
+function afficherAtelier(outil, r, reste) {
+  var h = "";
+  if (outil === "accroches") {
+    S.idees = r.idees;
+    h = r.idees.map(function (i, n) { return bloc(esc(i.angle), esc(i.texte) + "\n<b>Titre :</b> " + esc(i.titre) + (i.photo ? "\n<b>📷 À photographier :</b> " + esc(i.photo) : "") + (i.video ? "\n<b>🎬 En vidéo :</b> " + esc(i.video) : "") + '<div><button class="sec" style="margin-top:8px;font-size:14px" data-copier="' + n + '">Copier le texte</button></div>'); }).join("") +
+      (r.a_tester ? bloc("🧪 Par laquelle commencer", esc(r.a_tester)) : "") + '<p class="detail">Pour l\'utiliser : copiez le texte, puis collez-le dans votre annonce Facebook, onglet « Annonce ».</p>';
+  } else if (outil === "vitrine") {
+    var ex = (S.vitrine && S.vitrine.textes) || {};
+    h = '<p class="detail" style="margin-bottom:8px">Corrigez ce que vous voulez. Vérifiez que tout est vrai avant de mettre en ligne. Une case vide garde le texte d\'origine.</p>' +
+      '<label>Titre<input id="atTitre" maxlength="70" value="' + esc(r.titre || ex.titre || "") + '"></label><label>Sous-titre<textarea id="atSous" maxlength="160">' + esc(r.sous_titre || ex.sous_titre || "") + '</textarea></label><label>Présentation<textarea id="atPres" maxlength="600" style="min-height:140px">' + esc(r.presentation || ex.presentation || "") + '</textarea></label>' +
+      '<button class="big" id="atPublier">Mettre ces textes sur mon site</button><button class="big sec" id="atOrigine" style="margin-top:8px">Remettre les textes d\'origine</button><div id="atMsg"></div>' +
+      (r.manque.length ? '<div style="margin-top:12px">' + bloc("Pour convaincre encore plus, si c'est vrai :", r.manque.map(function (x) { return "• " + esc(x); }).join("\n")) + '</div>' : "");
+  } else {
+    var ic = { "Le vendeur": "💼", "Le prudent": "🛡️", "Le client": "🏠" };
+    h = r.avis.map(function (a) { return bloc((ic[a.qui] || "💬") + " " + esc(a.qui), esc(a.texte)); }).join("") + (r.desaccord ? bloc("⚖️ Là où ils ne sont pas d'accord", esc(r.desaccord)) : "") +
+      '<div style="background:#eef7f0;border-radius:12px;padding:12px;margin-bottom:10px;font-size:15px"><b>✅ Notre conseil</b><p style="margin:4px 0">' + esc(r.recommandation) + '</p>' + (r.etapes.length ? '<ol style="padding-left:20px">' + r.etapes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ol>' : "") + (r.alerte ? '<p style="margin-top:6px"><b>⚠️ Changez d\'avis si :</b> ' + esc(r.alerte) + '</p>' : "") + '</div><p class="detail">Conseils donnés par une IA : la décision reste la vôtre.</p>';
+  }
+  $("atelier").innerHTML = h + '<p class="detail">Encore ' + reste + ' demande' + (reste > 1 ? "s" : "") + ' possible' + (reste > 1 ? "s" : "") + ' aujourd\'hui pour cet outil.</p>';
+  if (outil === "vitrine") {
+    var env = async function (t, ok) {
+      $("atPublier").disabled = $("atOrigine").disabled = true;
+      try { var j = await api("vitrine_textes", t);
+        $("atMsg").innerHTML = j.ok ? '<p class="ok">' + ok + ' <a href="' + $("lienVitrine2").href + '">Voir mon site</a></p>' : '<p class="err">' + esc(j.erreur || "Enregistrement impossible.") + '</p>';
+        if (j.ok && S.vitrine) S.vitrine.textes = j.textes;
+      } catch (e) { $("atMsg").innerHTML = '<p class="err">Enregistrement impossible, réessayez.</p>'; }
+      $("atPublier").disabled = $("atOrigine").disabled = false;
+    };
+    $("atPublier").onclick = function () { env({ titre: $("atTitre").value, sous_titre: $("atSous").value, presentation: $("atPres").value }, "C'est en ligne."); };
+    $("atOrigine").onclick = function () { env({}, "Textes d'origine remis."); };
+  }
+}
+document.addEventListener("click", async function (e) {
+  var c = e.target.closest("[data-copier]");
+  if (c) { var i = S.idees[Number(c.dataset.copier)]; try { await navigator.clipboard.writeText(i.texte); c.textContent = "Copié ✓"; } catch (x) { c.textContent = "Appuyez longuement sur le texte pour le copier"; } return; }
+  var b = e.target.closest("[data-atelier]"); if (!b) return;
+  var outil = b.dataset.atelier, q = $("atQuestion").value.trim(), tous = document.querySelectorAll("[data-atelier]");
+  if (outil === "conseil" && q.length < 10) { $("atelier").innerHTML = '<p class="err">Écrivez votre question en une phrase.</p>'; return; }
+  tous.forEach(function (x) { x.disabled = true; });
+  $("atelier").innerHTML = '<p class="detail">L\'IA réfléchit à votre cas… (30 secondes environ)</p>';
+  try { var j = await api("atelier", { outil: outil, question: q });
+    if (j.ok) afficherAtelier(outil, j.resultat, j.reste); else $("atelier").innerHTML = '<p class="err">' + esc(j.erreur || "Impossible pour le moment.") + '</p>';
+  } catch (x) { $("atelier").innerHTML = '<p class="err">Impossible pour le moment, réessayez plus tard.</p>'; }
+  tous.forEach(function (x) { x.disabled = false; });
+});
 
 // 17/12/2026 : compteur de la vitrine
 async function chargerStatsVitrine() {

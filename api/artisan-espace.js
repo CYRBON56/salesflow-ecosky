@@ -8,6 +8,7 @@ import { annoncesMeta, annonceDeLaCampagne, statutAnnonceMeta, modifierAnnonceMe
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
 import { analyseCoach } from "./_coach.js";
 import { auditPub } from "./_coach-pub.js";
+import { lancerAtelier, OUTILS, MAX_PAR_JOUR } from "./_atelier.js";
 import { ajouterMotsCles, pauserMotsCles, horairesDiffusion } from "./_google-ads.js";
 import { GRILLES, grillePourMetier } from "./_prix-metiers.js";
 
@@ -348,7 +349,7 @@ async function vitrineInfo(req, res, b) {
   if (apercu && (!b.token || b.token !== a.invitation_token)) return res.status(404).json({ ok: false });
   return res.json({ ok: true, apercu, entreprise: a.entreprise, telephone: a.telephone || "", ville: a.zone || "",
     metier: (a.metiers || [])[0] || "renovation", logo: a.logo || "", siret: a.siret || "", rayon_km: a.rayon_km || 30,
-    fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], carrousel: (a.vitrine && a.vitrine.carrousel) || [], site: (a.vitrine && a.vitrine.site) || (a.avis_google && a.avis_google.trouve && !/vercel\.app|skyeco/.test(a.avis_google.site || "") && a.avis_google.site) || "",
+    textes: (a.vitrine && a.vitrine.textes) || null, fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], carrousel: (a.vitrine && a.vitrine.carrousel) || [], site: (a.vitrine && a.vitrine.site) || (a.avis_google && a.avis_google.trouve && !/vercel\.app|skyeco/.test(a.avis_google.site || "") && a.avis_google.site) || "",
     avis: a.avis_google && a.avis_google.trouve && a.avis_google.nb > 0 && a.avis_google.note >= 4 ? { note: a.avis_google.note, nb: a.avis_google.nb, url: a.avis_google.url, extraits: (a.avis_google.extraits || []).slice(0, 3) } : null });
 }
 
@@ -504,7 +505,7 @@ export default async function handler(req, res) {
         v.site = site || null;
       }
       await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ vitrine: v }) });
-      return res.json({ ok: true, vitrine: { site: v.site || "", a_fond: !!v.fond, photos: v.photos || [] } });
+      return res.json({ ok: true, vitrine: { textes: v.textes || null, site: v.site || "", a_fond: !!v.fond, photos: v.photos || [] } });
     }
 
     if (b.action === "contact_ajouter") {
@@ -616,6 +617,36 @@ export default async function handler(req, res) {
     }
 
     if (b.action === "vitrine_stats") return res.json({ ok: true, stats: await statsVitrine(id, 30) });
+
+    if (b.action === "atelier") {
+      // 22/12/2026 : « Mes idées marketing » (accroches, textes du site, conseil) — 3 par outil et par 24 h
+      if (!OUTILS.includes(b.outil)) return res.status(400).json({ ok: false, erreur: "Outil inconnu." });
+      const question = String(b.question || "").trim().slice(0, 500);
+      if (b.outil === "conseil" && question.length < 10) return res.status(400).json({ ok: false, erreur: "Écrivez votre question en une phrase." });
+      const type = "atelier_" + b.outil, faits = await nbEssais(type, id, 1440);
+      if (faits >= MAX_PAR_JOUR) return res.json({ ok: false, erreur: `Vous avez déjà fait ${MAX_PAR_JOUR} demandes en 24 heures pour cet outil. Revenez demain.` });
+      await noterEssai(type, id); // compté avant l'appel : évite les doubles clics
+      try {
+        let opt = {};
+        if (b.outil === "conseil") {
+          const { contacts, pub } = await charger();
+          const debut = Date.now() - 30 * 86400000;
+          opt = { question, chiffres: { clics: pub.clics, cout: affiche(pub.cout) }, demandes: contacts.filter((c) => new Date(c.created_at).getTime() >= debut).length };
+        }
+        return res.json({ ok: true, resultat: await lancerAtelier(artisan, b.outil, opt), reste: MAX_PAR_JOUR - faits - 1 });
+      } catch (e) { console.error("atelier", b.outil, e.message); return res.status(502).json({ ok: false, erreur: "L'IA n'a pas pu répondre, réessayez dans quelques minutes." }); }
+    }
+
+    if (b.action === "vitrine_textes") {
+      // 22/12/2026 : l'artisan relit, corrige puis met lui-même ses textes en ligne (vide = texte d'origine)
+      const lire = (x, n) => [...String(x || "").replace(/\s+/g, " ").trim()].slice(0, n).join("");
+      const t = { titre: lire(b.titre, 70), sous_titre: lire(b.sous_titre, 160), presentation: lire(b.presentation, 600) };
+      const rows = await sb(`artisans_clients?id=eq.${id}&select=vitrine`);
+      const v = (rows && rows[0] && rows[0].vitrine) || {};
+      v.textes = t.titre || t.sous_titre || t.presentation ? t : null;
+      await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ vitrine: v }) });
+      return res.json({ ok: true, textes: v.textes });
+    }
 
     if (b.action === "coach_pub") {
       // 17/12/2026 : coach pub (expert Google + Meta) — refait au plus une fois par 24 h, gardé 7 jours
@@ -1041,7 +1072,7 @@ export default async function handler(req, res) {
     const { code_acces, fond, coach, coach_pub, logo, vitrine, kbis_path, ...infos } = artisan;
     infos.kbis_recu = !!kbis_path; // 19/12/2026 : Kbis demandé à l'activation de l'assistant
     infos.avis = artisan.avis_google && artisan.avis_google.trouve && artisan.avis_google.nb > 0 ? { note: artisan.avis_google.note, nb: artisan.avis_google.nb, url: artisan.avis_google.url } : null;
-    infos.vitrine = { site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
+    infos.vitrine = { textes: (vitrine && vitrine.textes) || null, site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.a_un_logo = !!logo;
     infos.logo = logo || null; // affiché en haut à gauche de l'appli
     infos.abonnement = await etatAbonnement(artisan);

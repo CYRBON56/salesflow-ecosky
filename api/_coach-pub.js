@@ -61,11 +61,18 @@ RÉPARTITION ET OBJECTIF
 - Si les données réelles de la campagne sont fournies, fais un vrai audit : ce qui marche, ce qui gaspille, quoi couper, quoi renforcer, avec les chiffres.
 - Tiens compte de l'ancienneté de la campagne (google_premier_jour_diffusion, aujourdhui) : avant 7 jours de diffusion, les chiffres sont trop faibles pour conclure, dis-le et ne déclare pas d'échec. Les chiffres Meta fournis couvrent toute la vie des annonces.
 - N'invente AUCUN fait sur l'artisan (années d'expérience, adresse, engins, délais garantis, labels) : utilise seulement les données fournies ou ce que tu as trouvé sur le web à son sujet ; sinon écris des textes sans ces affirmations.
+LIRE LES CHIFFRES SANS SE TROMPER
+- Peu de données ne prouve rien : zéro demande après 5 ou 10 clics est normal ; n'accuse un mot-clé qu'à partir d'environ 30 clics, une annonce Facebook qu'après avoir dépensé environ 3 fois le coût visé par demande. Exception : un mot-clé hors sujet se coupe tout de suite.
+- Google cache une partie des recherches tapées : la liste fournie est un échantillon, dis-le si tu t'appuies dessus.
+- Regarde dans cet ordre : la dépense, les clics, les demandes, l'annonce qui s'use, la vitrine, puis le comptage. Une cause en haut explique souvent ce qui va mal en bas.
+- Ne conseille pas d'augmenter le budget de plus de 20 % d'un coup. Ne coupe pas la seule annonce qui tourne sans remplaçante.
+- Termine par UNE SEULE décision : "ATTENDRE" (trop tôt ou variation normale), "CORRIGER" (problème précis et connu), "TESTER" (une idée à essayer, avec le chiffre à regarder et la date du bilan) ou "VERIFIER" (chiffres incohérents ou absents ; elle passe avant les autres).
+- Dans "manque", cite les informations absentes qui changeraient ton avis. N'estime jamais un chiffre absent.
 Tu peux faire 2 ou 3 recherches web pour voir les annonces et les prix des concurrents du secteur.
 
 Écris en français simple, vouvoiement, phrases courtes, aucun jargon sans explication.
 Après tes éventuelles recherches web, n'écris AUCUN texte d'analyse : réponds UNIQUEMENT par le JSON entre <json> et </json> (tout ton audit va dans ses champs) :
-{"score":72,"resume":"2-3 phrases","objectif":{"budget":150,"demandes":"6 à 10","cout_par_demande":"15 à 25 €","explication":""},
+{"score":72,"resume":"2-3 phrases","decision":{"type":"TESTER","pourquoi":"1-2 phrases"},"manque":["information absente"],"objectif":{"budget":150,"demandes":"6 à 10","cout_par_demande":"15 à 25 €","explication":""},
 "repartition":{"google":40,"meta":60,"pourquoi":""},
 "mots_cles":[{"texte":"terrassement plérin","type":"PHRASE","recherches":90,"cpc":2.1,"pourquoi":""}],
 "exclure":["tuto","emploi"],
@@ -85,6 +92,26 @@ CHAQUE ACTION a un "type" qui permet de l'appliquer automatiquement d'un clic. T
 - "info" : conseil que l'artisan doit faire lui-même (rappeler vite, avis Google, budget, formulaire instantané à créer…) → {}
 N'utilise pas d'autre type. Pour une campagne pas encore en ligne, n'utilise que mots_cles, exclure, rayon, annonce_google, texte_meta (sans id) et info.`;
 
+// 22/12/2026 : garde-fou — on ne coupe pas d'un clic une annonce ou un bon mot-clé jugé sur trop peu de données
+export const DECISIONS = ["ATTENDRE", "CORRIGER", "TESTER", "VERIFIER"];
+export const CLICS_MIN = 30, DEPENSE_MIN_META = 30;
+export function pauseJustifiee(action, donnees, metiers) {
+  const p = action.params || {};
+  if (action.type === "pause_annonce_meta") {
+    const a = (donnees.meta_annonces || []).find((x) => String(x.id) === String(p.id));
+    return !!a && Number(a.depense_euros) >= DEPENSE_MIN_META;
+  }
+  if (action.type === "pause_mots_cles") {
+    p.mots = (Array.isArray(p.mots) ? p.mots : []).filter((m) => {
+      const texte = String(m?.texte || m || "").toLowerCase();
+      if (classer(texte, metiers).note !== "bonne") return true; // hors sujet ou trop vague : on peut couper tout de suite
+      const k = (donnees.google_mots_cles || []).filter((x) => String(x.texte).toLowerCase() === texte);
+      return k.reduce((n, x) => n + (Number(x.clics) || 0), 0) >= CLICS_MIN;
+    });
+    return p.mots.length > 0;
+  }
+  return true;
+}
 export const TYPES = ["mots_cles", "exclure", "pause_mots_cles", "rayon", "horaires", "annonce_google", "pause_annonce_meta", "texte_meta", "info"];
 function nombre(x) { const n = Number(x); return Number.isFinite(n) ? n : null; }
 
@@ -156,6 +183,8 @@ export async function auditPub(artisan) {
     date: new Date().toISOString(), en_ligne: enLigne,
     score: Math.max(0, Math.min(100, Math.round(nombre(o.score) ?? 50))),
     resume: court(o.resume, 1000),
+    decision: DECISIONS.includes(o.decision?.type) ? { type: o.decision.type, pourquoi: court(o.decision.pourquoi, 400) } : null,
+    manque: (Array.isArray(o.manque) ? o.manque : []).slice(0, 5).map((x) => court(x, 200)).filter(Boolean),
     objectif: { budget: 150, demandes: court(o.objectif?.demandes, 80), cout_par_demande: court(o.objectif?.cout_par_demande, 60), explication: court(o.objectif?.explication, 1500) },
     repartition: { google: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.google) ?? 50))), meta: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.meta) ?? 50))), pourquoi: court(o.repartition?.pourquoi, 1000) },
     mots_cles: (o.mots_cles || []).slice(0, 25).map((k) => ({ texte: court(k.texte, 80).toLowerCase(), type: k.type === "EXACT" ? "EXACT" : "PHRASE", recherches: nombre(k.recherches), cpc: nombre(k.cpc), pourquoi: court(k.pourquoi, 300) })).filter((k) => k.texte && classer(k.texte, artisan.metiers).note === "bonne"),
@@ -164,6 +193,6 @@ export async function auditPub(artisan) {
     descriptions: (o.descriptions || []).map((x) => String(x)).filter((x) => [...x].length <= 90).slice(0, 4),
     meta: { texte: court(o.meta?.texte, 800), titre: court(o.meta?.titre, 40), format: court(o.meta?.format, 60), ciblage: court(o.meta?.ciblage, 900) },
     actions: (o.actions || []).slice(0, 10).map((a) => ({ titre: court(a.titre, 120), detail: court(a.detail, 900), priorite: [1, 2, 3].includes(a.priorite) ? a.priorite : 2,
-      type: TYPES.includes(a.type) ? a.type : "info", params: a.params && typeof a.params === "object" ? a.params : {} })),
+      type: TYPES.includes(a.type) ? a.type : "info", params: a.params && typeof a.params === "object" ? a.params : {} })).filter((a) => pauseJustifiee(a, donnees, artisan.metiers)),
   };
 }

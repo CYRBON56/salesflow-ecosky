@@ -136,6 +136,7 @@
   <div id="blocAvis" class="hidden"><h2>Ce que disent nos clients</h2><p class="intro" id="avisIntro"></p><div class="avisListe" id="avisListe"></div></div>
 
   <h2>Pourquoi nous choisir</h2>
+  <p class="intro hidden" id="presentation"></p>
   <div class="atouts">
     <div class="atout">🤝 Un seul interlocuteur, du devis à la fin du chantier</div>
     <div class="atout">📄 Devis clair et détaillé, sans surprise</div>
@@ -273,6 +274,11 @@ function choisir(service) {
   $("titre").textContent = m.titre + (ville ? " " + aVille(ville) + " et alentours" : "");
   $("humour").textContent = "😉 N'ayez pas peur de demander un devis : " + m.humour.charAt(0).toLowerCase() + m.humour.slice(1);
   $("sousTitre").textContent = m.accroche + ". Un artisan de confiance près de chez vous.";
+  // 22/12/2026 : textes validés par l'artisan (« Mes idées marketing »)
+  var tx = a.textes || {};
+  if (tx.titre) $("titre").textContent = tx.titre;
+  if (tx.sous_titre) $("sousTitre").textContent = tx.sous_titre;
+  if (tx.presentation) { $("presentation").textContent = tx.presentation; $("presentation").classList.remove("hidden"); }
   if (a.avis && a.avis.note) {
     var n = Number(a.avis.note), pleines = Math.round(n);
     var av = $("avis"); av.href = /^https:\/\//.test(a.avis.url || "") ? a.avis.url : "#";
