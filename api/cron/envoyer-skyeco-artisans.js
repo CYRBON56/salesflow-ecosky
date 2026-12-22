@@ -26,6 +26,7 @@ const TAILLE_LOT = 100; // max accepté par l'API batch de Resend
 const EXPEDITEUR = process.env.RESEND_FROM_EMAIL;
 const EMAIL_RMS = process.env.EMAIL_RMS || process.env.OWNER_EMAIL || 'infos@ecosky.fr';
 const LIEN_INSCRIPTION = 'https://www.skyeco.fr/inscription?utm_source=mail';
+const IMAGE_VIDEO = 'https://www.skyeco.fr/signature/video-audit.jpg';
 const PHOTO_CYRILLE = 'https://skyeco.fr/signature/cyrille-bon.jpg';
 
 const supabase = createClient(
@@ -116,16 +117,20 @@ export default async function handler(req, res) {
 }
 
 function construireEmail(c) {
-  // 22/12/2026 : nouveau texte validé par Cyrille (plus de promesse « garantie »)
+  // 22/12/2026 (soir) : l'audit gratuit et la nouvelle vidéo en accroche, à la demande de Cyrille. Estimation, jamais de promesse.
   const sujet = 'Comment trouver des chantiers en 2027 ?';
 
   const texte = `Bonjour,
 
 Une semaine sans chantier, c'est le camion, le local, l'assurance et les salaires à payer quand même. Souvent plus de 1 000 €.
 
-Je suis artisan depuis 20 ans. J'ai créé Skyeco pour aider les artisans à trouver des clients près de chez eux : vos annonces sont préparées, vous choisissez votre zone et votre budget, et les demandes arrivent sur votre téléphone.
+Moi, c'est Cyrille. Je suis artisan depuis 20 ans et j'ai créé Skyeco pour aider les artisans à trouver des clients près de chez eux.
 
-Je vous explique tout en 1 minute : ${LIEN_INSCRIPTION}
+Je vous offre un audit gratuit : combien de contacts pouvez-vous espérer pour 150 € HT ?
+
+Vous donnez votre SIRET, votre ville et votre zone. On regarde combien de personnes cherchent votre métier autour de chez vous, et vous avez votre estimation tout de suite, sans engagement.
+
+Faire mon audit gratuit : ${LIEN_INSCRIPTION}
 
 Une question ? Appelez-moi au 06 45 68 83 94.
 
@@ -137,10 +142,14 @@ Vous ne voulez plus de mail de ma part ? Répondez STOP.`;
     <div style="font-family:Arial,sans-serif;font-size:15px;color:#222;line-height:1.55;max-width:560px">
       <p>Bonjour,</p>
       <p>Une semaine sans chantier, c'est le camion, le local, l'assurance et les salaires à payer quand même. Souvent plus de 1 000 €.</p>
-      <p>Je suis artisan depuis 20 ans. J'ai créé <strong>Skyeco</strong> pour aider les artisans à trouver des clients près de chez eux : vos annonces sont préparées, vous choisissez votre zone et votre budget, et les demandes arrivent sur votre téléphone.</p>
-      <p>Je vous explique tout en 1 minute :</p>
+      <p>Moi, c'est Cyrille. Je suis artisan depuis 20 ans et j'ai créé <strong>Skyeco</strong> pour aider les artisans à trouver des clients près de chez eux.</p>
+      <p>Je vous offre un <strong>audit gratuit</strong> : combien de contacts pouvez-vous espérer pour 150 € HT ?</p>
+      <p style="text-align:center;margin:20px 0">
+        <a href="${LIEN_INSCRIPTION}"><img src="${IMAGE_VIDEO}" alt="Voir la vidéo de Cyrille" width="280" height="311" style="display:inline-block;border:0;border-radius:12px"></a>
+      </p>
+      <p>Vous donnez votre SIRET, votre ville et votre zone. On regarde combien de personnes cherchent votre métier autour de chez vous, et vous avez votre estimation tout de suite, sans engagement.</p>
       <p style="text-align:center;margin:24px 0">
-        <a href="${LIEN_INSCRIPTION}" style="background:#1a7a4c;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold">Voir comment ça marche</a>
+        <a href="${LIEN_INSCRIPTION}" style="background:#1a7a4c;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold">Faire mon audit gratuit</a>
       </p>
       <p>Une question ? Appelez-moi au <strong>06 45 68 83 94</strong>.</p>
       <table cellpadding="0" cellspacing="0" border="0" style="margin:18px 0">

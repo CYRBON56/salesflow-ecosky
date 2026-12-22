@@ -14,8 +14,8 @@ function egal(a, b) {
 }
 
 export function texteInvitation(entreprise, token) {
-  // 22/12/2026 : texte validé par Cyrille, sans promesse « garantie »
-  return `Bonjour, Cyrille Bon, artisan depuis 20 ans et fondateur de Skyeco. Comment trouver des chantiers en 2027 ? J'ai préparé pour ${entreprise} un site et une appli pour recevoir des demandes près de chez vous. Tout en 1 minute : ${BASE}/inscription?i=${token} Numéro issu d'un annuaire pro. STOP pour ne plus recevoir de SMS.`;
+  // 22/12/2026 (soir) : l'audit gratuit en accroche, à la demande de Cyrille. Estimation, jamais de promesse.
+  return `Bonjour, Cyrille Bon, artisan depuis 20 ans et fondateur de Skyeco. Comment trouver des chantiers en 2027 ? Faites l'audit gratuit de ${entreprise} : combien de contacts possibles près de chez vous pour 150 € HT. Résultat tout de suite : ${BASE}/inscription?i=${token} Numéro issu d'un annuaire pro. STOP pour ne plus recevoir de SMS.`;
 }
 
 export default async function handler(req, res) {
