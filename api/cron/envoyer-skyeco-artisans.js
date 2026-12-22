@@ -2,9 +2,7 @@
 //
 // Campagne email "Skyeco Pro" aux artisans/commerçants (relance de la
 // campagne historique, qui tournait par SMS) : présentation de l'appli
-// Skyeco par Cyrille Bon lui-même, avec sa photo, vidéo + lien d'inscription,
-// promesse 5 à 8 contacts qualifiés garantis pour 150 € HT sur 95% du
-// territoire.
+// Skyeco par Cyrille Bon lui-même, avec sa photo, vidéo + lien d'inscription.
 //
 // Source : prospects_paysagiste (déjà équipée pour ça : email_envoye,
 // opt_out, bounced, lot_envoi...). On exclut aussi toute adresse déjà en
@@ -27,7 +25,7 @@ const PAR_JOUR = Number(process.env.ENVOI_PAR_JOUR || 1000);
 const TAILLE_LOT = 100; // max accepté par l'API batch de Resend
 const EXPEDITEUR = process.env.RESEND_FROM_EMAIL;
 const EMAIL_RMS = process.env.EMAIL_RMS || process.env.OWNER_EMAIL || 'infos@ecosky.fr';
-const LIEN_INSCRIPTION = 'https://www.skyeco.fr/inscription';
+const LIEN_INSCRIPTION = 'https://www.skyeco.fr/inscription?utm_source=mail';
 const PHOTO_CYRILLE = 'https://skyeco.fr/signature/cyrille-bon.jpg';
 
 const supabase = createClient(
@@ -118,61 +116,53 @@ export default async function handler(req, res) {
 }
 
 function construireEmail(c) {
-  const nom = c.nom_entreprise || 'Bonjour';
-  const ville = c.ville ? ` à ${escapeHtml(c.ville)}` : '';
-  const sujet = `Artisan comme vous, je vous donne 5 à 8 clients qualifiés par mois pour 150 € HT`;
+  // 22/12/2026 : nouveau texte validé par Cyrille (plus de promesse « garantie »)
+  const sujet = 'Comment trouver des chantiers en 2027 ?';
 
   const texte = `Bonjour,
 
-Je suis artisan moi-même (EcoSky by RMS, bâtiment/VRD). Pendant longtemps, j'ai payé des boîtes de marketing très cher pour des résultats décevants, voire carrément déficitaires.
+Une semaine sans chantier, c'est le camion, le local, l'assurance et les salaires à payer quand même. Souvent plus de 1 000 €.
 
-Depuis que l'IA est arrivée dans le commerce, j'ai pu développer mon propre outil : Skyeco. Pour moi, c'est le concept idéal pour un artisan : on n'engage pas son budget à l'aveugle, puisque le résultat est garanti.
+Je suis artisan depuis 20 ans. J'ai créé Skyeco pour aider les artisans à trouver des clients près de chez eux : vos annonces sont préparées, vous choisissez votre zone et votre budget, et les demandes arrivent sur votre téléphone.
 
-Concrètement, l'appli va chercher pour vous un maximum de prospects qualifiés dans votre secteur${c.ville ? ` (${c.ville})` : ''}, à vous ensuite de les transformer en clients.
+Je vous explique tout en 1 minute : ${LIEN_INSCRIPTION}
 
-Laissez-nous vous convaincre avec notre vidéo (2 minutes), vous ne serez pas déçu : ${LIEN_INSCRIPTION}
+Une question ? Appelez-moi au 06 45 68 83 94.
 
-La promesse : 5 à 8 contacts qualifiés garantis pour 150 € HT, sur 95 % du territoire.
+Cyrille Bon, fondateur de Skyeco
 
-Si vous préférez qu'on en parle de vive voix, appelez-moi directement au 06 45 68 83 94.
-
-Si vous ne souhaitez plus recevoir ce type de message, répondez simplement "STOP" à cet email.
-
-Cordialement,
-Cyrille Bon
-Fondateur de Skyeco, l'appli des artisans/commerçants`;
+Vous ne voulez plus de mail de ma part ? Répondez STOP.`;
 
   const html = `
     <div style="font-family:Arial,sans-serif;font-size:15px;color:#222;line-height:1.55;max-width:560px">
-      <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:18px">
+      <p>Bonjour,</p>
+      <p>Une semaine sans chantier, c'est le camion, le local, l'assurance et les salaires à payer quand même. Souvent plus de 1 000 €.</p>
+      <p>Je suis artisan depuis 20 ans. J'ai créé <strong>Skyeco</strong> pour aider les artisans à trouver des clients près de chez eux : vos annonces sont préparées, vous choisissez votre zone et votre budget, et les demandes arrivent sur votre téléphone.</p>
+      <p>Je vous explique tout en 1 minute :</p>
+      <p style="text-align:center;margin:24px 0">
+        <a href="${LIEN_INSCRIPTION}" style="background:#1a7a4c;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold">Voir comment ça marche</a>
+      </p>
+      <p>Une question ? Appelez-moi au <strong>06 45 68 83 94</strong>.</p>
+      <table cellpadding="0" cellspacing="0" border="0" style="margin:18px 0">
         <tr>
           <td style="padding-right:14px;vertical-align:middle">
             <img src="${PHOTO_CYRILLE}" alt="Cyrille Bon" width="72" height="88" style="display:block;border-radius:8px">
           </td>
           <td style="vertical-align:middle">
             <strong style="font-size:16px">Cyrille Bon</strong><br>
-            <span style="color:#555">Fondateur de Skyeco, l'appli des artisans/commerçants</span>
+            <span style="color:#555">Fondateur de Skyeco</span>
           </td>
         </tr>
       </table>
-
-      <p>Bonjour,</p>
-      <p>Je suis artisan moi-même (EcoSky by RMS, bâtiment/VRD). Pendant longtemps, j'ai payé des boîtes de marketing très cher pour des résultats décevants, voire carrément déficitaires.</p>
-      <p>Depuis que l'IA est arrivée dans le commerce, j'ai pu développer mon propre outil : <strong>Skyeco</strong>. Pour moi, c'est le concept idéal pour un artisan : on n'engage pas son budget à l'aveugle, puisque le résultat est garanti.</p>
-      <p>Concrètement, l'appli va chercher pour vous un maximum de prospects qualifiés dans votre secteur${ville}, à vous ensuite de les transformer en clients.</p>
-      <p>Laissez-nous vous convaincre avec notre vidéo (2 minutes), vous ne serez pas déçu :</p>
-      <p style="text-align:center;margin:24px 0">
-        <a href="${LIEN_INSCRIPTION}" style="background:#1a7a4c;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold">Voir la vidéo et s'inscrire</a>
-      </p>
-      <p><strong>La promesse : 5 à 8 contacts qualifiés garantis pour 150 € HT</strong>, sur 95 % du territoire.</p>
-      <p>Si vous préférez qu'on en parle de vive voix, appelez-moi directement au <strong>06 45 68 83 94</strong>.</p>
-      <p style="color:#777;font-size:13px">Si vous ne souhaitez plus recevoir ce type de message, répondez simplement "STOP" à cet email.</p>
-      <p>Cordialement,<br>Cyrille Bon<br>Fondateur de Skyeco, l'appli des artisans/commerçants</p>
+      <p style="color:#777;font-size:13px">Vous ne voulez plus de mail de ma part ? Répondez STOP.</p>
     </div>`;
 
   return {
     from: EXPEDITEUR,
     to: [c.email],
+    // Les réponses (dont les STOP) arrivent dans la boîte RMS
+    reply_to: EMAIL_RMS,
+    headers: { 'List-Unsubscribe': `<mailto:${EMAIL_RMS}?subject=STOP>` },
     subject: sujet,
     text: texte,
     html,
@@ -197,10 +187,4 @@ async function envoyerRecap(resultats) {
   } catch (e) {
     console.error('Erreur envoi récap Skyeco artisans:', e.message);
   }
-}
-
-function escapeHtml(s) {
-  return String(s || '').replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[c]));
 }
