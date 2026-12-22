@@ -81,10 +81,21 @@ async function entrepriseDe(p) {
   return { siren, entreprise: nomPropre(brut), ville: villePropre(e.siege?.libelle_commune || ""), cp: e.siege?.code_postal || "", metier: metierAPE(e.activite_principale || e.siege?.activite_principale, brut), rayon: 30 };
 }
 
+async function noterVisiteMail(id) {
+  const [pr] = await sb(`prospects_paysagiste?id=eq.${encodeURIComponent(id)}&select=email`) || [];
+  if (!pr?.email) return;
+  const [v] = await sb(`prospection_envois?email=eq.${encodeURIComponent(pr.email)}&campagne=eq.skyeco_pro_email&order=envoye_le.desc&limit=1&select=id,clic_le,nb_clics`) || [];
+  if (v) await sb(`prospection_envois?id=eq.${v.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ clic_le: v.clic_le || new Date().toISOString(), nb_clics: (v.nb_clics || 0) + 1 }) });
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store"); res.setHeader("X-Robots-Tag", "noindex");
   const p = req.method === "POST" ? (typeof req.body === "object" && req.body ? req.body : {}) : req.query || {};
   try {
+    if (p.action === "visite") { // clic depuis le mail de campagne
+      if (req.method === "POST" && /^[0-9a-f-]{36}$/i.test(p.e || "")) await noterVisiteMail(p.e).catch((x) => console.error("audit visite:", x.message));
+      return res.json({ ok: true });
+    }
     const ip = ipDe(req);
     if ((await nbEssais("audit", ip, 60)) >= 25) return res.status(429).json({ ok: false, erreur: "Trop d'essais, réessayez dans une heure." });
     await noterEssai("audit", ip);

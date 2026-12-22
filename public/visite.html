@@ -219,6 +219,8 @@ function videoLancee() {
   videoVueEnvoyee = true;
   fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invitation_video", token: token }) }).catch(function () {});
 }
+// Arrivée depuis le mail : on note la visite
+if (q.get("e")) fetch("/api/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "visite", e: q.get("e") }) }).catch(function () {});
 var accroche = $("accroche");
 function avecSon() { $("son").classList.add("hidden"); accroche.muted = false; accroche.controls = true; accroche.currentTime = 0; $("video").pause(); accroche.play().catch(function () {}); videoLancee(); }
 $("son").onclick = avecSon;

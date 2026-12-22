@@ -117,6 +117,8 @@ export default async function handler(req, res) {
 }
 
 function construireEmail(c) {
+  // Numéro du prospect dans le lien : la page signale la visite (api/audit.js, action « visite »)
+  const lien = `${LIEN_INSCRIPTION}&e=${encodeURIComponent(c.id)}`;
   // 22/12/2026 (soir) : l'audit gratuit et la nouvelle vidéo en accroche, à la demande de Cyrille. Estimation, jamais de promesse.
   const sujet = 'Comment trouver des chantiers en 2027 ?';
 
@@ -130,7 +132,7 @@ Je vous offre un audit gratuit : combien de contacts pouvez-vous espérer pour 1
 
 Vous donnez votre SIRET, votre ville et votre zone. On regarde combien de personnes cherchent votre métier autour de chez vous, et vous avez votre estimation tout de suite, sans engagement.
 
-Faire mon audit gratuit : ${LIEN_INSCRIPTION}
+Faire mon audit gratuit : ${lien}
 
 Une question ? Appelez-moi au 06 45 68 83 94.
 
@@ -145,11 +147,11 @@ Vous ne voulez plus de mail de ma part ? Répondez STOP.`;
       <p>Moi, c'est Cyrille. Je suis artisan depuis 20 ans et j'ai créé <strong>Skyeco</strong> pour aider les artisans à trouver des clients près de chez eux.</p>
       <p>Je vous offre un <strong>audit gratuit</strong> : combien de contacts pouvez-vous espérer pour 150 € HT ?</p>
       <p style="text-align:center;margin:20px 0">
-        <a href="${LIEN_INSCRIPTION}"><img src="${IMAGE_VIDEO}" alt="Voir la vidéo de Cyrille" width="280" height="311" style="display:inline-block;border:0;border-radius:12px"></a>
+        <a href="${lien}"><img src="${IMAGE_VIDEO}" alt="Voir la vidéo de Cyrille" width="280" height="311" style="display:inline-block;border:0;border-radius:12px"></a>
       </p>
       <p>Vous donnez votre SIRET, votre ville et votre zone. On regarde combien de personnes cherchent votre métier autour de chez vous, et vous avez votre estimation tout de suite, sans engagement.</p>
       <p style="text-align:center;margin:24px 0">
-        <a href="${LIEN_INSCRIPTION}" style="background:#1a7a4c;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold">Faire mon audit gratuit</a>
+        <a href="${lien}" style="background:#1a7a4c;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold">Faire mon audit gratuit</a>
       </p>
       <p>Une question ? Appelez-moi au <strong>06 45 68 83 94</strong>.</p>
       <table cellpadding="0" cellspacing="0" border="0" style="margin:18px 0">
@@ -180,6 +182,14 @@ Vous ne voulez plus de mail de ma part ? Répondez STOP.`;
 
 async function envoyerRecap(resultats) {
   try {
+    // Suivi depuis le texte « audit gratuit » (23/12/2026)
+    const DEBUT = '2026-12-23T00:00:00Z';
+    const compter = async (q) => { const { count, error } = await q; return error ? '?' : count; };
+    const [envois, visites, audits] = await Promise.all([
+      compter(supabase.from('prospection_envois').select('id', { count: 'exact', head: true }).eq('campagne', CAMPAGNE).gte('envoye_le', DEBUT)),
+      compter(supabase.from('prospection_envois').select('id', { count: 'exact', head: true }).eq('campagne', CAMPAGNE).gte('envoye_le', DEBUT).not('clic_le', 'is', null)),
+      compter(supabase.from('audits_artisans').select('id', { count: 'exact', head: true }).eq('source', 'mail').gte('created_at', DEBUT)),
+    ]);
     await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -190,7 +200,7 @@ async function envoyerRecap(resultats) {
         from: EXPEDITEUR,
         to: [EMAIL_RMS],
         subject: `📧 Campagne Skyeco artisans : ${resultats.envoyes} mails envoyés`,
-        text: `Campagne email Skyeco artisans (prospects_paysagiste) :\n\n${resultats.envoyes} envoyés\n${resultats.erreurs} erreurs\n${resultats.eligibles} éligibles traités au total.`,
+        text: `Campagne email Skyeco artisans (prospects_paysagiste) :\n\n${resultats.envoyes} envoyés\n${resultats.erreurs} erreurs\n${resultats.eligibles} éligibles traités au total.\n\nDepuis le mail « audit gratuit » (23 décembre) :\n${envois} mails envoyés\n${visites} artisans ont ouvert la page\n${audits} audits faits depuis le mail`,
       }),
     });
   } catch (e) {
