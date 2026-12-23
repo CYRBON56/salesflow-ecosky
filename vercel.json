@@ -71,6 +71,10 @@
     {
       "path": "/api/cron/rappel-artisans",
       "schedule": "15 7 * * 1-6"
+    },
+    {
+      "path": "/api/cron/suivi-sms",
+      "schedule": "*/15 * * * *"
     }
   ],
   "rewrites": [

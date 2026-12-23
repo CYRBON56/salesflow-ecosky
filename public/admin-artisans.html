@@ -82,7 +82,7 @@
     <table class="tab" id="cSms"></table>
     <details class="carte"><summary>Voir le SMS envoyé</summary><div class="texte" id="texteSms"></div></details>
     <h2>À qui</h2>
-    <div class="filtres"><select id="fSms"><option value="tous">Tous les SMS</option><option value="ouverts">Lien ouvert</option><option value="video">Vidéo lancée</option><option value="non">Lien jamais ouvert</option></select><div class="compte" id="nSms" style="align-self:center"></div></div>
+    <div class="filtres"><select id="fSms"><option value="tous">Tous les SMS</option><option value="recus">Reçu sur le téléphone</option><option value="nonrecus">Non reçu</option><option value="ouverts">Lien ouvert</option><option value="video">Vidéo lancée</option><option value="non">Lien jamais ouvert</option></select><div class="compte" id="nSms" style="align-self:center"></div></div>
     <div id="lSms"></div><button class="plus hidden" id="plusSms">Voir la suite</button>
     <h2>Réponses reçues</h2><div id="lRecus"></div>
     <h2>SMS partis vers les clients de tes artisans</h2><div id="lAuto"></div>
@@ -259,7 +259,7 @@ async function resume() {
   R = j;
   tableau("chiffres", [["✉️ Mails envoyés", j.mail.envoyes], ["Venus depuis le mail", j.mail.visites], ["📲 SMS envoyés", j.sms.envoyes], ["Liens SMS ouverts", j.sms.ouverts], ["📊 Audits faits", j.audits], ["🎉 Inscrits", j.inscrits], ["📞 Contacts pour tes clients", j.contacts]]);
   tableau("cMails", [["Envoyés", j.mail.envoyes], ["Venus sur la page", j.mail.visites]]);
-  tableau("cSms", [["Envoyés", j.sms.envoyes], ["Lien ouvert", j.sms.ouverts], ["Vidéo lancée", j.sms.videos]]);
+  tableau("cSms", [["Envoyés", j.sms.envoyes], ["✅ Reçus", j.sms.recus || [0, 0, 0]], ["❌ Non reçus", j.sms.non_recus || [0, 0, 0]], ["Lien ouvert", j.sms.ouverts], ["Vidéo lancée", j.sms.videos]]);
   tableau("cAudits", [["Audits faits", j.audits], ["Inscrits", j.inscrits]]);
   etats();
   $("clients").innerHTML = j.clients.map(function (c) {
@@ -300,11 +300,17 @@ async function listeMails(suite) {
   if (suite) $("lMails").insertAdjacentHTML("beforeend", h); else $("lMails").innerHTML = h || '<p class="compte">Aucun mail.</p>';
   $("plusMails").classList.toggle("hidden", !j.suite);
 }
+function nonRecu(a) { return a.sms_statut === "undelivered" || a.sms_statut === "failed"; }
+function reception(a) {
+  if (a.sms_statut === "delivered") return badge("actif", "✅ Reçu");
+  if (nonRecu(a)) return badge("archive", "❌ Non reçu" + (a.sms_erreur ? " (code " + Number(a.sms_erreur) + ")" : ""));
+  return a.sms_statut ? badge("brouillon", "Réception non confirmée") : "";
+}
 function listeSms() {
-  var f = $("fSms").value, l = TOUS.filter(function (a) { return a.sms_invitation_le && (f === "tous" || (f === "ouverts" && a.invitation_vue_le) || (f === "video" && a.invitation_video_vue_le) || (f === "non" && !a.invitation_vue_le)); })
+  var f = $("fSms").value, l = TOUS.filter(function (a) { return a.sms_invitation_le && (f === "tous" || (f === "recus" && a.sms_statut === "delivered") || (f === "nonrecus" && nonRecu(a)) || (f === "ouverts" && a.invitation_vue_le) || (f === "video" && a.invitation_video_vue_le) || (f === "non" && !a.invitation_vue_le)); })
     .sort(function (a, b) { return a.sms_invitation_le < b.sms_invitation_le ? 1 : -1; });
   $("nSms").textContent = n(l.length) + " SMS";
-  $("lSms").innerHTML = l.slice(0, nSms).map(function (a) { return ligne(a.entreprise, esc([a.zone, a.telephone].filter(Boolean).join(" · ")) + " · envoyé le " + date(a.sms_invitation_le), (a.invitation_vue_le ? badge("vu", "Lien ouvert le " + date(a.invitation_vue_le)) : "") + (a.invitation_video_vue_le ? badge("joue", "Vidéo lancée") : "") + (a.actif ? badge("actif", "Inscrit") : "")); }).join("") || '<p class="compte">Aucun SMS.</p>';
+  $("lSms").innerHTML = l.slice(0, nSms).map(function (a) { return ligne(a.entreprise, esc([a.zone, a.telephone].filter(Boolean).join(" · ")) + " · envoyé le " + date(a.sms_invitation_le), reception(a) + (a.invitation_vue_le ? badge("vu", "Lien ouvert le " + date(a.invitation_vue_le)) : "") + (a.invitation_video_vue_le ? badge("joue", "Vidéo lancée") : "") + (a.actif ? badge("actif", "Inscrit") : "")); }).join("") || '<p class="compte">Aucun SMS.</p>';
   $("plusSms").classList.toggle("hidden", l.length <= nSms);
 }
 async function autresSms() {
