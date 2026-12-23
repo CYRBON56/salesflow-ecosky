@@ -1,7 +1,7 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
 import { noteContact } from "./_note-contact.js";
-import { ipDe, nbEssais, noterEssai, hashCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
+import { ipDe, nbEssais, noterEssai, hashCode, hacherCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { majRayon, googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
@@ -231,7 +231,7 @@ async function reinitialisation(req, res, b) {
     await sb("app_secrets?on_conflict=cle", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({ cle: "code_maitre_artisans", valeur: hashMaitre(nouveau) }) });
   } else {
-    await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ code_acces: hashCode(slug, nouveau) }) });
+    await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ code_acces: await hacherCode(slug, nouveau) }) });
   }
   await envoyerMail({ to: EMAIL_RMS, subject: admin ? "Code maître Skyeco modifié" : `Code réinitialisé par SMS : ${slug}`,
     html: `<p>${admin ? "Le code maître des espaces artisans" : `Le code d'accès de <b>${esc(slug)}</b>`} vient d'être changé (IP ${esc(ip)}).</p>` });
@@ -291,7 +291,7 @@ async function invitation(req, res, b) {
     const code = String(b.code_nouveau || "").trim();
     if (code.length < 8) return res.status(400).json({ ok: false, erreur: "Le code doit faire au moins 8 caractères." });
     await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({
-      code_acces: hashCode(a.slug, code), actif: true, prospect: false, invitation_token: null, invitation_activee_le: new Date().toISOString(),
+      code_acces: await hacherCode(a.slug, code), actif: true, prospect: false, invitation_token: null, invitation_activee_le: new Date().toISOString(),
     }) });
     await envoyerMail({ to: EMAIL_RMS, subject: `🎉 Nouvel espace activé : ${a.entreprise}`, html: `<p><b>${esc(a.entreprise)}</b> (${esc(a.telephone || "")}) a activé son espace artisan (identifiant <b>${esc(a.slug)}</b>, vidéo ${a.invitation_video === "b" ? "B" : "A"}).</p>` });
     return res.json({ ok: true, slug: a.slug });
@@ -434,7 +434,7 @@ export default async function handler(req, res) {
     if (b.action === "code_modifier") {
       const nouveau = String(b.nouveau || "").trim();
       if (nouveau.length < 8) return res.status(400).json({ ok: false, erreur: "Le nouveau code doit faire au moins 8 caractères." });
-      await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ code_acces: hashCode(artisan.slug, nouveau) }) });
+      await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ code_acces: await hacherCode(artisan.slug, nouveau) }) });
       await envoyerMail({ to: EMAIL_RMS, subject: `Code d'accès modifié : ${artisan.entreprise}`, html: `<p><b>${esc(artisan.entreprise)}</b> a changé son code d'accès${artisan._acces_maitre ? " (depuis l'accès Skyeco)" : ""}.</p>` });
       return res.json({ ok: true });
     }

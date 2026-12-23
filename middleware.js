@@ -85,6 +85,20 @@ function safeNext(value) {
   return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : "/mobile";
 }
 
+// 23/12/2026 : 8 mots de passe faux maximum par adresse IP en 15 minutes (table securite_essais).
+// Si la base ne répond pas, la connexion reste possible.
+async function essais(ip, noter) {
+  const base = process.env.SUPABASE_URL, cle = process.env.SUPABASE_SERVICE_KEY;
+  if (!base || !cle) return 0;
+  const h = { apikey: cle, Authorization: `Bearer ${cle}`, "Content-Type": "application/json" };
+  try {
+    if (noter) { await fetch(`${base}/rest/v1/securite_essais`, { method: "POST", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify({ type: "tableau_ip", cle: ip }) }); return 0; }
+    const depuis = new Date(Date.now() - 15 * 60000).toISOString();
+    const r = await fetch(`${base}/rest/v1/securite_essais?type=eq.tableau_ip&cle=eq.${encodeURIComponent(ip)}&le=gte.${depuis}&select=id`, { headers: h });
+    return r.ok ? (await r.json()).length : 0;
+  } catch (e) { return 0; }
+}
+
 function loginPage(next, erreur) {
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
@@ -148,6 +162,8 @@ export default async function middleware(request) {
       password = String(form.get("password") || "").trim();
       next = safeNext(form.get("next"));
     } catch (e) {}
+    const ip = String(request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "inconnue";
+    if ((await essais(ip)) >= 8) return loginPage(next, "Trop d'essais. Réessayez dans 15 minutes.");
     if (user === expectedUser && password === expectedPassword) {
       return new Response(null, {
         status: 303,
@@ -157,6 +173,7 @@ export default async function middleware(request) {
         },
       });
     }
+    await essais(ip, true);
     return loginPage(next, "Identifiant ou mot de passe incorrect.");
   }
 

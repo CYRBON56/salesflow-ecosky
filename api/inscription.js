@@ -46,7 +46,8 @@ export default async function handler(req, res) {
     if (!deja.telephone) await sb(`artisans_clients?id=eq.${deja.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ telephone: tel }) });
     await sendSms(dest, `Votre application Skyeco pour ${deja.entreprise} est prête : ${BASE}/e/${deja.invitation_token} STOP pour ne plus recevoir de messages.`);
     if (dest !== tel) return res.json({ ok: true, envoye_ailleurs: true, message: "Cette entreprise est déjà inscrite : nous avons renvoyé le lien au numéro de portable enregistré pour elle." });
-    return res.json({ ok: true, token: deja.invitation_token });
+    // 23/12/2026 : le lien n'est plus renvoyé à l'écran (SIRET et portable sont publics) : seul le téléphone le reçoit
+    return res.json({ ok: true, message: "Votre application est déjà prête : nous venons de vous envoyer le lien par SMS." });
   }
 
   const e = await registre(siren);

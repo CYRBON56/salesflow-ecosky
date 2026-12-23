@@ -5,6 +5,7 @@
 // instantané Meta — sans dépendre d'un mécanisme de transfert d'URL qui
 // n'existe pas côté Meta.
 
+import { ipDe, nbEssais, noterEssai } from "./_artisan-lib.js";
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
@@ -30,7 +31,12 @@ export default async function handler(req, res) {
       return res.status(200).json({ found: false });
     }
 
-    const url = `${SUPABASE_URL}/rest/v1/leads?telephone=eq.${encodeURIComponent(phoneE164)}&select=nom,prenom,email&limit=1`;
+    // 23/12/2026 : un numéro ne doit plus révéler le nom ni l'e-mail d'un client ; prénom seul, 10 recherches par heure
+    const ip = ipDe(req);
+    if ((await nbEssais("lookup_ip", ip, 60)) >= 10) return res.status(200).json({ found: false });
+    await noterEssai("lookup_ip", ip);
+
+    const url = `${SUPABASE_URL}/rest/v1/leads?telephone=eq.${encodeURIComponent(phoneE164)}&select=prenom&limit=1`;
     const r = await fetch(url, {
       headers: {
         apikey: SUPABASE_SERVICE_KEY,
@@ -47,9 +53,7 @@ export default async function handler(req, res) {
     const lead = rows[0];
     return res.status(200).json({
       found: true,
-      nom: lead.nom || "",
       prenom: lead.prenom || "",
-      email: lead.email || "",
     });
   } catch (err) {
     console.error("lookup-lead-by-phone error:", err.message);

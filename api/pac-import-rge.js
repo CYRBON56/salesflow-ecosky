@@ -9,6 +9,7 @@ import { sb } from "./_appels-lib.js";
 const SOURCE = "https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entreprises-rge-2/lines";
 
 export default async function handler(req, res) {
+  if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ ok: false });
   try {
     const qs = 'code_postal:56* AND domaine:"Pompe à chaleur : chauffage"';
     let url = `${SOURCE}?size=500&qs=${encodeURIComponent(qs)}&select=siret,nom_entreprise,telephone,email,site_internet,adresse,code_postal,commune,organisme,nom_qualification,particulier,latitude,longitude`;

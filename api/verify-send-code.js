@@ -2,6 +2,7 @@
 // Envoie un code de vérification par SMS via Twilio Verify.
 // Nécessite les variables d'environnement Vercel :
 //   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_VERIFY_SERVICE_SID
+import { ipDe, nbEssais, noterEssai } from "./_artisan-lib.js";
 const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID;
 const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
 const TWILIO_VERIFY_SERVICE_SID = process.env.TWILIO_VERIFY_SERVICE_SID;
@@ -28,6 +29,12 @@ export default async function handler(req, res) {
     if (!phone) {
       return res.status(400).json({ success: false, error: "Numéro de téléphone invalide." });
     }
+
+    // 23/12/2026 : anti-abus (SMS payants) — 3 codes par numéro et 8 par adresse IP en une heure
+    const ip = ipDe(req);
+    const [parTel, parIp] = await Promise.all([nbEssais("verif_tel", phone, 60), nbEssais("verif_ip", ip, 60)]);
+    if (parTel >= 3 || parIp >= 8) return res.status(429).json({ success: false, error: "Trop de demandes. Réessayez dans une heure." });
+    await Promise.all([noterEssai("verif_tel", phone), noterEssai("verif_ip", ip)]);
 
     const url = `https://verify.twilio.com/v2/Services/${TWILIO_VERIFY_SERVICE_SID}/Verifications`;
     const auth = Buffer.from(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`).toString("base64");

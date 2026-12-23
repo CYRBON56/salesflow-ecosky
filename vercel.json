@@ -110,6 +110,10 @@
         {
           "key": "Referrer-Policy",
           "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self' https://skyeco.fr https://*.skyeco.fr https://ecosky.fr https://*.ecosky.fr https://ecoskybyrms.fr https://*.ecoskybyrms.fr; object-src 'none'; base-uri 'self'"
         }
       ]
     }

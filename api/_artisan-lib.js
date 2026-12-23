@@ -45,9 +45,21 @@ export function hashCode(slug, code) {
   return crypto.createHash("sha256").update(`${slug}:${String(code).trim()}`).digest("hex");
 }
 
+// 23/12/2026 : empreinte lente et salée (scrypt) pour les codes des artisans : « s2:<sel>:<empreinte> ».
+// Les anciens codes (SHA-256) restent acceptés et sont convertis à la prochaine connexion.
+const scrypt = (texte, sel) => new Promise((ok, ko) => crypto.scrypt(texte, sel, 32, (e, k) => (e ? ko(e) : ok(k.toString("hex")))));
+export async function hacherCode(slug, code) {
+  const sel = crypto.randomBytes(16).toString("hex");
+  return `s2:${sel}:${await scrypt(`${slug}:${String(code).trim()}`, sel)}`;
+}
+export async function verifierCode(slug, code, stocke) {
+  const m = /^s2:([0-9a-f]{32}):([0-9a-f]{64})$/.exec(String(stocke || ""));
+  return m ? egal(m[2], await scrypt(`${slug}:${String(code).trim()}`, m[1])) : egal(stocke, hashCode(slug, code));
+}
+
 export function esc(s) {
   return String(s ?? "")
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;")
     .slice(0, 3000);
 }
 
@@ -112,7 +124,13 @@ export async function artisanParIdentifiants(slug, code) {
   const a = rows && rows[0];
   if (!a) return null;
   // Un espace pas encore activé (brouillon de campagne) n'est ouvrable qu'avec le code maître
-  if (a.actif && egal(a.code_acces, hashCode(slug, code))) return a;
+  if (a.actif && await verifierCode(slug, code, a.code_acces)) {
+    if (!String(a.code_acces).startsWith("s2:")) {
+      try { await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ code_acces: await hacherCode(slug, code) }) }); }
+      catch (e) { console.error("conversion code:", e.message); }
+    }
+    return a;
+  }
   if (String(code).trim().length >= 12 && await estCodeMaitre(code)) { a._acces_maitre = true; return a; }
   return null;
 }
