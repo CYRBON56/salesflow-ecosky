@@ -33,12 +33,13 @@ export default async function handler(req, res) {
     if (code.trim().length < 12 || !(await estCodeMaitre(code))) { await noterEssai("admin_ip", ip); return res.status(401).json({ ok: false, erreur: "Code maître incorrect." }); }
 
     if (b.action === "resume") {
-      const [r, c, p] = await Promise.all([
+      const [r, c, p, ab] = await Promise.all([
         sb("rpc/pilote_resume", { method: "POST", body: "{}" }), clients(),
         sb(`app_secrets?cle=in.(${Object.values(PAUSES).join(",")})&select=cle,valeur`),
+        sb("rpc/campagne_ab_bilan", { method: "POST", body: "{}" }).catch(() => []),
       ]);
       const enPause = (k) => (p || []).some((x) => x.cle === PAUSES[k] && x.valeur === "1");
-      return res.json({ ok: true, ...r, clients: c, pause: { mail: enPause("mail"), sms: enPause("sms") } });
+      return res.json({ ok: true, ...r, test_ab: ab || [], clients: c, pause: { mail: enPause("mail"), sms: enPause("sms") } });
     }
     const page = Math.max(0, parseInt(b.page, 10) || 0), q = nettoyer(b.q), suite = `&limit=${PAR_PAGE + 1}&offset=${page * PAR_PAGE}`;
     const rendre = (l) => res.json({ ok: true, lignes: (l || []).slice(0, PAR_PAGE), suite: (l || []).length > PAR_PAGE });

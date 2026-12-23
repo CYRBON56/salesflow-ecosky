@@ -127,13 +127,13 @@ async function preparer(c, video) {
   }
   const ent = nomPropre(c.nom);
   const ville = villePropre(e.siege?.libelle_commune || "");
-  const m = metierDe(c.nom);
+  const m = METIERS[c.metier] ? c.metier : metierDe(c.nom);
   const base = ent.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "artisan";
   const slug = `${base}-${100 + Math.floor(Math.random() * 900)}`;
   const fiche = {
     slug, entreprise: ent, telephone: telInter(c.portable), code_acces: crypto.randomBytes(16).toString("hex"), metiers: [m], zone: ville,
     adresse: e.siege?.adresse || ville, siret: e.siege?.siret || null, actif: false, prospect: true,
-    invitation_token: crypto.randomBytes(18).toString("base64url"), source_siren: c.siren, invitation_video: video, rayon_km: 30,
+    invitation_token: crypto.randomBytes(18).toString("base64url"), source_siren: c.siren, sms_version: c.version || null, invitation_video: video, rayon_km: 30,
     annonce: annonce(slug, ent, ville, m), mots_cles_plus: motsPour(m, ville), mots_cles_moins: MOINS,
   };
   try { fiche.avis_google = await chercherAvisGoogle({ entreprise: ent, ville }); } catch { /* note Google facultative */ }
@@ -148,9 +148,51 @@ async function envoyer(a) {
   // On réserve la ligne avant d'envoyer, pour ne jamais envoyer deux fois
   const pris = await sb(`artisans_clients?id=eq.${a.id}&sms_invitation_le=is.null`, { method: "PATCH", prefer: "return=representation", body: JSON.stringify({ sms_invitation_le: new Date().toISOString() }) });
   if (!pris?.length) return "deja";
-  const ok = await sendSms(tel, texteInvitation(a.entreprise, a.invitation_token));
+  const ok = await sendSms(tel, texteInvitation(a.entreprise, a.invitation_token, a.sms_version, a.zone));
   if (!ok) { await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ sms_invitation_le: null }) }); return "erreur"; }
   return "ok";
+}
+
+// ---------- Test A/B du SMS (table campagne_ab) ----------
+const PAR_VERSION = 50, PAR_VAGUE = 25;
+const PREPA_MAX = 200000; // Vercel coupe à 300 s : la vague du 22/12 à 18h s'était arrêtée avant les envois
+async function testAB() {
+  const debut = Date.now(), listes = {}, bilan = { a: 0, b: 0 }, noms = [];
+  let ecartes = 0, erreurs = 0;
+  const deja = await sb("artisans_clients?sms_version=not.is.null&select=id,entreprise,telephone,invitation_token,zone,source_siren,sms_version,sms_invitation_le,actif&limit=1000") || [];
+  const connus = new Set(deja.map((d) => d.source_siren));
+  const exclus = new Set((await sb("campagne_ecartes?select=siren&limit=10000") || []).map((x) => x.siren));
+  const table = await sb("campagne_ab?select=siren,nom,portable,metier,version&order=rang.asc&limit=1000") || [];
+  const reste = (v) => PAR_VERSION - deja.filter((d) => d.sms_version === v && d.sms_invitation_le).length;
+  const cible = { a: Math.max(0, Math.min(PAR_VAGUE, reste("a"))), b: Math.max(0, Math.min(PAR_VAGUE, reste("b"))) };
+  const files = {};
+  for (const v of ["a", "b"]) {
+    listes[v] = deja.filter((d) => d.sms_version === v && !d.sms_invitation_le && !d.actif && d.invitation_token).slice(0, cible[v]);
+    files[v] = table.filter((c) => c.version === v && !connus.has(c.siren) && !exclus.has(c.siren));
+  }
+  // Préparation en alternance A, B, A, B… pour que les deux versions partent en même nombre
+  while (Date.now() - debut < PREPA_MAX && ["a", "b"].some((v) => listes[v].length < cible[v] && files[v].length)) {
+    for (const v of ["a", "b"]) {
+      if (listes[v].length >= cible[v]) continue;
+      const c = files[v].shift();
+      if (!c) continue;
+      let a = null;
+      try { a = await preparer(c, "a"); } catch (e) { console.error("test-ab preparer", c.siren, e?.message); }
+      if (a) listes[v].push(a); else ecartes++;
+      await pause(250);
+    }
+  }
+  for (let i = 0; i < PAR_VAGUE; i++) for (const v of ["a", "b"]) {
+    const a = listes[v][i];
+    if (!a) continue;
+    const r = await envoyer(a);
+    if (r === "ok") { bilan[v]++; noms.push(`${v.toUpperCase()} : ${a.entreprise} – ${a.zone || ""}`); } else if (r === "erreur") erreurs++;
+  }
+  const fini = reste("a") - bilan.a <= 0 && reste("b") - bilan.b <= 0;
+  if (fini) await sb("app_secrets?cle=eq.campagne_ab", { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ valeur: "fini" }) });
+  await envoyerMail({ to: EMAIL_RMS, subject: `📲 Test SMS Skyeco : ${bilan.a} version A, ${bilan.b} version B`,
+    html: `<p>${bilan.a} SMS version A (actuelle) et ${bilan.b} version B (courte) envoyés. ${ecartes} entreprises écartées, ${erreurs} erreurs.${fini ? " <b>Le test est complet.</b>" : ""}</p><ul>${noms.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><p>Résultats : <a href="${BASE}/suivi">skyeco.fr/suivi</a>, partie SMS.</p>` });
+  return { ok: true, test_ab: bilan, ecartes, erreurs, fini };
 }
 
 export default async function handler(req, res) {
@@ -172,15 +214,22 @@ export default async function handler(req, res) {
   const essai = !!b.essai; // essai : prépare sans envoyer
   const bilan = { envoyes: [], prepares: 0, ecartes: 0, stop: 0, erreurs: 0 };
 
+  // 23/12/2026 : test A/B du SMS. app_secrets.campagne_ab = date de départ (AAAA-MM-JJ) → actif dès ce jour ;
+  // « 0 » = préparé, rien ne part ; « fini » = 50 SMS de chaque version envoyés.
+  const [ab] = await sb("app_secrets?cle=eq.campagne_ab&select=valeur") || [];
+  const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  if (!essai && /^\d{4}-\d{2}-\d{2}$/.test(ab?.valeur || "") && ab.valeur <= aujourdhui) return res.json(await testAB());
+
   // 1. espaces déjà prêts, pas encore contactés
-  const prets = await sb(`artisans_clients?prospect=eq.true&actif=eq.false&source_siren=not.is.null&sms_invitation_le=is.null&invitation_token=not.is.null&telephone=not.is.null&slug=not.like.*test*&select=id,entreprise,telephone,invitation_token,invitation_video,zone&order=created_at.asc&limit=${quota}`) || [];
+  const prets = await sb(`artisans_clients?prospect=eq.true&actif=eq.false&source_siren=not.is.null&sms_invitation_le=is.null&invitation_token=not.is.null&telephone=not.is.null&slug=not.like.*test*&sms_version=is.null&select=id,entreprise,telephone,invitation_token,invitation_video,zone&order=created_at.asc&limit=${quota}`) || [];
   const aEnvoyer = essai && b.nouveaux ? [] : [...prets];
 
   // 2. compléter avec de nouvelles entreprises
+  const debut = Date.now();
   if (aEnvoyer.length < quota) {
     const cands = await sb("rpc/campagne_candidats", { method: "POST", body: JSON.stringify({ n: (quota - aEnvoyer.length) * 2 }) }) || [];
     for (const c of cands) {
-      if (aEnvoyer.length >= quota) break;
+      if (aEnvoyer.length >= quota || Date.now() - debut > PREPA_MAX) break; // on garde du temps pour envoyer
       let a = null;
       try { a = await preparer(c, "a"); } catch (e) { console.error("campagne-auto preparer", c.siren, e?.message); }
       if (a) { aEnvoyer.push(a); bilan.prepares++; } else bilan.ecartes++;

@@ -83,6 +83,7 @@
     <details class="carte"><summary>Voir le SMS envoyé</summary><div class="texte" id="texteSms"></div></details>
     <h2>À qui</h2>
     <div class="filtres"><select id="fSms"><option value="tous">Tous les SMS</option><option value="recus">Reçu sur le téléphone</option><option value="nonrecus">Non reçu</option><option value="ouverts">Lien ouvert</option><option value="video">Vidéo lancée</option><option value="non">Lien jamais ouvert</option></select><div class="compte" id="nSms" style="align-self:center"></div></div>
+    <div id="testAb"></div>
     <div id="lSms"></div><button class="plus hidden" id="plusSms">Voir la suite</button>
     <h2>Réponses reçues</h2><div id="lRecus"></div>
     <h2>SMS partis vers les clients de tes artisans</h2><div id="lAuto"></div>
@@ -259,6 +260,7 @@ async function resume() {
   R = j;
   tableau("chiffres", [["✉️ Mails envoyés", j.mail.envoyes], ["Venus depuis le mail", j.mail.visites], ["📲 SMS envoyés", j.sms.envoyes], ["Liens SMS ouverts", j.sms.ouverts], ["📊 Audits faits", j.audits], ["🎉 Inscrits", j.inscrits], ["📞 Contacts pour tes clients", j.contacts]]);
   tableau("cMails", [["Envoyés", j.mail.envoyes], ["Venus sur la page", j.mail.visites]]);
+  $("testAb").innerHTML = (j.test_ab || []).map(function (t) { return ligne(t.version === "b" ? "Test SMS : version B (courte)" : "Test SMS : version A (actuelle)", n(t.envoyes) + " envoyés · " + n(t.recus) + " reçus · " + n(t.ouverts) + " pages ouvertes · " + n(t.audits) + " audits · " + n(t.inscrits) + " inscrits", ""); }).join("");
   tableau("cSms", [["Envoyés", j.sms.envoyes], ["✅ Reçus", j.sms.recus || [0, 0, 0]], ["❌ Non reçus", j.sms.non_recus || [0, 0, 0]], ["Lien ouvert", j.sms.ouverts], ["Vidéo lancée", j.sms.videos]]);
   tableau("cAudits", [["Audits faits", j.audits], ["Inscrits", j.inscrits]]);
   etats();
