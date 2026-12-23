@@ -6,6 +6,7 @@
 // Google Ads (gclid), Meta Ads (fbclid) ou un ad_id générique.
 // Retourne aussi la répartition Google / Meta pour info.
 
+import { refuserSansSession } from "./_garde.js";
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
@@ -28,6 +29,7 @@ async function compter(filtre) {
 }
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== "GET") {
     return res.status(405).send("Method not allowed");
   }

@@ -3,6 +3,7 @@
 // adresse exacte, photos du projet) — à utiliser après l'appel téléphonique
 // de qualification. Déclenché manuellement depuis /sms-recus.html.
 
+import { refuserSansSession } from "./_garde.js";
 import { logSms } from "./_sms-log.js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -25,9 +26,7 @@ async function sendSms(to, body) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (refuserSansSession(req, res)) return;
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "POST") return res.status(405).send("Method not allowed");
 

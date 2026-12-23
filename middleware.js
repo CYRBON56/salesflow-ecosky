@@ -6,7 +6,7 @@
 // venant d'une pub), details-projet.html (formulaire léger envoyé par SMS
 // après l'appel de RDV pour compléter nom/adresse/photos), signature-devis.html
 // (signature électronique des devis, ouverte par les clients depuis le lien
-// SMS/email), devis-manuel.html (création de devis pour un client hors base)
+// SMS/email)
 // et la plupart des routes API (/api/*) restent librement accessibles, car ce
 // sont tes clients qui doivent pouvoir les utiliser sans mot de passe.
 // EXCEPTIONS protégées malgré tout (actions/données sensibles côté admin) :
@@ -23,7 +23,7 @@ export const config = {
     // /details-projet.html, /signature-devis.html, /devis-manuel.html,
     // les fichiers statiques (images, css, js compilés par Vite), et les
     // routes internes Next/Vercel.
-    "/((?!api/|catalogues/|estimation\\.html|estimation-anc\\.html|pub-choix\\.html|details-projet\\.html|signature-devis\\.html|devis-manuel\\.html|photos\\.html|confidentialite\\.html|chauffage-morbihan\\.html|chauffage-morbihan-confidentialite\\.html|pouliquen-tp\\.html|artisan\\.html|e/|essai\\.html|inscription|inscription\\.html|visite\\.html|vitrine\\.html|vitrine/|videos/|demande-devis\\.html|projet\\.html|p/|devis-signature\\.html|pouliquen/|assets/|favicon|manifest\\.webmanifest|pac\\.webmanifest|.*\\.(?:png|jpg|jpeg|svg|css|js|ico)$).*)",
+    "/((?!api/|catalogues/|estimation\\.html|estimation-anc\\.html|pub-choix\\.html|details-projet\\.html|signature-devis\\.html|photos\\.html|confidentialite\\.html|chauffage-morbihan\\.html|chauffage-morbihan-confidentialite\\.html|pouliquen-tp\\.html|artisan\\.html|e/|essai\\.html|inscription|inscription\\.html|visite\\.html|vitrine\\.html|vitrine/|videos/|demande-devis\\.html|projet\\.html|p/|devis-signature\\.html|pouliquen/|assets/|favicon|manifest\\.webmanifest|pac\\.webmanifest|.*\\.(?:png|jpg|jpeg|svg|css|js|ico)$).*)",
     // Protège spécifiquement ces routes admin, même si elles sont sous /api/.
     "/api/leads-admin",
     "/api/leads-anc-en-attente",
@@ -40,6 +40,22 @@ export const config = {
     "/api/google-ads-oauth",
     "/api/qonto-oauth",
     "/api/google-ads-campagne",
+    // 23/12/2026 : données clients (listes, devis, SMS), oubliées jusqu'ici. Vérifiées aussi dans chaque API (_garde.js).
+    "/api/leads-recus",
+    "/api/devis-signes",
+    "/api/sms-recus",
+    "/api/devis-lead",
+    "/api/clics-pub",
+    "/api/renvoyer-sms-lead",
+    "/api/send-lead-template",
+    "/api/upload-devis",
+    "/api/proposer-rdv-lead",
+    "/api/proposer-details-lead",
+    "/api/send-devis",
+    "/api/creer-devis-manuel",
+    "/api/extraire-devis-manuel",
+    "/api/send-refine-devis-email",
+    "/api/request-photos",
   ],
 };
 // --- Connexion par page + cookie (ajouté le 19/11/2026) -------------------

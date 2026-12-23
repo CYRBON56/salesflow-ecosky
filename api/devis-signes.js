@@ -4,6 +4,7 @@
 //
 // Pour l'onglet "Devis signés" du dashboard.
 
+import { refuserSansSession } from "./_garde.js";
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
@@ -24,6 +25,7 @@ async function supabaseRequest(path, options = {}) {
 }
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   try {
     if (req.method === "GET" && req.query.tous) {
       // Onglet "Tous les devis" : tous les devis, quel que soit leur statut.

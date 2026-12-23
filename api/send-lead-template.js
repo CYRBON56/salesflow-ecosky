@@ -3,6 +3,7 @@
 // la conversation avec le prospect, puisque WhatsApp interdit d'envoyer un message
 // libre à quelqu'un qui ne nous a jamais écrit.
 
+import { refuserSansSession } from "./_garde.js";
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
 const WHATSAPP_PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID;
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -117,6 +118,7 @@ async function notifyOwner(firstName) {
 }
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }

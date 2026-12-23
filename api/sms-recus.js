@@ -3,6 +3,7 @@
 // automatiquement (table sms_log), pour la page /sms-recus.html de
 // SalesFlow System. Protégé par le même middleware Basic Auth que le
 // reste du dashboard (voir middleware.js à la racine).
+import { refuserSansSession } from "./_garde.js";
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
@@ -23,6 +24,7 @@ async function supabaseRequest(path, options = {}) {
 }
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   try {
     if (req.method === "GET") {
       const limit = Math.min(parseInt(req.query.limit, 10) || 200, 500);

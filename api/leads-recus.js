@@ -4,6 +4,7 @@
 // middleware que le reste du dashboard. GET pour lister, DELETE pour
 // supprimer un ou plusieurs leads (?id=X ou ?ids=1,2,3), PATCH pour éditer
 // un champ (nom, prénom, téléphone, adresse) directement depuis le tableau.
+import { refuserSansSession } from "./_garde.js";
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
@@ -14,9 +15,7 @@ const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 const CHAMPS_MODIFIABLES = ["nom", "prenom", "telephone", "adresse_projet", "code_postal"];
 
 export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, DELETE, PATCH, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (refuserSansSession(req, res)) return;
   if (req.method === "OPTIONS") return res.status(200).end();
 
   if (req.method === "PATCH") {

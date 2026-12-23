@@ -1,3 +1,4 @@
+import { refuserSansSession } from "./_garde.js";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -7,6 +8,7 @@ const supabase = createClient(
 
 // Liste les devis déjà chargés pour un lead donné, du plus récent au plus ancien.
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== "GET") {
     return res.status(405).json({ error: "Méthode non autorisée" });
   }

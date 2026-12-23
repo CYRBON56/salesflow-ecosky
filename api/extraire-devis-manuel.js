@@ -6,6 +6,7 @@
 // Dépendances déjà présentes dans le repo (utilisées pour l'extraction ANC) :
 // pdf-parse, @anthropic-ai/sdk. Nécessite ANTHROPIC_API_KEY sur Vercel (déjà configuré).
 
+import { refuserSansSession } from "./_garde.js";
 import pdfParse from "pdf-parse";
 import Anthropic from "@anthropic-ai/sdk";
 
@@ -16,6 +17,7 @@ export const config = {
 };
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Méthode non autorisée" });
   }

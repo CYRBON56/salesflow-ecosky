@@ -1,3 +1,4 @@
+import { refuserSansSession } from "./_garde.js";
 import { createClient } from "@supabase/supabase-js";
 import pdfParse from "pdf-parse";
 import Anthropic from "@anthropic-ai/sdk";
@@ -48,6 +49,7 @@ ${extrait}
 }
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Méthode non autorisée" });
   }

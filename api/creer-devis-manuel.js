@@ -8,6 +8,7 @@
 // (numero, montant, type_projet, pdf_url, message_perso, token_signature, statut)
 // doivent correspondre à ton schéma réel.
 
+import { refuserSansSession } from "./_garde.js";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 
@@ -22,6 +23,7 @@ export const config = {
 };
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Méthode non autorisée" });
   }
@@ -97,7 +99,7 @@ export default async function handler(req, res) {
     if (Array.isArray(channels) && channels.length > 0) {
       const sendRes = await fetch(`${SITE_URL}/api/send-devis`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", cookie: req.headers.cookie || "", ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}) }, // même session que l'appelant
         body: JSON.stringify({ devis_id: devis.id, channels, message })
       });
       sendResult = await sendRes.json();

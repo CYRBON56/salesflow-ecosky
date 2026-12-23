@@ -4,6 +4,7 @@
 // son adresse déjà connue si disponible, et un lien vers la page
 // photos.html pour confirmer/compléter l'adresse et envoyer des photos.
 
+import { refuserSansSession } from "./_garde.js";
 import { envoyerDemandePhotos } from "./_photos-sms.js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -29,9 +30,7 @@ async function supabaseRequest(path, options = {}) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (refuserSansSession(req, res)) return;
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "POST") return res.status(405).send("Method not allowed");
 
