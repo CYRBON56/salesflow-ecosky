@@ -8,6 +8,45 @@ import { googleAdsConfigure, statsParJour, statutCampagnes, compteAds, budgetJou
 import { statutCampagneMeta, campagneMetaActive } from "../_meta-ads.js";
 import { sendSms } from "../_sms.js";
 
+// 23/12/2026 : mail en clair, une seule alerte par jour pour une même panne (mémoire : app_secrets.alerte_synchro_pubs)
+export function erreurEnClair(e) {
+  if (/invalid_grant|expired or revoked|pas encore connecté/i.test(e)) {
+    return "La connexion à Google Ads a expiré. À faire : ouvrir https://salesflow-ecosky.vercel.app/api/google-ads-oauth et se reconnecter.";
+  }
+  return "Google Ads ne répond pas correctement : " + e;
+}
+export function signatureErreurs(rapport) {
+  return rapport.flatMap((l) => [l.erreur, l.erreur_google, l.erreur_meta, l.google_non_coupe && "google non coupé"].filter(Boolean)
+    .map((e) => `${l.entreprise}:${String(e).slice(0, 60)}`)).sort().join("|");
+}
+export function mailRapport(rapport) {
+  const panne = rapport.some((l) => l.erreur || l.erreur_google || l.erreur_meta);
+  const blocs = rapport.map((l) => {
+    const t = [];
+    if (l.solde != null) t.push(`Budget pub restant : <b>${l.solde} €</b> (arrêt automatique à ${l.seuil_arret} €)`);
+    if (l.meta_7j != null) t.push(`Dépense Facebook sur 7 jours : ${(+l.meta_7j).toFixed(2)} €`);
+    if (l.action) t.push(`Action : ${esc(l.action)}`);
+    if (l.erreur_google) t.push(`⚠️ ${esc(erreurEnClair(l.erreur_google))}<br>Le suivi et l'arrêt automatique de Facebook continuent. Les dépenses Google, elles, ne sont pas relevées.`);
+    if (l.erreur_meta) t.push(`⚠️ Facebook : ${esc(l.erreur_meta)}`);
+    if (l.erreur) t.push(`⚠️ ${esc(l.erreur)}`);
+    return `<h3 style="margin:16px 0 6px">${esc(l.entreprise)}</h3><p style="margin:0;line-height:1.6">${t.join("<br>")}</p>`;
+  }).join("");
+  return { subject: panne ? "⚠️ Pubs artisans : un problème à régler" : `Pubs artisans : point sur ${rapport.length} artisan(s)`,
+    html: `<div style="font-family:sans-serif;font-size:15px">${blocs}</div>` };
+}
+async function alerteDejaEnvoyee(cle) {
+  try {
+    const l = await sb("app_secrets?cle=eq.alerte_synchro_pubs&select=valeur");
+    return l?.[0]?.valeur === cle;
+  } catch { return false; } // dans le doute, on prévient
+}
+async function noterAlerte(cle) {
+  try {
+    await sb("app_secrets?on_conflict=cle", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ cle: "alerte_synchro_pubs", valeur: cle, updated_at: new Date().toISOString() }) });
+  } catch (e) { console.error("alerte_synchro_pubs", e.message); }
+}
+
 // Dates au fuseau du compte Google (Paris)
 const jourISO = (d) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(d);
 const heureParis = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).format(new Date()));
@@ -86,11 +125,12 @@ export default async function handler(req, res) {
 
   for (const a of artisans || []) {
     // Compte RMS partagé : rien à faire côté Google tant que la campagne de l'artisan n'existe pas
-    const google = googleOk && !!a.google_customer_id && !(a.google_compte_partage && !a.google_campaign);
+    let google = googleOk && !!a.google_customer_id && !(a.google_compte_partage && !a.google_campaign);
     if (!google && !a.meta_campaign_id) continue;
     const ligne = { entreprise: a.entreprise };
     try {
-      if (google) {
+      // 23/12/2026 : une panne Google ne bloque plus le suivi ni l'arrêt automatique de Meta
+      if (google) try {
         const stats = await statsParJour(compteAds(a), jourISO(debut), jourISO(fin));
         for (const s of stats) {
           await sb("artisan_stats_ads?on_conflict=artisan_id,jour,source", {
@@ -108,6 +148,9 @@ export default async function handler(req, res) {
             });
           }
         }
+      } catch (e) {
+        ligne.erreur_google = String(e.message || e).slice(0, 300);
+        google = false; // plus aucune action Google pour ce passage
       }
       if (a.meta_campaign_id) {
         try { ligne.meta_7j = await enregistrerMeta(a, jourISO(debut), jourISO(fin)); }
@@ -145,6 +188,10 @@ export default async function handler(req, res) {
           }
         }
         ligne.action = coupe.length ? `${coupe.join(" + ")} en pause (reste ${solde.solde} €, seuil ${seuil} €)` : "déjà en pause";
+        if (ligne.erreur_google) {
+          ligne.google_non_coupe = true;
+          ligne.action = `${coupe.length ? ligne.action : "budget épuisé"} ; ATTENTION : pubs Google NON vérifiées, à couper à la main si elles tournent`;
+        }
         if (coupe.length && a.telephone) {
           await sendSms(telInter(a.telephone), `Votre budget publicité est presque épuisé : vos annonces sont en pause. Réapprovisionnez depuis votre espace pour recevoir de nouveaux contacts.`);
         }
@@ -175,10 +222,15 @@ export default async function handler(req, res) {
     rapport.push(ligne);
   }
 
-  if (matin || rapport.some((l) => l.erreur || l.erreur_meta || /pause|limité/.test(l.action || ""))) await envoyerMail({
-    to: EMAIL_RMS,
-    subject: `Synchro pubs artisans (Google + Meta) : ${rapport.length} artisan(s)`,
-    html: `<pre style="font-size:13px">${esc(JSON.stringify(rapport, null, 2))}</pre>`,
-  });
+  const sig = signatureErreurs(rapport);
+  const cleAlerte = `${jourISO(new Date())}|${sig}`;
+  const nouvellePanne = !!sig && !(await alerteDejaEnvoyee(cleAlerte));
+  // Argent en jeu (pub impossible à couper) : on continue de prévenir à chaque passage
+  const urgent = rapport.some((l) => /PAUSE META IMPOSSIBLE/.test(l.erreur_meta || ""));
+  const agi = rapport.some((l) => /en pause \(|limité/.test(l.action || ""));
+  if (matin || nouvellePanne || urgent || agi) {
+    await envoyerMail({ to: EMAIL_RMS, ...mailRapport(rapport) });
+    if (sig) await noterAlerte(cleAlerte);
+  }
   return res.json({ ok: true, rapport });
 }
