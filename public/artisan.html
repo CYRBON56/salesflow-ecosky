@@ -148,6 +148,11 @@
         <button class="big" id="btnNouveauDevis">➕ Nouveau devis</button>
         <div id="devisMsg"></div>
       </div>
+      <div class="card" style="border:2px solid #1f6f43">
+        <h2>🧠 Apprendre de mes anciens devis</h2>
+        <p class="detail" style="margin-bottom:8px">Envoyez une dizaine de vos devis (PDF ou photos). L'appli relève vos prix et votre façon d'écrire, puis s'en sert pour vos prochains devis.</p>
+        <button type="button" class="big" data-appris>📂 Envoyer mes anciens devis</button>
+      </div>
       <div class="card"><h2>Mes devis</h2><div id="devisListe"><div class="detail">Chargement…</div></div></div>
     </div>
     <div class="card" id="assistantCarte">
@@ -319,6 +324,7 @@
       <h2 style="margin-top:18px">Ma base de prix</h2>
       <p class="detail" style="margin-bottom:8px">Vous n'avez pas de logiciel de devis ? Enregistrez vos prix ici, puis dictez simplement votre devis à l'oral (les prestations, les quantités…) — il est généré automatiquement à partir de ces prix.</p>
       <button type="button" class="sec" id="btnPrix" style="width:100%">💶 Voir et modifier mes prix</button>
+      <button type="button" class="sec" data-appris style="width:100%;margin-top:8px">🧠 Apprendre de mes anciens devis</button>
       <h2 style="margin-top:18px">Mon site vitrine</h2>
       <p class="detail" style="margin-bottom:8px">Votre site est créé automatiquement, mais ce sont <b>vos photos de chantiers et votre logo</b> qui font la différence : pour une vitrine aussi convaincante que les meilleures du secteur (type Pouliquen), envoyez-nous le plus de photos possible. <a href="#" id="lienVitrine2" target="_blank" rel="noopener">Voir mon site</a></p>
       <p class="detail" id="noteGoogle" style="margin:0 0 8px"></p>
@@ -443,6 +449,18 @@
   <label class="case" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="ncDevis" checked style="width:20px;height:20px">Faire le devis tout de suite</label>
   <div style="display:flex;gap:8px;margin-top:8px"><button class="big" id="ncCreer">Créer le client</button><button class="sec big" type="button" id="ncAnnuler">Annuler</button></div>
   <div id="ncMsg"></div>
+</dialog>
+
+<dialog id="dlgAppris" style="width:min(98vw,620px)">
+  <h2>🧠 Mes anciens devis</h2>
+  <p class="detail" style="margin-bottom:8px">Choisissez jusqu'à 10 devis, les plus récents de préférence. PDF ou photos, 3 Mo maximum chacun. Vos fichiers ne sont pas conservés et les coordonnées de vos clients ne sont pas relevées.</p>
+  <label class="btn" style="margin:0 0 8px;display:block;text-align:center">📂 Choisir mes devis<input type="file" id="apFichiers" accept="application/pdf,image/*" multiple hidden></label>
+  <div id="apSuivi" style="font-size:14px;line-height:1.6"></div>
+  <div id="apListe" style="max-height:52vh;overflow:auto"></div>
+  <button type="button" class="big hidden" id="apValider">Enregistrer dans mes prix</button>
+  <div id="apMsg" role="status"></div>
+  <div style="display:flex;gap:8px;margin-top:8px"><button class="sec big" type="button" id="apFermer">Fermer</button></div>
+  <button type="button" class="sec hidden" id="apOublier" style="width:100%;margin-top:8px;font-size:13px">Effacer ce que l'appli a appris</button>
 </dialog>
 
 <dialog id="dlgPrix" style="width:min(98vw,620px)">
@@ -1326,6 +1344,65 @@ $("dIa").onclick = async function () {
     $("dIaMsg").textContent = j.lignes.length + " ligne(s) créée(s)." + (aChiffrer ? " ⚠️ " + aChiffrer + " ligne(s) sans prix (cadre rouge) : à compléter." : "") + (j.remarques ? " " + j.remarques : "") + " Vérifiez avant d'envoyer.";
   } catch (e) { $("dIaMsg").textContent = (e && e.message) || "Erreur, réessayez."; }
   this.disabled = false;
+};
+
+// ---------- Apprendre des anciens devis (23/12/2026) ----------
+var apProps = [];
+function euroAp(n) { return Number(n || 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " €"; }
+document.addEventListener("click", function (e) {
+  if (!e.target.closest("[data-appris]")) return;
+  $("apSuivi").innerHTML = ""; $("apListe").innerHTML = ""; $("apMsg").textContent = ""; $("apValider").classList.add("hidden");
+  $("dlgAppris").showModal();
+});
+$("apFermer").onclick = function () { $("dlgAppris").close(); };
+$("apFichiers").onchange = async function () {
+  var fichiers = [].slice.call(this.files, 0, 10), trop = this.files.length > 10; this.value = "";
+  if (!fichiers.length) return;
+  var choix = document.querySelector("#dlgAppris label.btn"); choix.classList.add("hidden");
+  $("apListe").innerHTML = ""; $("apValider").classList.add("hidden"); $("apMsg").className = "";
+  $("apSuivi").innerHTML = fichiers.map(function (f, i) { return '<div id="ap' + i + '">⏳ ' + esc(f.name) + "</div>"; }).join("");
+  $("apMsg").textContent = (trop ? "10 devis maximum à la fois : les 10 premiers sont lus. " : "") + "Lecture en cours, laissez cette page ouverte…";
+  var lus = 0, suivant = 0;
+  async function lire() {
+    while (suivant < fichiers.length) {
+      var i = suivant++, f = fichiers[i], l = $("ap" + i);
+      try {
+        var j = await api("devis_apprendre", { fichier: await lireKbis(f) });
+        if (!j.ok) throw new Error(j.erreur || "Fichier non lu.");
+        lus++; l.textContent = "✅ " + f.name + (j.deja ? " : déjà lu" : " : " + j.nb + " prix trouvés");
+      } catch (x) { if (x.message === "401") return; l.textContent = "❌ " + f.name + " : " + (x.message || "non lu"); }
+    }
+  }
+  await Promise.all([lire(), lire()]);
+  choix.classList.remove("hidden");
+  if (!lus) { $("apMsg").className = "err"; $("apMsg").textContent = "Aucun devis n'a pu être lu. Essayez avec un PDF ou une photo plus nette."; return; }
+  await proposerAppris();
+};
+async function proposerAppris() {
+  $("apMsg").className = ""; $("apMsg").textContent = "Je compare vos prix…";
+  var j = await api("devis_appris").catch(function () { return { ok: false }; });
+  if (!j.ok) { $("apMsg").className = "err"; $("apMsg").textContent = "Comparaison impossible, réessayez."; return; }
+  apProps = j.propositions || []; $("apOublier").classList.toggle("hidden", !j.devis);
+  $("apMsg").textContent = "";
+  $("apListe").innerHTML = "<p style='font-size:15px;margin:10px 0'><b>" + apProps.length + " prix trouvés dans " + j.devis + " devis.</b> Vérifiez, corrigez, décochez ce qui ne convient pas.</p>" + apProps.map(function (p, i) {
+    return '<div class="lgn" style="padding:8px"><label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:6px"><input type="checkbox" data-ap="' + i + '" checked style="width:22px;height:22px;flex:none;margin:2px 0 0"><span>' + esc(p.designation) + "</span></label>" +
+      '<div style="display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center"><input data-apx="' + i + '" aria-label="Prix HT" inputmode="decimal" value="' + String(p.pu_ht).replace(".", ",") + '"><span class="detail">€ HT / ' + esc(p.unite) + "<br>Vu dans " + p.nb + " devis" + (p.min !== p.max ? ", de " + euroAp(p.min) + " à " + euroAp(p.max) : "") +
+      (p.base_id ? "<br>Remplace votre prix actuel : " + euroAp(p.base_prix) : "") + "</span></div></div>";
+  }).join("");
+  $("apValider").classList.toggle("hidden", !apProps.length);
+}
+$("apValider").onclick = async function () {
+  var prix = apProps.map(function (p, i) { return Object.assign({}, p, { ok: document.querySelector('[data-ap="' + i + '"]').checked, pu_ht: document.querySelector('[data-apx="' + i + '"]').value }); }).filter(function (p) { return p.ok; });
+  if (!prix.length) { $("apMsg").className = "err"; $("apMsg").textContent = "Cochez au moins un prix."; return; }
+  this.disabled = true; var j = await api("devis_appris_appliquer", { prix: prix }).catch(function () { return { ok: false }; }); this.disabled = false;
+  $("apMsg").className = j.ok ? "ok" : "err";
+  $("apMsg").textContent = j.ok ? "✅ C'est appris : " + j.ajoutes + " prix ajoutés, " + j.modifies + " mis à jour." + (j.refuses ? " " + j.refuses + " non ajoutés : 200 prix maximum." : "") + " Dictez votre prochain devis pour voir." : "Erreur, réessayez.";
+  if (j.ok) { $("apListe").innerHTML = ""; $("apSuivi").innerHTML = ""; this.classList.add("hidden"); }
+};
+$("apOublier").onclick = async function () {
+  if (!confirm("Effacer les anciens devis appris ? Vos prix enregistrés sont gardés.")) return;
+  var j = await api("devis_appris_oublier"); $("apMsg").className = j.ok ? "ok" : "err"; $("apMsg").textContent = j.ok ? "Effacé." : "Erreur, réessayez.";
+  if (j.ok) { this.classList.add("hidden"); $("apListe").innerHTML = ""; $("apValider").classList.add("hidden"); }
 };
 
 // ---------- Base de prix ----------
