@@ -6,6 +6,7 @@
  * Utilisé par public/valider-anc.html.
  */
 
+import { refuserSansSession } from "./_garde.js";
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseAnc = createClient(
@@ -14,6 +15,7 @@ const supabaseAnc = createClient(
 );
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== "GET") {
     res.status(405).json({ error: "Méthode non autorisée" });
     return;

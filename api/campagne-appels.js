@@ -14,6 +14,7 @@
 // POST { action: "supprimer", id }                             (supprime une campagne et ses numéros)
 // POST { action: "tick" }                                      (fait avancer les campagnes actives)
 
+import { refuserSansSession } from "./_garde.js";
 import { sb, toE164, stats, avancerCampagne, avancerToutes, baseUrl, NUMEROS_AGENTS } from "./_appels-lib.js";
 
 const CHAMPS = ["nom", "agent", "numero_depart", "simultanes", "plages", "jours", "max_par_jour", "max_tentatives", "delai_rappel_heures", "arret_auto_apres"];
@@ -34,6 +35,7 @@ function nettoyer(body) {
 }
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   try {
     if (req.method === "GET") {
       const q = req.query || {};

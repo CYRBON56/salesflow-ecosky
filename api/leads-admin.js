@@ -10,6 +10,7 @@
 // contrairement aux autres routes /api/* qui doivent rester publiques pour
 // les clients).
 
+import { refuserSansSession } from "./_garde.js";
 import { majSuivi } from "./_admin-sources.js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -32,6 +33,7 @@ async function supabaseRequest(path, options = {}) {
 }
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== "POST") return res.status(405).send("Method not allowed");
 
   try {

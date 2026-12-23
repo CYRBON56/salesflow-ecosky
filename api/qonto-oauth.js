@@ -1,5 +1,6 @@
 // api/qonto-oauth.js — connexion unique de l'appli à Qonto (page protégée par la connexion au tableau de bord).
 // Ouvrir /api/qonto-oauth, accepter chez Qonto : le jeton est enregistré et les paiements en attente sont crédités.
+import { refuserSansSession } from "./_garde.js";
 import crypto from "crypto";
 import { esc } from "./_artisan-lib.js";
 import { qontoConfigure, obtenirJeton, REDIRECTION, SCOPES } from "./_qonto.js";
@@ -8,6 +9,7 @@ import { crediterPaiements } from "./cron/sync-paiements-qonto.js";
 const page = (res, statut, texte) => { res.setHeader("Content-Type", "text/html; charset=utf-8"); return res.status(statut).send(`<meta name="viewport" content="width=device-width"><p style="font-family:sans-serif;font-size:20px;padding:20px">${texte}</p>`); };
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   if (!qontoConfigure()) return page(res, 500, "Ajoutez d'abord QONTO_CLIENT_ID et QONTO_CLIENT_SECRET dans Vercel, puis redéployez.");
   const { code, error, state } = req.query || {};

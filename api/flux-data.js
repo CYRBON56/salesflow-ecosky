@@ -7,6 +7,7 @@
 // Protégé par le mot de passe du dashboard (voir middleware.js, qui liste
 // explicitement /api/flux-data parmi les routes API protégées).
 
+import { refuserSansSession } from "./_garde.js";
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
@@ -19,6 +20,7 @@ async function sb(path) {
 }
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== 'GET') return res.status(405).send('Method not allowed');
   res.setHeader('Cache-Control', 'no-store');
   try {

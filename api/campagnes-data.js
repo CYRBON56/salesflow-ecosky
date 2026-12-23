@@ -4,6 +4,7 @@
 // Protégé par le mot de passe du dashboard (middleware.js).
 // GET /api/campagnes-data?periode=aujourdhui|7j|30j
 
+import { refuserSansSession } from "./_garde.js";
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 const WINDSOR_API_KEY = process.env.WINDSOR_API_KEY;
@@ -37,6 +38,7 @@ async function sb(path) {
 }
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== "GET") return res.status(405).send("Méthode non autorisée");
   if (!WINDSOR_API_KEY) return res.status(500).json({ erreur: "WINDSOR_API_KEY manquante sur Vercel" });
   const periode = ["aujourdhui", "7j", "30j"].includes(req.query.periode) ? req.query.periode : "7j";

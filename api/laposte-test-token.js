@@ -4,9 +4,11 @@
 // Protégé par la connexion du tableau de bord (middleware.js) : il suffit
 // d'ouvrir /api/laposte-test-token dans un navigateur déjà connecté au dashboard.
 
+import { refuserSansSession } from "./_garde.js";
 import { jetonLaPoste, etatJeton, LAPOSTE_URLS } from "./_laposte.js";
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   try {
     const t1 = await jetonLaPoste();
     const avant = etatJeton();

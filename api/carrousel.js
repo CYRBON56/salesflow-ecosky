@@ -3,6 +3,7 @@
 // de 5 diapos (accroche, problème, solution, preuve, appel à l'action),
 // avec la légende et les hashtags. Les images sont dessinées dans la page
 // /carrousel.html. Route protégée par la connexion (middleware.js).
+import { refuserSansSession } from "./_garde.js";
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const MODELE = "claude-sonnet-5-5";
 
@@ -47,6 +48,7 @@ function urlPermise(u) {
 }
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== "POST") return res.status(405).json({ error: "POST uniquement" });
   const { appli = "", url = "", description = "", angle, deja = [] } = req.body || {};
   if (!ANTHROPIC_API_KEY) return res.status(500).json({ error: "Clé IA absente" });

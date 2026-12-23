@@ -1,6 +1,7 @@
 // api/google-ads-campagne.js  (protégé : connexion au tableau de bord SalesFlow)
 // GET  ?slug=pouliquen            → aperçu de la campagne prévue (rien n'est créé)
 // POST { slug }                   → crée la campagne EN PAUSE dans le compte Google Ads de l'artisan
+import { refuserSansSession } from "./_garde.js";
 import { sb } from "./_artisan-lib.js";
 import { creerCampagneRecherche, googleAdsConfigure, compteAds } from "./_google-ads.js";
 import pouliquen from "./_campagnes/pouliquen.js";
@@ -8,6 +9,7 @@ import pouliquen from "./_campagnes/pouliquen.js";
 const SPECS = { pouliquen };
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   const slug = String((req.method === "POST" ? req.body?.slug : req.query?.slug) || "");
   const spec = SPECS[slug];

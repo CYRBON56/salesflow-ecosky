@@ -2,6 +2,7 @@
 // Chauffage Morbihan : liste des demandes, installateurs les plus proches, et bouton
 // « Proposer » qui envoie la demande (sans les coordonnées du client) à 3 installateurs.
 // Rien ne part sans un clic de Cyrille sur ce bouton.
+import { refuserSansSession } from "./_garde.js";
 import {
   sb, suggestions, smsProposition, mailProposition, envoyerMail, envoyerSms,
   toE164, estMobile, nouveauJeton, PRIX_CLIENT_HT,
@@ -10,6 +11,7 @@ import {
 const STATUTS = ["verifie", "qualifie", "curieux", "propose", "attribue", "perdu", "annule", "hors_zone"];
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   const action = (req.query && req.query.action) || (req.body && req.body.action);
   const b = req.body || {};
   try {

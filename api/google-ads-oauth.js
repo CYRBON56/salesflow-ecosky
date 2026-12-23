@@ -2,9 +2,11 @@
 // Connexion unique de SalesFlow au compte Google Ads (boncyrille56@gmail.com).
 // 1) Ouvrir /api/google-ads-oauth (protégé par la connexion au tableau de bord)
 // 2) Se connecter à Google et accepter → le jeton est enregistré dans Supabase.
+import { refuserSansSession } from "./_garde.js";
 import { sb } from "./_artisan-lib.js";
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   const clientId = process.env.GOOGLE_ADS_CLIENT_ID;
   const secret = process.env.GOOGLE_ADS_CLIENT_SECRET;
   if (!clientId || !secret) {

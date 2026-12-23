@@ -7,6 +7,7 @@
 //        { action: "ordre", ids: [pennylane_id, ...] }  (nouvel ordre d'intervention)
 // Protégé par le mot de passe du tableau de bord (middleware.js).
 
+import { refuserSansSession } from "./_garde.js";
 import { tousLesDevis, sequenceDevis } from "./_pennylane.js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -63,6 +64,7 @@ async function lireDevis() {
 }
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   try {
     if (req.method === "GET") {

@@ -7,6 +7,7 @@
 // dashboard (voir middleware.js) et refuse de répondre si ce mot de passe
 // n'est pas configuré.
 
+import { refuserSansSession } from "./_garde.js";
 import { autresDemandes } from "./_admin-sources.js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -26,6 +27,7 @@ async function sb(path) {
 const safe = (p) => p.catch(() => []);
 
 export default async function handler(req, res) {
+  if (refuserSansSession(req, res)) return;
   if (req.method !== "GET") return res.status(405).send("Method not allowed");
   if (!process.env.DASHBOARD_PASSWORD) {
     return res.status(503).json({ error: "DASHBOARD_PASSWORD non configuré sur Vercel." });
