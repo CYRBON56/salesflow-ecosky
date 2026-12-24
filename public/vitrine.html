@@ -306,6 +306,7 @@ function choisir(service) {
   }
   Array.prototype.forEach.call(document.querySelectorAll(".ville"), function (e) { if (ville) e.textContent = ville; });
   if (ville) $("faqZone").textContent = "Nous intervenons " + aVille(ville) + " et dans un rayon d'environ " + (a.rayon_km || 30) + " km autour.";
+  var sans = a.sans || []; if (sans.length) m.services = m.services.filter(function (s) { return sans.indexOf(s[0]) < 0; });
   var box = $("services");
   m.services.forEach(function (s) {
     var b = document.createElement("button"); b.type = "button"; b.className = "service";
