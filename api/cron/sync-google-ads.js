@@ -11,7 +11,7 @@ import { sendSms } from "../_sms.js";
 // 23/12/2026 : mail en clair, une seule alerte par jour pour une même panne (mémoire : app_secrets.alerte_synchro_pubs)
 export function erreurEnClair(e) {
   if (/invalid_grant|expired or revoked|pas encore connecté/i.test(e)) {
-    return "La connexion à Google Ads a expiré. À faire : ouvrir https://salesflow-ecosky.vercel.app/api/google-ads-oauth et se reconnecter.";
+    return "La connexion à Google Ads a expiré. À faire : ouvrir https://admin.skyeco.fr/api/google-ads-oauth et se reconnecter.";
   }
   return "Google Ads ne répond pas correctement : " + e;
 }
