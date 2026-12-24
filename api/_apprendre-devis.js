@@ -13,7 +13,7 @@ export const MAX_APPRIS = 30, MAX_JOUR = 20;
 const nb = (v) => { const n = Number(String(v ?? "").replace(/[\s\u00a0\u202f€]/g, "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
 const arr = (n) => Math.round(n * 100) / 100;
 
-async function ia(system, content, max_tokens) {
+export async function ia(system, content, max_tokens) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers: { "x-api-key": CLE, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens, system, messages: [{ role: "user", content }] }),
@@ -66,9 +66,9 @@ export async function lireDevis(artisan, fichier) {
   return { nb: a.lignes.length, type: a.type_chantier };
 }
 
-const cleTexte = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9²³]+/g, " ").trim();
-const cleUnite = (u) => { const x = cleTexte(u).replace(/2$/, "²").replace(/3$/, "³"); return { m: "ml", metre: "ml", unite: "u", unites: "u", ens: "forfait", ft: "forfait", fft: "forfait", ff: "forfait", heure: "h", heures: "h", jour: "j", jours: "j" }[x] || x; };
-const mediane = (v) => { const s = [...v].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+export const cleTexte = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9²³]+/g, " ").trim();
+export const cleUnite = (u) => { const x = cleTexte(u).replace(/2$/, "²").replace(/3$/, "³"); return { m: "ml", metre: "ml", unite: "u", unites: "u", ens: "forfait", ft: "forfait", fft: "forfait", ff: "forfait", heure: "h", heures: "h", jour: "j", jours: "j" }[x] || x; };
+export const mediane = (v) => { const s = [...v].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 
 // Prix retenu : médiane des 3 devis les plus récents (un vieux tarif ne tire pas le prix vers le bas)
 export function calculer(occ) {

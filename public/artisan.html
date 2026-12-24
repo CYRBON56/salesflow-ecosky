@@ -238,6 +238,15 @@
         </div>
         <div id="dIaMsg" class="detail"></div>
       </div>
+      <!-- 24/12/2026 : étude de sol → pré-chiffrage (option par artisan) -->
+      <div id="blocEtude" class="hidden" style="background:#e9f3ee;border-radius:10px;padding:12px;margin-bottom:12px">
+        <b>📄 Chiffrer avec l'étude de sol</b>
+        <div class="detail" style="margin:4px 0 8px">Assainissement individuel : envoyez le PDF de l'étude. Il est lu puis oublié, il n'est pas conservé.</div>
+        <label class="btn" style="display:block;text-align:center;cursor:pointer;color:#fff" id="etChoix">Choisir l'étude (PDF)<input id="etFichier" type="file" accept="application/pdf,.pdf" style="display:none"></label>
+        <div id="etMsg" class="detail" style="margin-top:8px"></div>
+        <div id="etForm" class="hidden"></div>
+        <div id="etRes" class="hidden"></div>
+      </div>
       <label>Objet des travaux<input id="dObjet" placeholder="Ex. : raccordement au tout-à-l'égout"></label>
       <div id="dLignes"></div>
       <button class="sec" id="dAjouter" style="width:100%">+ Ajouter une ligne</button>
@@ -702,6 +711,7 @@ function ouvrirDevis(id) {
   $("dObjet").value = c.travaux ? c.travaux + (c.commune ? " – " + c.commune : "") : "";
   $("dLignes").innerHTML = ""; ajouterLigne(); $("dMsg").textContent = ""; $("dDictee").value = ""; $("dIaMsg").textContent = "";
   $("dEnvoyer").disabled = $("dCreer").disabled = false;
+  $("blocEtude").classList.toggle("hidden", !S.data.artisan.etude_sol); $("etMsg").className = "detail"; $("etMsg").textContent = ""; $("etForm").classList.add("hidden"); $("etRes").classList.add("hidden");
   voir("vDevis");
 }
 function ajouterLigne(l) {
@@ -729,6 +739,7 @@ function calculer() {
   var ht = 0, tva = 0;
   lignesDevis().forEach(function (l) { var t = Math.round(l.qte * l.pu_ht * 100) / 100; ht += t; tva += Math.round(t * l.tva) / 100; });
   $("dHt").textContent = euro(ht); $("dTva").textContent = euro(tva); $("dTtc").textContent = euro(ht + tva);
+  if (window.etudeMarge) etudeMarge();
 }
 async function creerDevis(envoyer) {
   $("dMsg").className = ""; $("dMsg").textContent = "Création du devis…";
@@ -1345,6 +1356,107 @@ $("dIa").onclick = async function () {
   } catch (e) { $("dIaMsg").textContent = (e && e.message) || "Erreur, réessayez."; }
   this.disabled = false;
 };
+
+// ---------- Étude de sol → pré-chiffrage (24/12/2026) ----------
+var etLignes = [], etContraintes = [];
+function chargerPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve();
+  return new Promise(function (ok, ko) {
+    var s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    s.onload = function () { pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; ok(); }; s.onerror = ko; document.head.appendChild(s);
+  });
+}
+async function textePdf(f) { // le texte seul : plus rapide, et les gros PDF passent
+  try {
+    await chargerPdfJs();
+    var doc = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise, t = "";
+    for (var i = 1; i <= Math.min(doc.numPages, 80) && t.length < 60000; i++) {
+      var c = await (await doc.getPage(i)).getTextContent(); t += c.items.map(function (x) { return x.str; }).join(" ") + "\n";
+    }
+    return t.replace(/[ \t]+/g, " ").trim();
+  } catch (e) { return ""; }
+}
+function etErreur(t) { $("etMsg").className = "err"; $("etMsg").textContent = t; }
+function etSel(k, lib, v, opts) {
+  return '<label>' + lib + '<select data-e="' + k + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(v == null ? "" : v) === String(o[0]) ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select></label>';
+}
+function etNum(k, lib, v) { return '<label>' + lib + '<input data-e="' + k + '" inputmode="decimal" placeholder="non précisé" value="' + (v == null ? "" : String(v).replace(".", ",")) + '"></label>'; }
+$("etFichier").onchange = async function () {
+  var f = this.files[0]; this.value = ""; if (!f) return;
+  $("etForm").classList.add("hidden"); $("etRes").classList.add("hidden"); $("etChoix").classList.add("hidden");
+  $("etMsg").className = "detail"; $("etMsg").textContent = "⏳ Lecture de l'étude, laissez cette page ouverte…";
+  try {
+    var t = await textePdf(f), envoi = {};
+    if (t.length >= 1500) envoi.texte = t;
+    else { if (f.size > 3 * 1024 * 1024) throw new Error("Cette étude est scannée et trop lourde (3 Mo maximum). Demandez le PDF d'origine au bureau d'études."); envoi.fichier = await lireKbis(f); }
+    var j = await api("etude_lire", envoi);
+    if (!j.ok) throw new Error(j.erreur || "Lecture impossible, réessayez.");
+    etudeForm(j.etude, j.filieres);
+    $("etMsg").textContent = "✅ Étude lue. Vérifiez ces points avec l'étude avant de chiffrer.";
+  } catch (e) { if (e.message !== "401") etErreur(e.message || "Lecture impossible, réessayez."); }
+  $("etChoix").classList.remove("hidden");
+};
+function etudeForm(e, filieres) {
+  var on = [["", "non précisé"], ["oui", "oui"], ["non", "non"]], b = function (v) { return v === true ? "oui" : v === false ? "non" : ""; };
+  etContraintes = e.contraintes || [];
+  $("etForm").innerHTML = etSel("filiere", "Filière retenue", e.filiere, [["", "à choisir"]].concat(Object.keys(filieres).map(function (k) { return [k, filieres[k]]; }))) +
+    '<label>Marque ou modèle<input data-e="modele" placeholder="non précisé" value="' + esc(e.modele || "") + '"></label>' +
+    '<div class="g2">' + etNum("eh", "Taille (EH)", e.eh) + etNum("surface_m2", "Surface filtre (m²)", e.surface_m2) +
+    etNum("longueur_raccordement", "Raccordement (ml)", e.longueur_raccordement) + etNum("longueur_evacuation", "Évacuation (ml)", e.longueur_evacuation) +
+    etSel("relevage", "Poste de relevage", e.relevage, [["", "non précisé"], ["non", "non"], ["amont", "avant la fosse"], ["aval", "après la fosse"]]) +
+    etSel("ancienne_installation", "Ancienne fosse", b(e.ancienne_installation), on) + etSel("ventilation", "Ventilation à créer", b(e.ventilation), on) +
+    etSel("roche", "Roche", b(e.roche), on) + etSel("nappe", "Eau peu profonde", b(e.nappe), on) + etSel("construction_neuve", "Maison neuve", b(e.construction_neuve), on) + '</div>' +
+    '<input type="hidden" data-e="fosse_l" value="' + (e.fosse_l || "") + '">' +
+    (e.exutoire ? '<div class="detail">Rejet : ' + esc(e.exutoire) + '</div>' : "") +
+    (etContraintes.length ? '<div class="detail" style="margin:6px 0"><b>À savoir :</b><br>• ' + etContraintes.map(esc).join("<br>• ") + '</div>' : "") +
+    '<button type="button" class="big" id="etChiffrer" style="margin-top:8px">🧮 Faire le pré-chiffrage</button>';
+  $("etForm").classList.remove("hidden"); $("etChiffrer").onclick = etudeChiffrer;
+}
+async function etudeChiffrer() {
+  var e = {}; $("etForm").querySelectorAll("[data-e]").forEach(function (x) { e[x.dataset.e] = x.value; });
+  var bt = $("etChiffrer"); bt.disabled = true; $("etMsg").className = "detail"; $("etMsg").textContent = "Chiffrage en cours…";
+  try {
+    var j = await api("etude_chiffrer", { etude: e });
+    if (!j.ok) throw new Error(j.erreur || "Chiffrage impossible, réessayez.");
+    etLignes = j.lignes; $("dObjet").value = j.objet;
+    $("dLignes").innerHTML = ""; etLignes.filter(function (l) { return l.inclus; }).forEach(function (l) { ajouterLigne(l); });
+    etudeResultat(j);
+    $("etMsg").textContent = "✅ Lignes ajoutées au devis plus bas." + (j.a_chiffrer ? " ⚠️ " + j.a_chiffrer + " ligne(s) sans prix (cadre rouge)." : "");
+  } catch (x) { if (x.message !== "401") etErreur(x.message); }
+  bt.disabled = false;
+}
+function etPrix(n) { return Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " €"; }
+function etudeResultat(j) {
+  var SRC = { vous: "votre prix", moyenne: "moyenne repère et marché", repere: "repère Skyeco", marche: "prix du marché", aucun: "à chiffrer" };
+  var carte = function (l, i) {
+    return '<div style="border-top:1px solid #cfe0d7;padding:8px 0"><b>' + esc(l.designation) + '</b>' + (l.inclus ? "" : ' <button type="button" class="sec" data-etajout="' + i + '" style="padding:4px 10px;font-size:13px">+ Ajouter</button>') +
+      '<div class="detail">Vous : <b>' + (l.vous ? etPrix(l.vous) + (l.vous_nb ? " (" + l.vous_nb + " devis)" : "") : "pas encore de prix") + '</b> · Repère : ' + (l.rms != null ? etPrix(l.rms) : "–") + ' · Marché : ' + (l.marche ? (l.marche[0] === l.marche[1] ? etPrix(l.marche[0]) : etPrix(l.marche[0]) + " à " + etPrix(l.marche[1])) : "–") + ' / ' + esc(l.unite) + '</div>' +
+      '<div class="detail">Retenu : <b>' + (l.pu_ht ? etPrix(l.pu_ht) : "aucun") + '</b>, ' + SRC[l.source] + (l.note ? ". " + esc(l.note) : "") + (l.alerte ? ' <b style="color:#a11d1d">' + esc(l.alerte) + '</b>' : "") + '</div></div>';
+  };
+  var n = etLignes.map(function (l, i) { return [l, i]; }), inc = n.filter(function (x) { return x[0].inclus; }), opt = n.filter(function (x) { return !x[0].inclus; });
+  $("etRes").innerHTML = (j.nb_miens ? "" : '<div class="detail" style="background:#fff8dc;border-radius:8px;padding:8px;margin:8px 0">Je ne connais pas encore vos prix : ce chiffrage utilise seulement les repères. <button type="button" class="sec" data-appris style="padding:4px 10px;font-size:13px">Donner mes anciens devis</button></div>') +
+    '<div class="tot b"><span>Pré-chiffrage HT</span><span>' + euro(j.total_ht) + '</span></div>' +
+    '<details><summary style="cursor:pointer;padding:6px 0;font-weight:700">Comparer les prix, ligne par ligne</summary>' + inc.map(function (x) { return carte(x[0], x[1]); }).join("") + '</details>' +
+    (opt.length ? '<details><summary style="cursor:pointer;padding:6px 0;font-weight:700">Options non comptées (' + opt.length + ')</summary>' + opt.map(function (x) { return carte(x[0], x[1]); }).join("") + '</details>' : "") +
+    '<details><summary style="cursor:pointer;padding:6px 0;font-weight:700">Vérifier ma marge (le client ne la voit pas)</summary><div class="g2" style="margin-top:6px">' +
+    '<label>Coût d\'une journée (équipe et engins)<input id="etCout" inputmode="decimal" placeholder="Ex. : 900" value="' + (S.data.artisan.cout_journee || "") + '"></label><label>Nombre de jours<input id="etJours" inputmode="decimal" placeholder="Ex. : 3"></label>' +
+    '<label>Achat du matériel (HT)<input id="etAchat" inputmode="decimal" placeholder="Ex. : 5200"></label></div><div id="etMarge" class="detail">Remplissez ces trois cases : la marge suit le total du devis.</div></details>' +
+    '<div class="detail" style="margin-top:6px">Pré-chiffrage à vérifier après une visite du terrain. Il ne remplace pas votre métré.</div>';
+  $("etRes").classList.remove("hidden");
+  ["etCout", "etJours", "etAchat"].forEach(function (i) { $(i).addEventListener("input", etudeMarge); });
+  $("etCout").addEventListener("change", function () { S.data.artisan.cout_journee = this.value; api("etude_cout", { cout: this.value }).catch(function () {}); });
+}
+function etudeMarge() {
+  if (!$("etMarge")) return;
+  var v = function (i) { var t = $(i).value.trim().replace(/\s/g, "").replace(",", "."); return t === "" ? NaN : Number(t); }, c = v("etCout"), j = v("etJours"), a = v("etAchat");
+  if (isNaN(c) || isNaN(j) || isNaN(a)) { $("etMarge").textContent = "Remplissez ces trois cases : la marge suit le total du devis."; return; }
+  var ht = lignesDevis().reduce(function (s, l) { return s + l.qte * l.pu_ht; }, 0), cout = c * j + a, m = ht - cout;
+  $("etMarge").innerHTML = "Coût du chantier : <b>" + euro(cout) + "</b> · Marge : <b" + (m < 0 ? ' style="color:#a11d1d"' : "") + ">" + euro(m) + (ht > 0 ? " (" + Math.round(m / ht * 100) + " %)" : "") + "</b>";
+}
+$("etRes").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-etajout]"); if (!b) return;
+  ajouterLigne(etLignes[Number(b.dataset.etajout)]); b.textContent = "✅ Ajoutée"; b.disabled = true;
+});
 
 // ---------- Apprendre des anciens devis (23/12/2026) ----------
 var apProps = [];

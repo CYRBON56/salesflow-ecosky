@@ -13,6 +13,7 @@ import { lancerAtelier, OUTILS, MAX_PAR_JOUR } from "./_atelier.js";
 import { ajouterMotsCles, pauserMotsCles, horairesDiffusion } from "./_google-ads.js";
 import { GRILLES, grillePourMetier } from "./_prix-metiers.js";
 import { lireDevis, proposerPrix, appliquerPrix, exemples } from "./_apprendre-devis.js";
+import { lireEtude, chiffrer, FILIERES } from "./_etude-sol.js";
 
 // 20/12/2026 : code APE/NAF (retourné par recherche-entreprises.api.gouv.fr) → libellé de métier BTP, pour préremplir "Métiers" depuis le SIRET
 function libelleMetierDepuisApe(code) {
@@ -841,6 +842,23 @@ export default async function handler(req, res) {
     if (b.action === "devis_appris_oublier") {
       await sb(`artisan_devis_appris?artisan_id=eq.${id}`, { method: "DELETE", prefer: "return=minimal" });
       return res.json({ ok: true });
+    }
+
+    // 24/12/2026 : étude de sol → pré-chiffrage (option par artisan, voir _etude-sol.js)
+    if (b.action === "etude_lire" || b.action === "etude_chiffrer" || b.action === "etude_cout") {
+      if (!artisan.etude_sol) return res.status(403).json({ ok: false, erreur: "Option non activée." });
+      if (b.action === "etude_cout") {
+        const cout = Math.min(20000, Math.max(0, Number(String(b.cout).replace(",", ".")) || 0));
+        await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ cout_journee: cout || null }) });
+        return res.json({ ok: true });
+      }
+      const type = b.action === "etude_lire" ? "etude_sol" : "etude_chiffrage";
+      if ((await nbEssais(type, artisan.slug, 1440)) >= (type === "etude_sol" ? 20 : 60)) return res.status(429).json({ ok: false, erreur: "Maximum atteint pour aujourd'hui, revenez demain." });
+      await noterEssai(type, artisan.slug);
+      try {
+        if (b.action === "etude_lire") return res.json({ ok: true, etude: await lireEtude(b), filieres: FILIERES });
+        return res.json({ ok: true, ...(await chiffrer(artisan, b.etude)) });
+      } catch (e) { console.error(b.action, e.message); return res.status(400).json({ ok: false, erreur: /^Supabase/.test(e.message) ? "Erreur, réessayez." : e.message }); }
     }
 
     if (b.action === "devis_ia") {
