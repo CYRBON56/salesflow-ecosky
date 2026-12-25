@@ -7,6 +7,7 @@ import { sb, affiche } from "./_artisan-lib.js";
 import { googleAdsConfigure, compteAds, statsParJour, motsClesPerf, termesRecherche, prixMotsCles } from "./_google-ads.js";
 import { annoncesMeta } from "./_meta-ads.js";
 import { classer } from "./_intentions.js";
+import { affirmationRisquee } from "./_atelier.js";
 
 const KEY = process.env.ANTHROPIC_API_KEY;
 const COMPTE_PLANIFICATEUR = process.env.GOOGLE_ADS_CUSTOMER_ID || "7849903984"; // lecture seule
@@ -46,7 +47,13 @@ GOOGLE
 - Correspondance EXPRESSION et EXACTE uniquement (jamais large avec un petit budget). 10 à 25 mots-clés très ciblés valent mieux que 100.
 - Préférer les mots-clés à 1 €–4 € le clic avec un vrai volume ; éviter ceux > 6 € sauf intention très forte. Longue traîne = moins cher.
 - Avec 150 €/mois (≈5 €/jour), concentrer : un seul groupe d'annonces par prestation phare, la zone où sont les clients, diffusion aux heures où les clients cherchent et où l'artisan peut rappeler.
-- Annonce : le nom de la ville dans les titres, « Devis gratuit », la preuve (avis Google, années d'expérience), un appel à l'action ; extensions d'appel et de lieu.
+- Annonce : 15 titres répartis en 4 familles, pour que Google en associe plusieurs (problème + solution + action) :
+  · "probleme" (4) : le problème que le client veut régler, dans ses mots, en question. Ex. terrassier : « Terrain gorgé d'eau ? », « Fosse non conforme ? ».
+  · "reassurance" (4) : une preuve VRAIE tirée des données : note Google exacte, nom de l'entreprise, artisan local avec la ville. S'il n'y a pas assez de preuves, mets-en moins et complète avec "solution".
+  · "solution" (4) : le travail précis que fait l'artisan, avec les mots que les clients tapent ; la ville dans au moins un titre.
+  · "action" (3) : ce que le client doit faire maintenant. Ex. « Demandez votre devis », « Décrivez vos travaux ».
+  Chaque titre se comprend seul et dans n'importe quel ordre ; aucun doublon d'idée ; 30 caractères maximum, espaces compris ; pas de « ! ». N'épingle rien : Google teste les combinaisons.
+  Extensions d'appel et de lieu en plus.
 - Ciblage « présence » (personnes qui sont dans la zone), pas « intérêt ».
 - RÈGLE STRICTE : chaque mot-clé proposé doit montrer que la personne veut un artisan, un devis ou un prix AVEC pose. Jamais un produit ou un métier seul trop vague (« pompe à chaleur », « fosse septique », « tranchée »). N'exclus jamais « gratuit » (il bloquerait « devis gratuit »).
 - Ajouter chaque semaine les termes inutiles en mots exclus. Passer en « Maximiser les conversions » seulement après ~15 conversions suivies.
@@ -76,7 +83,7 @@ Après tes éventuelles recherches web, n'écris AUCUN texte d'analyse : répond
 "repartition":{"google":40,"meta":60,"pourquoi":""},
 "mots_cles":[{"texte":"terrassement plérin","type":"PHRASE","recherches":90,"cpc":2.1,"pourquoi":""}],
 "exclure":["tuto","emploi"],
-"titres":["≤30 caractères", "…"],"descriptions":["≤90 caractères","…"],
+"titres":{"probleme":["4 titres ≤30 caractères"],"reassurance":["4 titres"],"solution":["4 titres"],"action":["3 titres"]},"descriptions":["≤90 caractères","…"],
 "meta":{"texte":"","titre":"≤40 caractères","format":"Formulaire instantané","ciblage":""},
 "actions":[{"titre":"","detail":"","priorite":1,"type":"exclure","params":{}}]}
 
@@ -86,11 +93,31 @@ CHAQUE ACTION a un "type" qui permet de l'appliquer automatiquement d'un clic. T
 - "pause_mots_cles" : mettre en pause des mots-clés EXISTANTS (texte exact tiré de google_mots_cles) → {"mots":["tranchée"]}
 - "rayon" : changer le rayon de diffusion → {"km":30} (entre 10 et 100)
 - "horaires" : heures de diffusion Google → {"jours":[1,2,3,4,5,6],"debut":7,"fin":20} (1 = lundi … 7 = dimanche, heures entières 0–24)
-- "annonce_google" : remplacer les textes de l'annonce Google → {"titres":[3 à 15 titres ≤30 car., sans « ! »],"descriptions":[2 à 4 textes ≤90 car.]}
+- "annonce_google" : remplacer les textes de l'annonce Google par les "titres" et "descriptions" donnés plus haut (ne les recopie pas) → {}
 - "pause_annonce_meta" : mettre en pause une annonce Facebook (id tiré de meta_annonces) → {"id":"123"}
 - "texte_meta" : remplacer le texte d'une annonce Facebook (id tiré de meta_annonces) → {"id":"123","texte":"","titre":"≤40 car."}
 - "info" : conseil que l'artisan doit faire lui-même (rappeler vite, avis Google, budget, formulaire instantané à créer…) → {}
 N'utilise pas d'autre type. Pour une campagne pas encore en ligne, n'utilise que mots_cles, exclure, rayon, annonce_google, texte_meta (sans id) et info.`;
+
+// 25/12/2026 : 15 titres en 4 familles (problème, réassurance, solution, action) ; accepte aussi l'ancienne liste simple
+export const FAMILLES = ["probleme", "reassurance", "solution", "action"];
+export function preparerTitres(brut, avis) {
+  const liste = Array.isArray(brut) ? brut : FAMILLES.flatMap((f) => (Array.isArray(brut?.[f]) ? brut[f] : []));
+  const note = avis?.trouve && Number(avis.note) ? String(avis.note).replace(".", ",") : null;
+  const vus = new Set();
+  return liste.map((x) => String(x || "").replace(/\s+/g, " ").trim()).filter((t) => {
+    const cle = t.toLowerCase();
+    if (!t || [...t].length > 30 || t.includes("!") || vus.has(cle) || affirmationRisquee(t)) return false;
+    // une note, des étoiles ou un nombre d'avis ne passent que s'ils correspondent à la vraie fiche Google
+    if (/\/\s*5\b|étoile|★|\bavis\b/i.test(t)) {
+      if (!note) return false;
+      const chiffres = t.replace(/\/\s*5\b/g, "").match(/\d+(?:[.,]\d+)?/g) || [];
+      if (chiffres.some((n) => ![note, String(avis.nb)].includes(n.replace(".", ",")))) return false;
+    }
+    vus.add(cle);
+    return true;
+  }).slice(0, 15);
+}
 
 // 22/12/2026 : garde-fou — on ne coupe pas d'un clic une annonce ou un bon mot-clé jugé sur trop peu de données
 export const DECISIONS = ["ATTENDRE", "CORRIGER", "TESTER", "VERIFIER"];
@@ -179,6 +206,8 @@ export async function auditPub(artisan) {
   if (!m) { console.error("coach-pub sans JSON:", texte.slice(-600)); throw new Error("Réponse de l'IA incomplète"); }
   const o = JSON.parse(m[1]);
   const court = (x, n) => String(x || "").slice(0, n);
+  const titres = preparerTitres(o.titres, artisan.avis_google);
+  const descriptions = (o.descriptions || []).map((x) => String(x)).filter((x) => [...x].length <= 90).slice(0, 4);
   return {
     date: new Date().toISOString(), en_ligne: enLigne,
     score: Math.max(0, Math.min(100, Math.round(nombre(o.score) ?? 50))),
@@ -189,10 +218,10 @@ export async function auditPub(artisan) {
     repartition: { google: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.google) ?? 50))), meta: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.meta) ?? 50))), pourquoi: court(o.repartition?.pourquoi, 1000) },
     mots_cles: (o.mots_cles || []).slice(0, 25).map((k) => ({ texte: court(k.texte, 80).toLowerCase(), type: k.type === "EXACT" ? "EXACT" : "PHRASE", recherches: nombre(k.recherches), cpc: nombre(k.cpc), pourquoi: court(k.pourquoi, 300) })).filter((k) => k.texte && classer(k.texte, artisan.metiers).note === "bonne"),
     exclure: (o.exclure || []).slice(0, 40).map((x) => court(x, 50).toLowerCase()).filter(Boolean),
-    titres: (o.titres || []).map((x) => String(x)).filter((x) => [...x].length <= 30).slice(0, 15),
-    descriptions: (o.descriptions || []).map((x) => String(x)).filter((x) => [...x].length <= 90).slice(0, 4),
+    titres, descriptions,
     meta: { texte: court(o.meta?.texte, 800), titre: court(o.meta?.titre, 40), format: court(o.meta?.format, 60), ciblage: court(o.meta?.ciblage, 900) },
     actions: (o.actions || []).slice(0, 10).map((a) => ({ titre: court(a.titre, 120), detail: court(a.detail, 900), priorite: [1, 2, 3].includes(a.priorite) ? a.priorite : 2,
-      type: TYPES.includes(a.type) ? a.type : "info", params: a.params && typeof a.params === "object" ? a.params : {} })).filter((a) => pauseJustifiee(a, donnees, artisan.metiers)),
+      type: TYPES.includes(a.type) ? a.type : "info", params: a.type === "annonce_google" ? { titres, descriptions } : a.params && typeof a.params === "object" ? a.params : {} }))
+      .filter((a) => a.type !== "annonce_google" || (titres.length >= 3 && descriptions.length >= 2)).filter((a) => pauseJustifiee(a, donnees, artisan.metiers)),
   };
 }
