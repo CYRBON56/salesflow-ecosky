@@ -747,14 +747,22 @@ export default async function handler(req, res) {
           await horairesDiffusion(compte, jours, debut, fin);
           message = `Diffusion Google de ${debut} h à ${fin} h, ${jours.length} jour(s) par semaine.`;
         } else if (a.type === "annonce_google") {
-          const v = verifierTextesAnnonce(p.titres, p.descriptions);
-          if (v.erreurs.length) throw new Error(v.erreurs[0]);
           if (enGoogle) {
             const ads = (await annoncesActives(compte)).filter((x) => x.statut === "ENABLED");
             if (!ads.length) throw new Error("Aucune annonce Google active.");
-            for (const ad of ads) await modifierAnnonce(compte, ad.id, v.titres, v.descriptions);
-            message = `${ads.length} annonce(s) Google mise(s) à jour (Google les revérifie, quelques heures).`;
+            // 25/12/2026 : avec plusieurs annonces, chacune reçoit SES textes ; jamais les mêmes partout
+            const propres = Array.isArray(p.annonces) ? p.annonces : [];
+            if (ads.length > 1 && !propres.length) throw new Error("Vous avez plusieurs annonces : refaites l'analyse du coach pour avoir des titres adaptés à chacune.");
+            const aFaire = (propres.length ? propres : [{ id: ads[0].id, titres: p.titres, descriptions: p.descriptions }]).filter((x) => ads.some((ad) => ad.id === x.id))
+              .map((x) => ({ id: x.id, v: verifierTextesAnnonce(x.titres, x.descriptions) }));
+            if (!aFaire.length) throw new Error("Ces annonces ne sont plus en ligne : refaites l'analyse du coach.");
+            const faute = aFaire.find((x) => x.v.erreurs.length);
+            if (faute) throw new Error(faute.v.erreurs[0]);
+            for (const x of aFaire) await modifierAnnonce(compte, x.id, x.v.titres, x.v.descriptions);
+            message = `${aFaire.length} annonce(s) Google mise(s) à jour (Google les revérifie, quelques heures).`;
           } else {
+            const v = verifierTextesAnnonce(p.titres, p.descriptions);
+            if (v.erreurs.length) throw new Error(v.erreurs[0]);
             maj.annonce = Object.assign({}, artisan.annonce || {}, { titres: v.titres, descriptions: v.descriptions });
             message = "Votre annonce Google en brouillon est mise à jour.";
           }

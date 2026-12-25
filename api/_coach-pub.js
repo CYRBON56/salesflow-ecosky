@@ -4,7 +4,7 @@
 // 3. fait analyser le tout par l'IA, avec une méthode d'expert écrite ci-dessous et une recherche web ;
 // 4. renvoie un plan clair : objectif réaliste pour 150 €, mots-clés rentables, mots à exclure, annonces, actions.
 import { sb, affiche } from "./_artisan-lib.js";
-import { googleAdsConfigure, compteAds, statsParJour, motsClesPerf, termesRecherche, prixMotsCles } from "./_google-ads.js";
+import { googleAdsConfigure, compteAds, statsParJour, motsClesPerf, termesRecherche, prixMotsCles, annoncesActives } from "./_google-ads.js";
 import { annoncesMeta } from "./_meta-ads.js";
 import { classer } from "./_intentions.js";
 import { affirmationRisquee } from "./_atelier.js";
@@ -53,6 +53,7 @@ GOOGLE
   · "solution" (4) : le travail précis que fait l'artisan, avec les mots que les clients tapent ; la ville dans au moins un titre.
   · "action" (3) : ce que le client doit faire maintenant. Ex. « Demandez votre devis », « Décrivez vos travaux ».
   Chaque titre se comprend seul et dans n'importe quel ordre ; aucun doublon d'idée ; 30 caractères maximum, espaces compris ; pas de « ! ». N'épingle rien : Google teste les combinaisons.
+  Si "google_annonces" contient 2 annonces ou plus, chacune vend un type de travaux différent : écris dans "annonces_google" des titres (mêmes 4 familles) et 2 à 4 descriptions PROPRES à chaque annonce, uniquement sur ses "travaux" ; reprends son numéro. Sinon laisse "annonces_google" vide.
   Extensions d'appel et de lieu en plus.
 - Ciblage « présence » (personnes qui sont dans la zone), pas « intérêt ».
 - RÈGLE STRICTE : chaque mot-clé proposé doit montrer que la personne veut un artisan, un devis ou un prix AVEC pose. Jamais un produit ou un métier seul trop vague (« pompe à chaleur », « fosse septique », « tranchée »). N'exclus jamais « gratuit » (il bloquerait « devis gratuit »).
@@ -84,6 +85,7 @@ Après tes éventuelles recherches web, n'écris AUCUN texte d'analyse : répond
 "mots_cles":[{"texte":"terrassement plérin","type":"PHRASE","recherches":90,"cpc":2.1,"pourquoi":""}],
 "exclure":["tuto","emploi"],
 "titres":{"probleme":["4 titres ≤30 caractères"],"reassurance":["4 titres"],"solution":["4 titres"],"action":["3 titres"]},"descriptions":["≤90 caractères","…"],
+"annonces_google":[{"numero":1,"titres":{"probleme":[],"reassurance":[],"solution":[],"action":[]},"descriptions":["≤90 caractères"]}],
 "meta":{"texte":"","titre":"≤40 caractères","format":"Formulaire instantané","ciblage":""},
 "actions":[{"titre":"","detail":"","priorite":1,"type":"exclure","params":{}}]}
 
@@ -93,7 +95,7 @@ CHAQUE ACTION a un "type" qui permet de l'appliquer automatiquement d'un clic. T
 - "pause_mots_cles" : mettre en pause des mots-clés EXISTANTS (texte exact tiré de google_mots_cles) → {"mots":["tranchée"]}
 - "rayon" : changer le rayon de diffusion → {"km":30} (entre 10 et 100)
 - "horaires" : heures de diffusion Google → {"jours":[1,2,3,4,5,6],"debut":7,"fin":20} (1 = lundi … 7 = dimanche, heures entières 0–24)
-- "annonce_google" : remplacer les textes de l'annonce Google par les "titres" et "descriptions" donnés plus haut (ne les recopie pas) → {}
+- "annonce_google" : remplacer les textes de l'annonce Google par les "titres" et "descriptions" donnés plus haut, ou par "annonces_google" s'il y a plusieurs annonces (ne les recopie pas ; une seule action de ce type) → {}
 - "pause_annonce_meta" : mettre en pause une annonce Facebook (id tiré de meta_annonces) → {"id":"123"}
 - "texte_meta" : remplacer le texte d'une annonce Facebook (id tiré de meta_annonces) → {"id":"123","texte":"","titre":"≤40 car."}
 - "info" : conseil que l'artisan doit faire lui-même (rappeler vite, avis Google, budget, formulaire instantané à créer…) → {}
@@ -117,6 +119,18 @@ export function preparerTitres(brut, avis) {
     vus.add(cle);
     return true;
   }).slice(0, 15);
+}
+
+const preparerDescriptions = (x) => [...new Set((Array.isArray(x) ? x : []).map((d) => String(d || "").replace(/\s+/g, " ").trim()))].filter((d) => d && [...d].length <= 90).slice(0, 4);
+// 25/12/2026 : plusieurs annonces en ligne → chacune garde des textes adaptés à ses travaux
+export function preparerAnnonces(brut, actives, avis) {
+  const vus = new Set();
+  return (Array.isArray(brut) ? brut : []).map((x) => {
+    const n = Number(x?.numero), ad = Number.isInteger(n) ? actives[n - 1] : null;
+    if (!ad || vus.has(ad.id)) return null;
+    vus.add(ad.id);
+    return { id: ad.id, groupe: String(ad.groupe || "").slice(0, 80), titres: preparerTitres(x.titres, avis), descriptions: preparerDescriptions(x.descriptions) };
+  }).filter((x) => x && x.titres.length >= 3 && x.descriptions.length >= 2);
 }
 
 // 22/12/2026 : garde-fou — on ne coupe pas d'un clic une annonce ou un bon mot-clé jugé sur trop peu de données
@@ -149,6 +163,7 @@ export async function auditPub(artisan) {
     budget_mensuel: 150, campagne_en_ligne: enLigne, mots_cles_actuels: artisan.mots_cles_plus || "", exclus_actuels: artisan.mots_cles_moins || "",
     avis_google: artisan.avis_google?.trouve ? { note: artisan.avis_google.note, nb: artisan.avis_google.nb } : null };
 
+  let actives = []; // annonces Google en ligne
   const t = [];
   // Planificateur de mots-clés Google (volumes et prix du clic dans le département)
   const graines = [...new Set([...GRAINES[metier], ...String(artisan.mots_cles_plus || "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean)])].slice(0, 20);
@@ -163,6 +178,10 @@ export async function auditPub(artisan) {
     const c = compteAds(artisan);
     const au = new Date().toISOString().slice(0, 10), du = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     t.push(statsParJour(c, du, au).then((s) => { const jours = s.filter((j) => j.impressions > 0).map((j) => j.jour).sort(); donnees.google_premier_jour_diffusion = jours[0] || null; donnees.aujourdhui = au; donnees.google_30j = s.reduce((a, j) => ({ impressions: a.impressions + j.impressions, clics: a.clics + j.clics, cout: Math.round((a.cout + affiche(j.cout)) * 100) / 100, appels: a.appels + j.appels, conversions: a.conversions + j.conversions }), { impressions: 0, clics: 0, cout: 0, appels: 0, conversions: 0 }); }).catch((e) => console.error("coach-pub stats:", e.message)));
+    t.push(annoncesActives(c).then((l) => {
+      actives = l.filter((x) => x.statut === "ENABLED").slice(0, 8);
+      donnees.google_annonces = actives.map((x, i) => ({ numero: i + 1, travaux: x.groupe, titres: x.titres, descriptions: x.descriptions, impressions: x.impressions, clics: x.clics }));
+    }).catch((e) => console.error("coach-pub annonces:", e.message)));
     t.push(motsClesPerf(c).then((k) => { donnees.google_mots_cles = k.map(({ texte, type, impressions, clics, cout }) => ({ texte, type, impressions, clics, cout: affiche(cout) })); }).catch((e) => console.error("coach-pub mots:", e.message)));
     t.push(termesRecherche(c).then((k) => { donnees.google_termes_tapes = k.map((x) => ({ ...x, cout: affiche(x.cout) })); }).catch((e) => console.error("coach-pub termes:", e.message)));
   }
@@ -193,7 +212,7 @@ export async function auditPub(artisan) {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 12000, system: METHODE, messages,
+      body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 16000, system: METHODE, messages,
         tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }] }),
     });
     if (!r.ok) throw new Error("IA : " + (await r.text()).slice(0, 300));
@@ -207,7 +226,9 @@ export async function auditPub(artisan) {
   const o = JSON.parse(m[1]);
   const court = (x, n) => String(x || "").slice(0, n);
   const titres = preparerTitres(o.titres, artisan.avis_google);
-  const descriptions = (o.descriptions || []).map((x) => String(x)).filter((x) => [...x].length <= 90).slice(0, 4);
+  const descriptions = preparerDescriptions(o.descriptions);
+  const annonces = actives.length > 1 ? preparerAnnonces(o.annonces_google, actives, artisan.avis_google) : [];
+  const annoncePrete = actives.length > 1 ? annonces.length > 0 : titres.length >= 3 && descriptions.length >= 2;
   return {
     date: new Date().toISOString(), en_ligne: enLigne,
     score: Math.max(0, Math.min(100, Math.round(nombre(o.score) ?? 50))),
@@ -218,10 +239,10 @@ export async function auditPub(artisan) {
     repartition: { google: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.google) ?? 50))), meta: Math.max(0, Math.min(100, Math.round(nombre(o.repartition?.meta) ?? 50))), pourquoi: court(o.repartition?.pourquoi, 1000) },
     mots_cles: (o.mots_cles || []).slice(0, 25).map((k) => ({ texte: court(k.texte, 80).toLowerCase(), type: k.type === "EXACT" ? "EXACT" : "PHRASE", recherches: nombre(k.recherches), cpc: nombre(k.cpc), pourquoi: court(k.pourquoi, 300) })).filter((k) => k.texte && classer(k.texte, artisan.metiers).note === "bonne"),
     exclure: (o.exclure || []).slice(0, 40).map((x) => court(x, 50).toLowerCase()).filter(Boolean),
-    titres, descriptions,
+    titres, descriptions, annonces_google: annonces,
     meta: { texte: court(o.meta?.texte, 800), titre: court(o.meta?.titre, 40), format: court(o.meta?.format, 60), ciblage: court(o.meta?.ciblage, 900) },
     actions: (o.actions || []).slice(0, 10).map((a) => ({ titre: court(a.titre, 120), detail: court(a.detail, 900), priorite: [1, 2, 3].includes(a.priorite) ? a.priorite : 2,
-      type: TYPES.includes(a.type) ? a.type : "info", params: a.type === "annonce_google" ? { titres, descriptions } : a.params && typeof a.params === "object" ? a.params : {} }))
-      .filter((a) => a.type !== "annonce_google" || (titres.length >= 3 && descriptions.length >= 2)).filter((a) => pauseJustifiee(a, donnees, artisan.metiers)),
+      type: TYPES.includes(a.type) ? a.type : "info", params: a.type === "annonce_google" ? (actives.length > 1 ? { annonces } : { titres, descriptions }) : a.params && typeof a.params === "object" ? a.params : {} }))
+      .filter((a) => a.type !== "annonce_google" || annoncePrete).filter((a) => pauseJustifiee(a, donnees, artisan.metiers)),
   };
 }
