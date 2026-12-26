@@ -119,6 +119,7 @@
   <section id="vContacts" class="hidden">
     <button type="button" class="sec" id="btnAide" style="width:100%;margin-bottom:8px">❓ Comment ça marche ?</button>
     <button type="button" data-nouveau-client style="width:100%;margin-bottom:12px">👤 Ajouter un client</button>
+    <button type="button" class="sec hidden" id="btnMarches" style="width:100%;margin-bottom:12px">🏛️ Marchés publics ouverts</button>
     <div class="chiffres" style="margin-bottom:12px">
       <div class="chiffre"><b id="kNb">0</b><span>contacts reçus</span></div>
       <div class="chiffre"><b id="kNouveaux">0</b><span>à rappeler</span></div>
@@ -202,6 +203,17 @@
       <div id="motsCles"></div>
       <p class="detail" style="margin-top:8px">Pour ajouter ou exclure des mots-clés : onglet Réglages.</p>
     </div>
+  </section>
+
+  <!-- Marchés publics (26/12/2026) -->
+  <section id="vMarches" class="hidden">
+    <button class="retour" id="marchesRetour">← Retour aux contacts</button>
+    <div class="card">
+      <h2>🏛️ Marchés publics : <span id="marchesDep"></span></h2>
+      <p style="font-size:15px">Les chantiers de travaux publics que les mairies et collectivités proposent en ce moment. Le dossier et la réponse se font sur le site indiqué dans l'annonce.</p>
+      <p class="detail">Source : BOAMP, le journal officiel des marchés publics. Les petits chantiers n'y sont pas tous.</p>
+    </div>
+    <div id="marchesListe" aria-live="polite"></div>
   </section>
 
   <!-- Fiche client -->
@@ -569,14 +581,34 @@ async function connexion() {
   $("btnConnexion").disabled = false;
 }
 
-var VUES = ["vContacts", "vDevisAccueil", "vAnnonce", "vFiche", "vDevis", "vSolde", "vReglages", "vRapport"];
+var VUES = ["vContacts", "vMarches", "vDevisAccueil", "vAnnonce", "vFiche", "vDevis", "vSolde", "vReglages", "vRapport"];
 function voir(v) {
   VUES.forEach(function (id) { $(id).classList.toggle("hidden", id !== v); });
-  var onglet = (v === "vFiche" || v === "vDevis") ? "vContacts" : v;
+  var onglet = (v === "vFiche" || v === "vDevis" || v === "vMarches") ? "vContacts" : v;
   document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === onglet); });
   window.scrollTo(0, 0);
   if (v === "vAnnonce") chargerPub();
   if (v === "vDevisAccueil") chargerDevisAccueil();
+  if (v === "vMarches") chargerMarches();
+}
+
+// 26/12/2026 : marchés publics ouverts (BOAMP)
+async function chargerMarches() {
+  var z = $("marchesListe");
+  $("marchesDep").textContent = S.data.artisan.marches || "";
+  z.innerHTML = '<div class="vide">Recherche des marchés ouverts…</div>';
+  var j;
+  try { j = await api("marches"); } catch (e) { if (e.message === "401") return; j = { ok: false }; }
+  if (!j.ok) { z.innerHTML = '<div class="card err">' + esc(j.erreur || "Chargement impossible, réessayez plus tard.") + '</div>'; return; }
+  var jour = function (d) { return new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }); };
+  z.innerHTML = j.marches.length ? j.marches.map(function (m) {
+    var reste = Math.round((new Date(m.limite + "T12:00:00") - new Date().setHours(12, 0, 0, 0)) / 86400000);
+    return '<div class="card"><b style="font-size:16px;overflow-wrap:anywhere">' + esc(m.objet) + '</b>' +
+      '<div class="detail" style="font-size:14px">' + esc(m.acheteur) + '</div>' +
+      '<p style="margin:8px 0;font-size:15px">Répondre avant le <b>' + jour(m.limite) + '</b> (' + (reste <= 0 ? "dernier jour" : reste === 1 ? "demain" : "dans " + reste + " jours") + ')</p>' +
+      (m.rectifie ? '<p class="detail" style="color:var(--err);font-weight:600;margin-bottom:8px">Annonce modifiée depuis sa parution : vérifiez la date limite.</p>' : "") +
+      '<a class="btn" style="width:100%" target="_blank" rel="noopener" href="' + esc(m.url) + '">Voir l\'annonce</a></div>';
+  }).join("") : '<div class="vide">Aucun marché adapté à votre métier en ce moment. La liste change chaque jour.</div>';
 }
 
 function afficher() {
@@ -584,6 +616,7 @@ function afficher() {
   $("sousTitre").textContent = a.entreprise;
   majLogoEntete(a.logo);
   majVitrine(a.vitrine);
+  $("btnMarches").classList.toggle("hidden", !a.marches);
   // Contacts
   $("kNb").textContent = d.contacts.length;
   $("kNouveaux").textContent = d.contacts.filter(function (c) { return c.statut === "nouveau"; }).length;
@@ -894,6 +927,8 @@ document.addEventListener("change", async function (e) {
 });
 
 $("btnConnexion").onclick = connexion;
+$("btnMarches").onclick = function () { voir("vMarches"); };
+$("marchesRetour").onclick = function () { voir("vContacts"); };
 $("ficheRetour").onclick = function () { voir("vContacts"); };
 $("devisRetour").onclick = function () { ouvrirFiche(S.ficheId); };
 $("fSms").onclick = function () { ouvrirSms(S.fiche, false); };

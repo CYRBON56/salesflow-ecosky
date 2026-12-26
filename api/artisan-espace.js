@@ -14,6 +14,7 @@ import { ajouterMotsCles, pauserMotsCles, horairesDiffusion } from "./_google-ad
 import { GRILLES, grillePourMetier } from "./_prix-metiers.js";
 import { lireDevis, proposerPrix, appliquerPrix, exemples } from "./_apprendre-devis.js";
 import { lireEtude, chiffrer, FILIERES } from "./_etude-sol.js";
+import { MARCHES_ARTISANS, marchesPublics } from "./_marches-publics.js";
 
 // 20/12/2026 : code APE/NAF (retourné par recherche-entreprises.api.gouv.fr) → libellé de métier BTP, pour préremplir "Métiers" depuis le SIRET
 function libelleMetierDepuisApe(code) {
@@ -432,6 +433,13 @@ export default async function handler(req, res) {
       for (const c of contacts || []) c.note = noteContact(c, artisan); // chaud / tiède / froid
       return { contacts: contacts || [], mouvements: mouvements || [], pub, devis: devis || [] };
     };
+
+    // 26/12/2026 : marchés publics ouverts (BOAMP), pour les artisans activés dans _marches-publics.js
+    if (b.action === "marches") {
+      if (!MARCHES_ARTISANS[artisan.slug]) return res.status(403).json({ ok: false, erreur: "Non disponible" });
+      try { return res.json({ ok: true, ...(await marchesPublics(artisan.slug)) }); }
+      catch (e) { console.error("marches:", e.message); return res.status(502).json({ ok: false, erreur: "Le site des marchés publics ne répond pas. Réessayez plus tard." }); }
+    }
 
     // 17/12/2026 : l'artisan change son code depuis l'appli (8 caractères minimum)
     if (b.action === "code_modifier") {
@@ -1118,6 +1126,7 @@ export default async function handler(req, res) {
     infos.kbis_recu = !!kbis_path; // 19/12/2026 : Kbis demandé à l'activation de l'assistant
     infos.avis = artisan.avis_google && artisan.avis_google.trouve && artisan.avis_google.nb > 0 ? { note: artisan.avis_google.note, nb: artisan.avis_google.nb, url: artisan.avis_google.url } : null;
     infos.vitrine = { textes: (vitrine && vitrine.textes) || null, site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
+    infos.marches = MARCHES_ARTISANS[artisan.slug]?.nom || null;
     infos.a_un_logo = !!logo;
     infos.logo = logo || null; // affiché en haut à gauche de l'appli
     infos.abonnement = await etatAbonnement(artisan);
