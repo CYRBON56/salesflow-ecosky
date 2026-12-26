@@ -42,7 +42,16 @@
   <div class="card merci" id="merciOui" hidden>
     <div class="ic">📞</div>
     <h1>Merci, c'est noté !</h1>
-    <p class="sous"><span class="nomEnt"></span> vous rappelle rapidement. Vous pouvez aussi appeler directement :</p>
+    <div id="choixCreneau">
+      <p class="sous"><b>Quand préférez-vous être rappelé ?</b></p>
+      <button class="non" data-c="matin">🌅 Le matin (8h-12h)</button>
+      <button class="non" data-c="midi">🕛 Le midi (12h-14h)</button>
+      <button class="non" data-c="soir">🌇 En fin de journée (17h-19h)</button>
+      <button class="non" data-c="tous">N'importe quand</button>
+      <div class="err" id="errC"></div>
+    </div>
+    <p class="sous" id="creneauOk" hidden></p>
+    <p class="sous"><span class="nomEnt"></span> vous rappelle dès que possible. Vous pouvez aussi appeler directement :</p>
     <a class="btn appel" id="appel" hidden>Appeler</a>
   </div>
 
@@ -60,6 +69,11 @@ var $ = function (id) { return document.getElementById(id); };
 var t = new URLSearchParams(location.search).get("t") || location.pathname.split("/").pop();
 var D = null;
 
+var CR = { matin: "le matin", midi: "le midi", soir: "en fin de journée", tous: "n'importe quand" };
+function creneau(c) {
+  if (!CR[c]) return;
+  $("choixCreneau").hidden = true; $("creneauOk").hidden = false; $("creneauOk").textContent = "✅ Votre préférence : " + CR[c] + ".";
+}
 function etat(rep) {
   ["question", "merciOui", "merciNon"].forEach(function (id) { $(id).hidden = true; });
   $(rep === "oui" ? "merciOui" : rep === "non" ? "merciNon" : "question").hidden = false;
@@ -74,10 +88,18 @@ fetch("/api/relance-reponse?t=" + encodeURIComponent(t)).then(function (r) { ret
   Array.prototype.forEach.call(document.querySelectorAll(".nomEnt"), function (x) { x.textContent = d.entreprise; });
   if (d.prenom) $("titre").textContent = "Bonjour " + d.prenom + ", votre projet est-il toujours d'actualité ?";
   if (d.telephone) { $("appel").href = "tel:" + d.telephone; $("appel").textContent = "📞 Appeler " + d.telephone; $("appel").hidden = false; }
-  etat(d.reponse);
+  etat(d.reponse); creneau(d.creneau);
 }).catch(function () { $("chargement").textContent = "Connexion impossible, réessayez dans un instant."; });
 
 document.addEventListener("click", function (e) {
+  var k = e.target.closest("button[data-c]");
+  if (k && D) {
+    k.disabled = true; $("errC").textContent = "";
+    fetch("/api/relance-reponse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: t, creneau: k.dataset.c }) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.erreur || "Erreur"); creneau(k.dataset.c); })
+      .catch(function (err) { $("errC").textContent = err.message || "Erreur, réessayez."; }).then(function () { k.disabled = false; });
+    return;
+  }
   var b = e.target.closest("button[data-r]");
   if (!b || !D) return;
   var rep = b.dataset.r;

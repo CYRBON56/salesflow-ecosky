@@ -9,11 +9,14 @@ import { smsCarte, prenomDe, lienVitrine, STATUTS_A_RELANCER } from "./_relance-
 
 async function charger(t) {
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(t)) return null;
-  const c = (await sb(`artisan_contacts?jeton=eq.${t}&select=id,artisan_id,nom,telephone,commune,travaux,statut,jeton,relance_reponse,carte_envoyee_at`))?.[0];
+  const c = (await sb(`artisan_contacts?jeton=eq.${t}&select=id,artisan_id,nom,telephone,commune,travaux,statut,jeton,relance_reponse,relance_creneau,carte_envoyee_at`))?.[0];
   if (!c) return null;
   const a = (await sb(`artisans_clients?id=eq.${c.artisan_id}&select=id,slug,entreprise,contact_nom,telephone,email,adresse,zone,metiers,logo`))?.[0];
   return a ? { c, a } : null;
 }
+
+// 26/12/2026 : moment choisi par le prospect pour être rappelé
+export const CRENEAUX = { matin: "le matin (8h-12h)", midi: "le midi (12h-14h)", soir: "en fin de journée (17h-19h)", tous: "n'importe quand" };
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -29,11 +32,23 @@ export default async function handler(req, res) {
           logo: /^(https:\/\/|data:image\/(png|jpeg|webp|svg\+xml);base64,)/.test(a.logo || "") ? a.logo : "", vitrine: lienVitrine(a),
         } });
       }
-      return res.json({ ok: true, entreprise: a.entreprise, prenom: prenomDe(c.nom), telephone: a.telephone || "", reponse: c.relance_reponse || null });
+      return res.json({ ok: true, entreprise: a.entreprise, prenom: prenomDe(c.nom), telephone: a.telephone || "", reponse: c.relance_reponse || null, creneau: c.relance_creneau || null });
     }
     if (req.method !== "POST") return res.status(405).end();
 
     const b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+    if (b.creneau !== undefined) {
+      const creneau = Object.hasOwn(CRENEAUX, b.creneau) ? b.creneau : null;
+      if (!creneau) return res.status(400).json({ ok: false, erreur: "Créneau invalide." });
+      const d = await charger(String(b.t || ""));
+      if (!d) return res.status(404).json({ ok: false, erreur: "Lien invalide ou expiré." });
+      const { c, a } = d;
+      if (c.relance_reponse !== "oui") return res.status(400).json({ ok: false, erreur: "Réponse manquante." });
+      if (c.relance_creneau) return res.json({ ok: true }); // un seul choix : l'artisan n'est prévenu qu'une fois
+      await sb(`artisan_contacts?id=eq.${c.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ relance_creneau: creneau }) });
+      if (a.telephone) await sendSms(telInter(a.telephone), `${c.nom}${c.telephone ? " (" + c.telephone + ")" : ""} préfère un appel ${CRENEAUX[creneau]}.`).catch(() => null);
+      return res.json({ ok: true });
+    }
     const reponse = b.reponse === "oui" ? "oui" : b.reponse === "non" ? "non" : null;
     if (!reponse) return res.status(400).json({ ok: false, erreur: "Réponse invalide." });
     const d = await charger(String(b.t || ""));
