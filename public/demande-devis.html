@@ -36,6 +36,7 @@
   footer{text-align:center;font-size:12px;color:var(--g);padding:20px}
   @media(max-width:820px){.wrap{grid-template-columns:1fr;gap:22px;padding-top:24px}.ligne{grid-template-columns:1fr}}
 </style>
+<script src="/balise-google.js"></script>
 </head>
 <body>
 <div class="top">Devis <span>Travaux</span> Bretagne</div>
@@ -96,7 +97,7 @@ document.getElementById("f").addEventListener("submit", async function (e) {
     var r = await fetch("/api/lead-artisan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
     var j = await r.json(); if (!j.ok) throw new Error();
     f.reset(); msg.className = "msg ok"; msg.textContent = "Merci ! Votre demande est transmise, un artisan vous rappelle rapidement.";
-    if (window.gtag) gtag("event", "generate_lead");
+    if (window.conversionDevis) conversionDevis();
   } catch (err) { msg.className = "msg err"; msg.textContent = "L'envoi n'a pas fonctionné, merci de réessayer."; }
   btn.disabled = false; btn.textContent = "Recevoir mon devis gratuit";
 });

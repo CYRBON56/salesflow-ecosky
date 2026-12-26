@@ -125,6 +125,7 @@
     footer{padding-bottom:90px}
   }
 </style>
+<script src="/balise-google.js"></script>
 </head>
 <body>
 
@@ -363,7 +364,7 @@ document.getElementById('form-devis').addEventListener('submit', async function 
     if (!j.ok) throw new Error(j.erreur || 'Erreur');
     f.reset();
     msg.className = 'msg ok'; msg.textContent = 'Merci ! Votre demande est bien partie, nous vous rappelons rapidement.';
-    if (window.gtag) gtag('event', 'conversion_devis');
+    if (window.conversionDevis) conversionDevis();
   } catch (err) {
     msg.className = 'msg err'; msg.textContent = 'L’envoi n’a pas fonctionné. Appelez-nous au 06 98 07 65 43.';
   }

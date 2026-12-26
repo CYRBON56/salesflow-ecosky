@@ -93,6 +93,7 @@
   @media (min-width:900px) { .barre { left:auto; right:18px; bottom:18px; border-radius:16px; width:420px; } }
   #btnRetour { position:fixed; left:12px; bottom:86px; z-index:50; background:#14211a; color:#fff; border:0; border-radius:30px; padding:11px 16px; font-size:15px; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.3); }
 </style>
+<script src="/balise-google.js"></script>
 </head>
 <body>
 <div class="apercu hidden" id="bandeau">Aperçu de votre site : il sera mis en ligne seulement si vous activez votre espace.</div>
@@ -336,7 +337,7 @@ $("mini").onsubmit = async function (e) {
   var j = await r.json().catch(function () { return { ok: false }; });
   $("mRetour").className = j.ok ? "ok" : "err";
   $("mRetour").textContent = j.ok ? "✅ Merci ! L'artisan vous rappelle très vite." : (j.erreur || "Envoi impossible, appelez-nous directement.");
-  if (j.ok) { evt("demande"); $("mEnvoyer").textContent = "Demande envoyée ✓"; $("barre").classList.add("hidden"); }
+  if (j.ok) { evt("demande"); if (!APERCU && window.conversionDevis) conversionDevis(); $("mEnvoyer").textContent = "Demande envoyée ✓"; $("barre").classList.add("hidden"); }
   else { $("mEnvoyer").disabled = false; $("mEnvoyer").textContent = "Je veux être rappelé"; }
 };
 $("form").onsubmit = async function (e) {
@@ -348,7 +349,7 @@ $("form").onsubmit = async function (e) {
   var j = await r.json().catch(function () { return { ok: false }; });
   $("fMsgRetour").className = j.ok ? "ok" : "err";
   $("fMsgRetour").textContent = j.ok ? "✅ Merci ! Votre demande est bien envoyée. L'artisan vous rappelle très vite." : (j.erreur || "Envoi impossible, appelez-nous directement.");
-  if (j.ok) { evt("demande"); $("fEnvoyer").textContent = "Demande envoyée ✓"; $("barre").classList.add("hidden"); }
+  if (j.ok) { evt("demande"); if (!APERCU && window.conversionDevis) conversionDevis(); $("fEnvoyer").textContent = "Demande envoyée ✓"; $("barre").classList.add("hidden"); }
   else { $("fEnvoyer").disabled = false; $("fEnvoyer").textContent = "Recevoir mon devis gratuit"; }
 };
 </script>

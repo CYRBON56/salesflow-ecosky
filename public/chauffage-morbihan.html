@@ -77,6 +77,7 @@
     .trois{grid-template-columns:1fr}
   }
 </style>
+<script src="/balise-google.js"></script>
 </head>
 <body>
 <header>
@@ -353,7 +354,7 @@ async function valider(){
     aller(8);
     document.getElementById("barre").style.width = "100%";
     if (window.fbq) fbq("track", "Lead");
-    if (window.gtag) gtag("event", "generate_lead");
+    if (window.conversionDevis) conversionDevis();
   } catch(e){ err(7, e.message); }
   b.disabled = false; b.textContent = "Valider ma demande";
 }
