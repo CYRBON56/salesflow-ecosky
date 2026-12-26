@@ -5,6 +5,7 @@
 import { sansAccentRare } from "./_rappel-artisan.js";
 import { sb, telInter, estCodeMaitre, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
+import { logSms } from "./_sms-log.js";
 import crypto from "node:crypto";
 
 const BASE = "https://www.skyeco.fr"; // 18/12/2026 : liens sur skyeco.fr (relayés vers SalesFlow) plutôt que vercel.app, jugé « spam »
@@ -32,6 +33,19 @@ export default async function handler(req, res) {
   if (!/^[a-z0-9-]{2,60}$/.test(slug)) return res.status(400).json({ ok: false, erreur: "slug manquant" });
   const [a] = await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&select=id,entreprise,telephone,actif,invitation_token,sms_invitation_le,sms_version,zone`) || [];
   if (!a) return res.status(404).json({ ok: false, erreur: "Artisan introuvable" });
+  // 26/12/2026 : message libre de Cyrille à UN artisan déjà inscrit (texte validé par lui avant envoi)
+  if (typeof p.texte === "string" && p.texte.trim()) {
+    const texte = p.texte.trim(), dest = telInter(a.telephone || "");
+    if (!a.actif) return res.status(400).json({ ok: false, erreur: "Espace non activé" });
+    if (!/^\+33[67]\d{8}$/.test(dest)) return res.status(400).json({ ok: false, erreur: "Pas de portable français" });
+    if (texte.length > 1200) return res.status(400).json({ ok: false, erreur: "Message trop long" });
+    if ((await sb(`sms_stop?telephone=eq.${encodeURIComponent(dest)}&select=telephone`) || []).length) return res.status(400).json({ ok: false, erreur: "Numéro en liste STOP" });
+    const cle = crypto.createHash("sha256").update(texte).digest("hex").slice(0, 16), type = `artisan_libre_${cle}`;
+    if ((await sb(`sms_log?destinataire=eq.${encodeURIComponent(dest)}&sms_type=eq.${type}&twilio_success=is.true&select=sms_type&limit=1`) || []).length) return res.status(409).json({ ok: false, erreur: "Ce message lui a déjà été envoyé" });
+    const ok = await sendSms(dest, texte);
+    await logSms({ sms_type: type, destinataire: dest, source: "message-artisan", message_body: texte, twilio_success: ok });
+    return res.status(ok ? 200 : 502).json({ ok, telephone: dest, longueur: texte.length });
+  }
   if (a.actif) return res.status(400).json({ ok: false, erreur: "Espace déjà activé" });
   if (!a.invitation_token) return res.status(400).json({ ok: false, erreur: "Pas de lien d'invitation" });
   if (!a.telephone) return res.status(400).json({ ok: false, erreur: "Pas de téléphone" });
