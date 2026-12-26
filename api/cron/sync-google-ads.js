@@ -4,7 +4,7 @@
 // et met ses campagnes Google ET Meta en pause dès qu'il ne reste que 10 % du budget pub (21/12/2026).
 // Relance automatique dès qu'il a réapprovisionné. SMS « solde bas » et mail récapitulatif : 1 fois par jour (8 h).
 import { sb, soldeDepuis, envoyerMail, esc, EMAIL_RMS, telInter, affiche } from "../_artisan-lib.js";
-import { googleAdsConfigure, statsParJour, statutCampagnes, compteAds, budgetJourCampagne } from "../_google-ads.js";
+import { googleAdsConfigure, statsParJour, statutCampagnes, compteAds, budgetJourCampagne, gaql } from "../_google-ads.js";
 import { statutCampagneMeta, campagneMetaActive } from "../_meta-ads.js";
 import { sendSms } from "../_sms.js";
 
@@ -91,6 +91,20 @@ function seuilArret(mouvements) {
   const appro = (mouvements || []).filter((m) => m.type === "approvisionnement")
     .sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))[0];
   return Math.max(0.5, +((Number(appro?.part_pub) || 0) * SEUIL_ARRET).toFixed(2));
+}
+
+// 26/12/2026 : essais Google plafonnés. La campagne est coupée dès que sa dépense depuis « depuis » atteint « coupe »
+// (un peu sous le maximum accordé, car Google affiche les dépenses avec du retard). Retirer la ligne pour lever le plafond.
+export const PLAFONDS_GOOGLE = { pouliquen: { campagne: "24638299364", depuis: "2026-12-26", coupe: 17, max: 20 } };
+export async function appliquerPlafond(a, plafond, au, lire = gaql, couper = statutCampagnes) {
+  if (!plafond) return null;
+  const compte = { ...compteAds(a), campagne: plafond.campagne, campagnes: [plafond.campagne] };
+  const rows = await lire(compte, `SELECT campaign.id, metrics.cost_micros FROM campaign
+    WHERE segments.date BETWEEN '${plafond.depuis}' AND '${au}' AND campaign.id = ${plafond.campagne}`);
+  const cout = Math.round(rows.reduce((t, r) => t + Number(r.metrics?.costMicros || 0), 0) / 10000) / 100;
+  if (cout < plafond.coupe) return null;
+  const n = await couper(compte, "PAUSED");
+  return n ? `essai Google terminé : campagne en pause (${cout} € dépensés, plafond ${plafond.max} €)` : null;
 }
 
 // On ne relance que les campagnes que NOUS avons mises en pause faute de budget
@@ -215,6 +229,12 @@ export default async function handler(req, res) {
           await majArtisan({ alerte_bas_le: jourISO(new Date()) });
           ligne.action = (ligne.action ? ligne.action + " ; " : "") + "SMS solde bas envoyé";
         }
+      }
+      if (google && PLAFONDS_GOOGLE[a.slug]) {
+        try {
+          const fini = await appliquerPlafond(a, PLAFONDS_GOOGLE[a.slug], jourISO(fin));
+          if (fini) ligne.action = (ligne.action ? ligne.action + " ; " : "") + fini;
+        } catch (e) { ligne.erreur_google = `plafond d'essai non vérifié : ${String(e.message || e).slice(0, 200)}`; }
       }
     } catch (e) {
       ligne.erreur = e.message.slice(0, 300);
