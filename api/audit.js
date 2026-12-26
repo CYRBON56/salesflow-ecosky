@@ -83,7 +83,9 @@ async function entrepriseDe(p) {
   if (!e) return { erreur: "Entreprise introuvable dans le registre officiel. Vérifiez le numéro SIRET." };
   if (e.etat_administratif !== "A") return { erreur: "Cette entreprise est indiquée comme fermée dans le registre officiel." };
   const brut = e.nom_complet || e.nom_raison_sociale || "Mon entreprise";
-  return { siren, entreprise: nomPropre(brut), ville: villePropre(e.siege?.libelle_commune || ""), cp: e.siege?.code_postal || "", metier: metierAPE(e.activite_principale || e.siege?.activite_principale, brut), rayon: 30 };
+  // 26/12/2026 : fiche Google déjà enregistrée pour cette entreprise → pas de nouvelle recherche chez Google
+  const [connu] = await sb(`artisans_clients?or=(source_siren.eq.${siren},siret.like.${siren}*)&avis_google->>trouve=eq.true&select=avis_google&limit=1`).catch(() => null) || [];
+  return { siren, entreprise: nomPropre(brut), ville: villePropre(e.siege?.libelle_commune || ""), cp: e.siege?.code_postal || "", metier: metierAPE(e.activite_principale || e.siege?.activite_principale, brut), rayon: 30, avis: connu?.avis_google };
 }
 
 async function noterVisiteMail(id) {
