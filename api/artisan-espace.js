@@ -333,10 +333,11 @@ async function vitrineEvt(req, res, b) {
 
 export async function statsVitrine(artisanId, jours = 30) {
   const rows = await sb(`vitrine_evenements?artisan_id=eq.${artisanId}&le=gte.${new Date(Date.now() - jours * 86400000).toISOString()}&select=type,source`) || [];
-  const t = { visites: 0, formulaires: 0, demandes: 0, appels: 0, par_source: {} };
+  const t = { visites: 0, formulaires: 0, demandes: 0, appels: 0, par_source: {}, appels_par_source: {} };
   for (const r of rows) {
     const k = { visite: "visites", formulaire: "formulaires", demande: "demandes", appel: "appels" }[r.type]; t[k]++;
     if (r.type === "visite") { const s = r.source || "direct"; t.par_source[s] = (t.par_source[s] || 0) + 1; }
+    if (r.type === "appel") { const s = r.source || "direct"; t.appels_par_source[s] = (t.appels_par_source[s] || 0) + 1; }
   }
   return t;
 }

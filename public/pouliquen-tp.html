@@ -366,6 +366,17 @@ document.querySelectorAll('[data-carousel]').forEach(function (c) {
   }
 })();
 
+// 26/12/2026 : même compteur que les autres vitrines (visites, formulaires commencés, demandes, appuis sur « Appeler »).
+// Anonyme : seulement le type d'action et d'où vient la visite (utm_source).
+function evt(type) {
+  try { var k = 'vt_' + type + '_pouliquen'; if (type !== 'demande' && sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
+  try { fetch('/api/artisan-espace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+    body: JSON.stringify({ action: 'vitrine_evt', slug: 'pouliquen', type: type, source: (new URLSearchParams(location.search).get('utm_source') || 'direct').toLowerCase() }) }); } catch (e) {}
+}
+evt('visite');
+document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href^="tel:"]')) evt('appel'); });
+['nom', 'telephone'].forEach(function (n) { document.querySelector('#form-devis [name="' + n + '"]').addEventListener('focus', function () { evt('formulaire'); }, { once: true }); });
+
 document.getElementById('form-devis').addEventListener('submit', async function (e) {
   e.preventDefault();
   var f = e.target, msg = document.getElementById('msg'), btn = f.querySelector('button');
@@ -386,6 +397,7 @@ document.getElementById('form-devis').addEventListener('submit', async function 
     if (!j.ok) throw new Error(j.erreur || 'Erreur');
     f.reset();
     msg.className = 'msg ok'; msg.textContent = 'Merci ! Votre demande est bien partie, nous vous rappelons rapidement.';
+    evt('demande');
     if (window.conversionDevis) conversionDevis();
   } catch (err) {
     msg.className = 'msg err'; msg.textContent = 'L’envoi n’a pas fonctionné. Appelez-nous au 06 98 07 65 43.';
