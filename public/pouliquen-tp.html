@@ -89,6 +89,7 @@
   #devis .wrap{display:grid;grid-template-columns:1fr 1.1fr;gap:48px}
   #devis .wrap>*,#devis .ligne>*,#form-devis label{min-width:0}
   #form-devis input,#form-devis select,#form-devis textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  #devis{scroll-margin-top:62px}
   #devis h2{font-size:clamp(28px,4vw,44px);margin-bottom:14px}
   #devis p{color:#c9cbce;font-size:17px}
   .coord{margin-top:26px;display:grid;gap:10px;font-size:16px}
@@ -117,11 +118,22 @@
     .metier .wrap,#devis .wrap{grid-template-columns:1fr}
     .metier.inv .carousel{order:0}
     .ligne{grid-template-columns:1fr}
-    .hero{min-height:500px}
+    
     .top .tel span{display:none}
-    .appel-mobile{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;text-align:center;
-      background:var(--jaune);color:var(--noir);font-weight:700;padding:15px;border-radius:8px;text-decoration:none;
-      box-shadow:0 8px 24px rgba(0,0,0,.35)}
+    .hero{min-height:0}
+    .hero .wrap{padding-top:44px;padding-bottom:32px}
+    .hero p{font-size:17px}
+    .hero .cta,.hero p.clin{display:none} /* la barre du bas les remplace */
+    #devis{padding:36px 0 44px}
+    #devis .wrap{gap:18px}
+    #devis .wrap>div:first-child{display:contents}
+    #devis h2{margin-bottom:0}
+    #form-devis{order:1;padding:20px}
+    .coord{order:2;margin-top:0}
+    .appel-mobile{display:flex;gap:10px;position:fixed;left:12px;right:12px;bottom:calc(12px + var(--bandeau,0px));z-index:30}
+    .appel-mobile a{flex:1;text-align:center;background:var(--jaune);color:var(--noir);font-weight:700;padding:14px 8px;
+      border-radius:8px;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+    .appel-mobile.cache{display:none}
     footer{padding-bottom:90px}
   }
 </style>
@@ -139,13 +151,54 @@
 <section class="hero">
   <div class="wrap">
     <span class="tag">Plérin · Saint-Brieuc · Côtes-d'Armor</span>
-    <h1>Terrassement, assainissement et drainage, faits proprement.</h1>
+    <h1 id="titre">Terrassement, assainissement et drainage, faits proprement.</h1>
     <p>Plus de 15 ans d'expérience sur les chantiers de particuliers et de professionnels en Bretagne. Nos propres engins, un interlocuteur unique, du premier coup de pelle à la remise en état.</p>
     <p class="clin">Besoin d'un devis&nbsp;? N'hésitez pas, on ne vous terrassera pas&nbsp;!</p>
     <div class="cta">
       <a class="btn btn-j" href="#devis">Demander un devis gratuit</a>
       <a class="btn btn-b" href="tel:+33698076543">Appeler le 06 98 07 65 43</a>
     </div>
+  </div>
+</section>
+
+<!-- 26/12/2026 : formulaire remonté sous l'en-tête (il était tout en bas de la page) -->
+<section id="devis">
+  <div class="wrap">
+    <div>
+      <h2>Besoin d'un devis&nbsp;? On ne vous terrassera pas&nbsp;!</h2>
+      <p>Votre devis est gratuit. Décrivez votre projet en quelques mots. Stéphane Pouliquen vous rappelle rapidement pour en parler et passer voir le terrain.</p>
+      <div class="coord">
+        <div>📞 <a href="tel:+33698076543">06 98 07 65 43</a></div>
+        <div>✉️ <a href="mailto:pouliquen.tp@orange.fr">pouliquen.tp@orange.fr</a></div>
+        <div>📍 5 rue Victor Hugo, 22190 Plérin</div>
+        <div>🌐 <a href="https://pouliquen-travaux-publics-22.fr" target="_blank" rel="noopener">Découvrir notre site internet</a></div>
+      </div>
+    </div>
+    <form id="form-devis" novalidate>
+      <div class="ligne">
+        <label>Nom *<input name="nom" required autocomplete="name"></label>
+        <label>Téléphone *<input name="telephone" type="tel" required autocomplete="tel"></label>
+      </div>
+      <div class="ligne">
+        <label>E-mail (facultatif)<input name="email" type="email" autocomplete="email"></label>
+        <label>Commune du chantier<input name="commune"></label>
+      </div>
+      <label>Type de travaux
+        <select name="travaux">
+          <option>Terrassement</option>
+          <option>Assainissement individuel</option>
+          <option>Assainissement collectif (raccordement)</option>
+          <option>Drainage</option>
+          <option>Terre végétale criblée (livraison)</option>
+          <option>Autre</option>
+        </select>
+      </label>
+      <label>Votre projet (facultatif)<textarea name="message" placeholder="Ex. : raccordement au tout-à-l'égout, maison de 1980, environ 20 m de tranchée…"></textarea></label>
+      <input class="piege" name="site_web" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button type="submit">Envoyer ma demande</button>
+      <div class="msg" id="msg" role="status"></div>
+      <p class="rgpd">Vos coordonnées servent uniquement à répondre à votre demande de devis. Elles ne sont ni revendues ni utilisées pour de la publicité.</p>
+    </form>
   </div>
 </section>
 
@@ -263,45 +316,7 @@
   </div>
 </section>
 
-<section id="devis">
-  <div class="wrap">
-    <div>
-      <h2>Besoin d'un devis&nbsp;? On ne vous terrassera pas&nbsp;!</h2>
-      <p>Votre devis est gratuit. Décrivez votre projet en quelques mots. Stéphane Pouliquen vous rappelle rapidement pour en parler et passer voir le terrain.</p>
-      <div class="coord">
-        <div>📞 <a href="tel:+33698076543">06 98 07 65 43</a></div>
-        <div>✉️ <a href="mailto:pouliquen.tp@orange.fr">pouliquen.tp@orange.fr</a></div>
-        <div>📍 5 rue Victor Hugo, 22190 Plérin</div>
-        <div>🌐 <a href="https://pouliquen-travaux-publics-22.fr" target="_blank" rel="noopener">Découvrir notre site internet</a></div>
-      </div>
-    </div>
-    <form id="form-devis" novalidate>
-      <div class="ligne">
-        <label>Nom *<input name="nom" required autocomplete="name"></label>
-        <label>Téléphone *<input name="telephone" type="tel" required autocomplete="tel"></label>
-      </div>
-      <div class="ligne">
-        <label>E-mail<input name="email" type="email" autocomplete="email"></label>
-        <label>Commune du chantier<input name="commune"></label>
-      </div>
-      <label>Type de travaux
-        <select name="travaux">
-          <option>Terrassement</option>
-          <option>Assainissement individuel</option>
-          <option>Assainissement collectif (raccordement)</option>
-          <option>Drainage</option>
-          <option>Terre végétale criblée (livraison)</option>
-          <option>Autre</option>
-        </select>
-      </label>
-      <label>Votre projet<textarea name="message" placeholder="Ex. : raccordement au tout-à-l'égout, maison de 1980, environ 20 m de tranchée…"></textarea></label>
-      <input class="piege" name="site_web" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <button type="submit">Envoyer ma demande</button>
-      <div class="msg" id="msg" role="status"></div>
-      <p class="rgpd">Vos coordonnées servent uniquement à répondre à votre demande de devis. Elles ne sont ni revendues ni utilisées pour de la publicité.</p>
-    </form>
-  </div>
-</section>
+
 
 <footer>
   <div class="wrap">
@@ -311,7 +326,7 @@
   </div>
 </footer>
 
-<a class="appel-mobile" href="tel:+33698076543">📞 Appeler POULIQUEN TP</a>
+<div class="appel-mobile"><a href="tel:+33698076543">📞 Appeler</a><a href="#devis">Devis gratuit</a></div>
 
 <script>
 document.querySelectorAll('[data-carousel]').forEach(function (c) {
@@ -338,6 +353,10 @@ document.querySelectorAll('[data-carousel]').forEach(function (c) {
   var sel = document.querySelector('#form-devis select[name="travaux"]'); if (!sel) return;
   var o = [].find.call(sel.options, function (o) { return norm(o.text).indexOf(norm(t)) >= 0; });
   if (o) sel.value = o.text;
+  // 26/12/2026 : le grand titre reprend ce que la personne a cherché sur Google
+  var T = { terrassement: 'Terrassement autour de Plérin : votre devis gratuit', raccordement: 'Raccordement au tout-à-l’égout : votre devis gratuit',
+    assainissement: 'Fosse septique, micro-station, mise aux normes : votre devis gratuit', drainage: 'Drainage de maison et de terrain : votre devis gratuit' };
+  if (T[t]) document.getElementById('titre').textContent = T[t];
   if (norm(t).indexOf('terre') === 0) {
     var b = document.createElement('div');
     b.style.cssText = 'background:#fff8e1;border:2px solid #f2b705;border-radius:12px;padding:14px 16px;margin:0 0 14px;font-size:16px;line-height:1.45';
@@ -357,6 +376,9 @@ document.getElementById('form-devis').addEventListener('submit', async function 
   if (!data.nom.trim() || !data.telephone.trim()) {
     msg.className = 'msg err'; msg.textContent = 'Merci d’indiquer au moins votre nom et votre téléphone.'; return;
   }
+  if (data.telephone.replace(/\D/g, '').length < 9) {
+    msg.className = 'msg err'; msg.textContent = 'Le numéro de téléphone semble incomplet.'; return;
+  }
   btn.disabled = true; btn.textContent = 'Envoi…';
   try {
     var r = await fetch('/api/lead-artisan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
@@ -370,6 +392,11 @@ document.getElementById('form-devis').addEventListener('submit', async function 
   }
   btn.disabled = false; btn.textContent = 'Envoyer ma demande';
 });
+
+// La barre du bas s'efface quand le formulaire est à l'écran, pour ne pas gêner la saisie
+if ('IntersectionObserver' in window) new IntersectionObserver(function (e) {
+  document.querySelector('.appel-mobile').classList.toggle('cache', e[0].isIntersecting);
+}, { threshold: 0.15 }).observe(document.getElementById('form-devis'));
 </script>
 </body>
 </html>
