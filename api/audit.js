@@ -10,6 +10,7 @@ import { prixMotsCles, compteAds, googleAdsConfigure } from "./_google-ads.js";
 import { chercherAvisGoogle } from "./_avis-google.js";
 import { specialite, LISTE_SPECIALITES, SPECIALITES } from "./_specialites.js";
 import { estimer, cpcMoyen, niveauConcurrence, conseils, potentiel, plan } from "./_audit-calcul.js";
+import { visibilite } from "./_visibilite.js";
 
 export const NOMS = { maconnerie: "maçon", renovation: "rénovation", terrassement: "terrassement", assainissement: "assainissement", chauffage: "chauffagiste", plomberie: "plombier",
   electricite: "électricien", menuiserie: "menuisier", isolation: "isolation", toiture: "couvreur", peinture: "peintre", carrelage: "carreleur", paysage: "paysagiste", portails: "portails et clôtures", enr: "panneaux solaires" };
@@ -129,7 +130,9 @@ export default async function handler(req, res) {
       avis: avis?.trouve ? { trouve: true, note: avis.note, nb: avis.nb } : avis ? { trouve: false } : null };
     resultat.potentiel = potentiel({ population: pop?.zone, indice, rayon, parRayon: pop?.parRayon, concurrence: m?.concurrence, travaux: sp?.nom, recherches });
     resultat.plan = plan(resultat);
-    resultat.conseils = conseils(resultat);
+    // 26/12/2026 : note de visibilité (fiche Google + site) ; elle remplace le conseil sur les avis
+    resultat.visibilite = await visibilite({ avis, ville: e.ville || pt.ville, metierNom: NOMS[metier] }).catch((x) => { console.error("audit visibilite:", x.message); return null; });
+    resultat.conseils = conseils(resultat.visibilite ? { avis: null } : resultat);
 
     const deja = await sb(`audits_artisans?siren=eq.${e.siren}&created_at=gte.${jours(1)}&select=id&limit=1`) || [];
     await sb("audits_artisans", { method: "POST", prefer: "return=minimal", body: JSON.stringify({ siren: e.siren, entreprise: e.entreprise, ville: pt.ville, code_postal: pt.cp, metier, rayon_km: rayon, mini: est.mini, maxi: est.maxi,

@@ -125,6 +125,7 @@ if (/[?&](i|apercu)=/.test(location.search)) { var m = document.createElement("m
       <div class="franc hidden" id="rPlus"><b id="rPlusT"></b><div class="mots" id="rPlusL" style="margin-top:9px"></div></div>
       <div class="chiffres" id="rChiffres"></div>
       <div id="rMotsBloc"><b style="font-size:15px">Ce que les gens tapent près de chez vous</b><div class="mots" id="rMots" style="margin-top:7px"></div></div>
+      <div class="franc hidden" id="rVisi"><b>Votre visibilité sur internet</b><div style="font-size:30px;font-weight:800;line-height:1.2" id="rVisiN"></div><b id="rVisiT"></b><span id="rVisiX"></span><b style="margin-top:12px">À corriger en priorité</b><ol id="rVisiL" style="margin-bottom:0"></ol></div>
       <b style="font-size:17px">Ce que nous mettons en place pour vous</b><ol id="rPlan"></ol>
       <div class="franc"><b>Ce que nous pouvons vous dire</b>En ciblant bien vos clients, nous pensons pouvoir vous apporter des contacts de qualité. Nous ne garantissons ni un nombre de contacts, ni des chantiers signés : cela dépend aussi de vos prix, de la saison et de votre rapidité à rappeler.</div>
       <b style="font-size:17px">De votre côté</b><ol id="rConseils"></ol>
@@ -325,6 +326,13 @@ function afficherAudit(j) {
   C.forEach(function (c) { var d = document.createElement("div"), b = document.createElement("b"); b.textContent = c[0]; d.appendChild(b); d.appendChild(document.createTextNode(c[1])); $("rChiffres").appendChild(d); });
   $("rMots").innerHTML = ""; (j.mots || []).forEach(function (m) { var s = document.createElement("span"); s.textContent = m; $("rMots").appendChild(s); });
   $("rMotsBloc").classList.toggle("hidden", !(j.mots || []).length);
+  var vi = j.visibilite;
+  $("rVisi").classList.toggle("hidden", !vi);
+  if (vi) {
+    $("rVisiN").textContent = vi.note == null ? "" : vi.note + " / 100"; $("rVisiT").textContent = vi.titre; $("rVisiX").textContent = vi.texte; $("rVisiL").innerHTML = "";
+    (vi.priorites || []).forEach(function (m) { var l = document.createElement("li"), b = document.createElement("b"); b.textContent = m[0]; l.appendChild(b); l.appendChild(document.createTextNode(m[1])); $("rVisiL").appendChild(l); });
+    $("rVisiL").previousElementSibling.classList.toggle("hidden", !(vi.priorites || []).length);
+  }
   $("rConseils").innerHTML = ""; (j.conseils || []).forEach(function (m) { var l = document.createElement("li"); l.textContent = m; $("rConseils").appendChild(l); });
   auditFait = { specialite: j.specialite || "", siret: $("aSiret").value.replace(/\D/g, ""), metier: j.metier, ville: j.ville, rayon: j.rayon };
   voir("a4"); accroche.pause();

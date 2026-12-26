@@ -79,6 +79,10 @@
   ],
   "rewrites": [
     {
+      "source": "/vitrine.html",
+      "destination": "/api/vitrine-page"
+    },
+    {
       "source": "/inscription",
       "destination": "/visite.html"
     },
@@ -139,6 +143,9 @@
     }
   ],
   "functions": {
+    "api/vitrine-page.js": {
+      "includeFiles": "modeles/**"
+    },
     "api/artisan-espace.js": {
       "maxDuration": 300
     },
