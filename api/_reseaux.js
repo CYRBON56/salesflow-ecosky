@@ -28,7 +28,7 @@ const IG = "https://graph.instagram.com/v21.0";
 const SB = process.env.SUPABASE_URL;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const connexion = async (id) => (await sb(`artisan_reseaux?artisan_id=eq.${id}&select=*`) || [])[0] || null;
-const METIERS = { maconnerie: "Maçonnerie", renovation: "Rénovation", terrassement: "Terrassement", chauffage: "Chauffage", menuiserie: "Menuiserie", isolation: "Isolation", paysage: "Paysagiste" };
+const METIERS = { maconnerie: "Maçonnerie", renovation: "Rénovation", terrassement: "Terrassement", chauffage: "Chauffage", menuiserie: "Menuiserie", isolation: "Isolation", paysage: "Paysagiste", enr: "Énergies renouvelables", assainissement: "Assainissement" };
 
 export function metierVille(artisan) {
   return { ville: String(artisan.zone || "").replace(/\s*\(.*\)/, "").trim(),
