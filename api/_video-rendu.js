@@ -3,10 +3,9 @@
 import { spawn } from "node:child_process";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { createRequire } from "node:module";
+import ffmpeg from "ffmpeg-static";
 import { fileURLToPath } from "node:url";
 
-const ffmpeg = createRequire(import.meta.url)("ffmpeg-static");
 const POLICE = path.join(path.dirname(fileURLToPath(import.meta.url)), "_fonts", "Inter-Bold.otf");
 const DUREE_MAX = 60;
 
