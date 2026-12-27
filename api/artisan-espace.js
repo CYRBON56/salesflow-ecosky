@@ -1105,6 +1105,7 @@ export default async function handler(req, res) {
     }
 
     if (b.action === "approvisionner") {
+      if (!(Number(b.montant) >= 100)) return res.status(400).json({ ok: false, erreur: "Le minimum est de 100 € HT (120 € TTC)." });
       const premiereDemande = !artisan.premier_appro_demande_le;
       await envoyerMail({
         to: EMAIL_RMS,
