@@ -460,6 +460,24 @@
   </div>
   <button class="big" type="button" id="bienvenueOk">Compléter ma fiche</button>
 </dialog>
+<dialog id="dlgReseaux" style="width:min(96vw,520px)" aria-labelledby="rxoTitre">
+  <h2 id="rxoTitre">📱 On s'occupe de vos réseaux</h2>
+  <div style="background:#fff8dc;border-radius:10px;padding:12px;margin:10px 0"><b style="font-size:22px">39,90 € HT / mois</b><div class="detail">47,88 € TTC. Instagram et TikTok compris.</div></div>
+  <div style="font-size:15px;line-height:1.5;max-height:52vh;overflow:auto">
+    <p style="margin-bottom:8px">Vous filmez votre chantier avec votre téléphone et vous envoyez la vidéo ici. Ensuite, tout est automatique :</p>
+    <ul style="padding-left:20px;margin-bottom:12px">
+      <li style="margin-bottom:7px"><b>On habille votre vidéo</b> : une phrase d'accroche au début, votre métier et votre ville, puis votre nom et votre téléphone à la fin.</li>
+      <li style="margin-bottom:7px"><b>On la met au bon format</b> pour Instagram et TikTok.</li>
+      <li style="margin-bottom:7px"><b>On écrit le texte</b> qui l'accompagne, avec les communes où vous travaillez.</li>
+      <li style="margin-bottom:7px"><b>On la publie</b> sur vos deux comptes.</li>
+      <li><b>Vous gardez l'historique</b> de vos publications ici.</li>
+    </ul>
+    <p class="detail">Vos comptes restent à vous, vous les détachez quand vous voulez. La publicité payante n'est pas comprise, et le nombre de vues n'est pas garanti.</p>
+  </div>
+  <button class="big" type="button" id="rxoOk" style="margin-top:12px">Je m'abonne : 39,90 € HT / mois</button>
+  <button class="sec big" type="button" id="rxoNon" style="margin-top:8px">Plus tard</button>
+  <div id="rxoMsg" role="status" aria-live="polite" style="margin-top:8px"></div>
+</dialog>
 <dialog id="dlgAide" style="width:min(96vw,560px)">
   <h2>Comment ça marche ?</h2>
   <div style="font-size:15px;line-height:1.55;max-height:70vh;overflow:auto">
@@ -642,7 +660,7 @@ function rxCarte(r) {
   var i = RX_INFOS[r], c = RX.etat[r], p = RX.etat.propose, h = '<div class="card"><h2>' + i.icone + " " + i.nom + '</h2>';
   if (c && c.valide) return h + '<p class="ok" style="font-weight:700">✅ Rattaché : ' + esc(c.nom) + '</p>' + (r === "tiktok" ? '<p class="detail">La publication sur TikTok depuis l\'application arrive bientôt.</p>' : "") + '<button type="button" class="sec" style="width:100%;margin-top:8px" data-rx-detacher="' + r + '">Détacher ce compte</button></div>';
   if (c) h += '<p class="err">La connexion a expiré : rattachez votre compte à nouveau.</p>';
-  h += '<button type="button" class="big" data-rx-lier="' + r + '">Rattacher mon compte</button><button type="button" class="sec" style="width:100%;margin-top:8px" data-rx-guide="' + r + '" aria-expanded="' + (RX.ouvert === r) + '">Je n\'ai pas de compte</button>';
+  h += '<button type="button" class="big" data-rx-lier="' + r + '">Rattacher mon compte</button>' + (RX.etat.abonnement.actif ? "" : '<p class="detail" style="text-align:center;margin-top:6px">Option à 39,90 € HT / mois</p>') + '<button type="button" class="sec" style="width:100%;margin-top:8px" data-rx-guide="' + r + '" aria-expanded="' + (RX.ouvert === r) + '">Je n\'ai pas de compte</button>';
   if (RX.ouvert === r) h += '<ol style="margin:12px 0;padding-left:20px;font-size:15px">' + i.etapes.map(function (e) { return '<li style="margin-bottom:6px">' + e + '</li>'; }).join("") + '</ol>' +
     '<a class="btn" style="width:100%;margin-bottom:10px" target="_blank" rel="noopener" href="' + i.inscription + '">Créer mon compte ' + i.nom + '</a>' + rxCopie("Nom", p.nom) + rxCopie("Identifiant proposé", p.pseudo) + rxCopie("Présentation", p.bio) + rxCopie("Lien de votre site", p.lien);
   return h + '</div>';
@@ -688,15 +706,31 @@ $("rxEnvoyer").onclick = async function () {
   if (!j.ok) { this.disabled = false; $("rxPubMsg").className = "err"; $("rxPubMsg").textContent = j.erreur || "Publication impossible."; return; }
   RX.image = null; $("rxApercu").hidden = true; $("rxLegende").value = ""; $("rxChoisir").textContent = "Choisir une photo"; $("rxPubMsg").className = "ok"; $("rxPubMsg").textContent = "C'est publié sur votre Instagram."; chargerReseaux();
 };
+async function rxLier(reseau, b) {
+  if (location.host !== "www.skyeco.fr") { rxMessage("err", "Ouvrez votre espace sur www.skyeco.fr/artisan.html pour rattacher un compte."); return; }
+  b.disabled = true; var j; try { j = await api("reseaux_lien", { reseau: reseau }); } catch (x) { j = {}; }
+  if (j.ok) location.href = "/api/artisan-reseaux-connect?reseau=" + reseau; else { b.disabled = false; rxMessage("err", j.erreur || "Impossible pour le moment, réessayez."); }
+}
+// L'option est payante : on montre le prix et le service avant de rattacher un compte
+function rxOffre(reseau) {
+  var a = RX.etat.abonnement, ok = $("rxoOk"); RX.offre = reseau;
+  ok.disabled = false; ok.textContent = a.test ? "Continuer (espace de test, sans paiement)" : "Je m'abonne : 39,90 € HT / mois";
+  $("rxoMsg").className = "detail"; $("rxoMsg").textContent = !a.test && a.demande ? "Votre demande est déjà enregistrée. Vous pourrez rattacher vos comptes dès réception du paiement." : "";
+  $("dlgReseaux").showModal();
+}
+$("rxoNon").onclick = function () { $("dlgReseaux").close(); };
+$("rxoOk").onclick = async function () {
+  if (RX.etat.abonnement.test) { $("dlgReseaux").close(); rxLier(RX.offre, this); return; }
+  this.disabled = true; var j; try { j = await api("reseaux_abonner"); } catch (x) { j = {}; }
+  $("rxoMsg").className = j.ok ? "ok" : "err"; if (!j.ok) this.disabled = false; else RX.etat.abonnement.demande = true;
+  $("rxoMsg").innerHTML = !j.ok ? esc(j.erreur || "Demande non envoyée, réessayez.") : j.lien ? 'Dernière étape : <a target="_blank" rel="noopener" href="' + esc(j.lien) + '">payer 47,88 € TTC</a>. Vous pourrez rattacher vos comptes dès réception du paiement.' : "Demande envoyée : nous vous envoyons le lien de paiement. Vous pourrez ensuite rattacher vos comptes.";
+};
 $("vReseaux").addEventListener("click", async function (e) {
   var b = e.target.closest("button"); if (!b) return; var d = b.dataset;
   if (d.rxGuide) { RX.ouvert = RX.ouvert === d.rxGuide ? null : d.rxGuide; rxAfficher(); }
   if (d.rxCopie) { try { await navigator.clipboard.writeText(d.rxCopie); b.textContent = "Copié"; } catch (x) { b.textContent = "Copie impossible"; } setTimeout(function () { b.textContent = "Copier"; }, 1800); }
-  if (d.rxLier) {
-    if (location.host !== "www.skyeco.fr") { rxMessage("err", "Ouvrez votre espace sur www.skyeco.fr/artisan.html pour rattacher un compte."); return; }
-    b.disabled = true; var j; try { j = await api("reseaux_lien", { reseau: d.rxLier }); } catch (x) { j = {}; }
-    if (j.ok) location.href = "/api/artisan-reseaux-connect?reseau=" + d.rxLier; else { b.disabled = false; rxMessage("err", "Impossible pour le moment, réessayez."); }
-  }
+  if (d.rxLier && !RX.etat.abonnement.actif) { rxOffre(d.rxLier); return; }
+  if (d.rxLier) rxLier(d.rxLier, b);
   if (d.rxDetacher && confirm("Détacher ce compte ? Vos publications restent en ligne.")) {
     var k; try { k = await api("reseaux_detacher", { reseau: d.rxDetacher }); } catch (x) { return; }
     if (k.ok) { RX.etat = k; rxAfficher(); rxMessage("ok", "Compte détaché."); }
