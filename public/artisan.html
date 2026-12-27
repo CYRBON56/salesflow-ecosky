@@ -493,6 +493,7 @@
   <h2 id="rxoTitre">📱 On s'occupe de vos réseaux</h2>
   <div style="background:#fff8dc;border-radius:10px;padding:12px;margin:10px 0"><b style="font-size:22px">39,90 € HT / mois en tout</b><div class="detail">47,88 € TTC. Un seul abonnement pour Instagram et TikTok ensemble.</div></div>
   <div style="font-size:15px;line-height:1.5;max-height:52vh;overflow:auto">
+    <video id="rxoVideo" controls muted playsinline preload="none" width="1080" height="1350" poster="https://www.skyeco.fr/videos/mes-reseaux-avant-apres.jpg" src="https://www.skyeco.fr/videos/mes-reseaux-avant-apres.mp4" aria-label="Exemple avant et après : une vidéo de chantier, puis la même avec le texte ajouté" style="display:block;width:100%;height:auto;max-width:230px;margin:0 auto 10px;border-radius:12px;background:#f4f2ed"></video>
     <p style="margin-bottom:8px">Vous filmez votre chantier avec votre téléphone et vous envoyez la vidéo ici. On s'occupe du reste :</p>
     <ul style="padding-left:20px;margin-bottom:12px">
       <li style="margin-bottom:7px"><b>On habille votre vidéo</b> : une phrase d'accroche, votre métier et votre ville. Sur Instagram, votre nom et votre téléphone à la fin.</li>
@@ -820,8 +821,11 @@ function rxOffre(reseau) {
   rxoFait(false); ok.disabled = false; ok.textContent = a.test ? "Continuer (espace de test, sans paiement)" : "Je m'abonne : 39,90 € HT / mois";
   $("rxoMsg").className = "detail"; $("rxoMsg").textContent = !a.test && a.demande ? "Votre demande est déjà enregistrée. Vous pourrez rattacher vos comptes dès réception du paiement." : "";
   $("dlgReseaux").showModal();
+  var film = $("rxoVideo"); film.parentNode.scrollTop = 0; film.currentTime = 0;
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) film.play().catch(function () {});
 }
 function rxoFait(fait) { $("rxoOk").style.display = fait ? "none" : ""; $("rxoNon").textContent = fait ? "Fermer" : "Plus tard"; }
+$("dlgReseaux").addEventListener("close", function () { $("rxoVideo").pause(); });
 $("rxoNon").onclick = function () { $("dlgReseaux").close(); };
 $("rxoOk").onclick = async function () {
   if (RX.etat.abonnement.test) { $("dlgReseaux").close(); rxLier(RX.offre, this); return; }
