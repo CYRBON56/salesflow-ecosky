@@ -46,7 +46,7 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Haut,Inter,92,&H00FFFFFF,&H00FFFFFF,&H301B1816,&H301B1816,-1,0,0,0,100,100,0,0,3,20,0,8,110,110,330,1
+Style: Haut,Inter,92,&H00FFFFFF,&H00FFFFFF,&H301B1816,&H301B1816,-1,0,0,0,100,100,0,0,3,20,0,2,110,150,670,1
 Style: Bas,Inter,54,&H0005B7F2,&H0005B7F2,&H301B1816,&H301B1816,-1,0,0,0,100,100,0,0,3,20,0,2,110,150,440,1
 Style: Nom,Inter,104,&H0005B7F2,&H0005B7F2,&H001B1816,&H001B1816,-1,0,0,0,100,100,0,0,1,3,0,2,90,90,1000,1
 Style: Tel,Inter,92,&H00FFFFFF,&H00FFFFFF,&H001B1816,&H001B1816,-1,0,0,0,100,100,0,0,1,3,0,8,90,90,990,1
