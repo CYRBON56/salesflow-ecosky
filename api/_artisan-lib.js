@@ -12,6 +12,13 @@ export const PART_RMS = 0.3; // 30 % de gestion, 70 % de pub
 // Montants montrés à l'artisan : budget pub réel ramené au montant payé (÷ 0,70), pour que
 // l'artisan retrouve exactement ce qu'il a versé (17/12/2026, avant : ×1,30 → 150 € affichés 136,50 €)
 export const MAJORATION = 1 / (1 - PART_RMS);
+// 27/12/2026 : le « maximum par jour » choisi par l'artisan compte en crédit (part comprise) ;
+// voici ce qu'il faut mettre dans Google/Meta. Pouliquen garde ses montants, fixés à la main par Cyrille.
+export const budgetEnCredit = (a) => a.slug !== "pouliquen";
+export function budgetPubJour(a) {
+  const max = Number(a.budget_jour || 10);
+  return budgetEnCredit(a) ? Math.round(max * (1 - PART_RMS) * 100) / 100 : max;
+}
 export const affiche = (n) => Math.round((Number(n) || 0) * MAJORATION * 100) / 100;
 export function soldeAffiche(s) {
   return { budget_pub: affiche(s.budget_pub), depense: affiche(s.depense), solde: affiche(s.solde) };

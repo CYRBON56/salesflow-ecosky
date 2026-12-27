@@ -378,7 +378,8 @@
       <label>Métiers (séparés par des virgules)<input id="rMetiers"></label>
       <label>Ville de base<input id="rZone"></label>
       <label>Rayon (km)<input id="rRayon" type="number" min="5" max="100"></label>
-      <label>Budget maximum par jour (€)<input id="rBudget" type="number" min="3" step="1"></label>
+      <label>Crédit maximum par jour (€ HT)<input id="rBudget" type="number" min="3" step="1" aria-describedby="rBudgetAide"></label>
+      <p class="detail" id="rBudgetAide" hidden style="margin:-6px 0 12px">Votre crédit baisse de ce montant au plus, en moyenne. Certains jours peuvent être un peu au-dessus.</p>
       <label>Jours et horaires de diffusion<input id="rHoraires" placeholder="Ex. : lundi-vendredi 7h-19h"></label>
       <label>Mots-clés à ajouter<textarea id="rPlus" placeholder="Ex. : raccordement tout à l'égout, drainage maison"></textarea></label>
       <label>Mots-clés à exclure<textarea id="rMoins" placeholder="Ex. : vidange, location, emploi"></textarea></label>
@@ -918,7 +919,7 @@ function afficher() {
   }).join("") : '<div class="vide">Aucun mouvement pour le moment.</div>';
   // Réglages
   $("rMetiers").value = (a.metiers || []).join(", ");
-  $("rZone").value = a.zone || ""; $("rRayon").value = a.rayon_km || 30; $("rBudget").value = a.budget_jour || 10;
+  $("rZone").value = a.zone || ""; $("rRayon").value = a.rayon_km || 30; $("rBudget").value = a.budget_jour || 10; $("rBudgetAide").hidden = !a.budget_en_credit;
   $("rHoraires").value = a.horaires || ""; $("rPlus").value = a.mots_cles_plus || ""; $("rMoins").value = a.mots_cles_moins || "";
   $("rAdresse").value = a.adresse || ""; $("rSiret").value = a.siret || ""; $("rTva").value = a.tva_intra || ""; $("rAssurance").value = a.assurance || "";
   $("rForme").value = a.forme_juridique || ""; $("rRcs").value = a.rcs || ""; $("rIban").value = a.iban || ""; $("rBic").value = a.bic || ""; $("rConditions").value = a.conditions_paiement || "";

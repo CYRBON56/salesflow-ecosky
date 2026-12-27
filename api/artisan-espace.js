@@ -1,7 +1,7 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
 import { noteContact } from "./_note-contact.js";
-import { ipDe, nbEssais, noterEssai, hashCode, hacherCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches } from "./_artisan-lib.js";
+import { ipDe, nbEssais, noterEssai, hashCode, hacherCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches, budgetPubJour, budgetEnCredit } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { majRayon, googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
@@ -1100,7 +1100,7 @@ export default async function handler(req, res) {
       await envoyerMail({
         to: EMAIL_RMS,
         subject: `Réglages modifiés : ${artisan.entreprise}`,
-        html: `<p><b>${esc(artisan.entreprise)}</b> a modifié ses réglages :</p><pre style="font-size:14px">${esc(JSON.stringify(maj, null, 2))}</pre>`,
+        html: `<p><b>${esc(artisan.entreprise)}</b> a modifié ses réglages :</p><pre style="font-size:14px">${esc(JSON.stringify(maj, null, 2))}</pre>${maj.budget_jour != null ? `<p><b>À mettre dans Google ou Meta : ${budgetPubJour({ ...artisan, ...maj })} € par jour</b> (l'artisan voit ${esc(maj.budget_jour)} € de crédit par jour).</p>` : ""}`,
       });
       return res.json({ ok: true });
     }
@@ -1149,6 +1149,7 @@ export default async function handler(req, res) {
     infos.avis = artisan.avis_google && artisan.avis_google.trouve && artisan.avis_google.nb > 0 ? { note: artisan.avis_google.note, nb: artisan.avis_google.nb, url: artisan.avis_google.url } : null;
     infos.vitrine = { textes: (vitrine && vitrine.textes) || null, site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.marches = MARCHES_ARTISANS[artisan.slug]?.nom || null;
+    infos.budget_en_credit = budgetEnCredit(artisan);
     infos.reseaux = RESEAUX_ARTISANS.includes(artisan.slug);
     infos.a_un_logo = !!logo;
     infos.logo = logo || null; // affiché en haut à gauche de l'appli

@@ -3,7 +3,7 @@
 // les débite de son solde, réduit le budget/jour quand il reste moins d'une journée,
 // et met ses campagnes Google ET Meta en pause dès qu'il ne reste que 10 % du budget pub (21/12/2026).
 // Relance automatique dès qu'il a réapprovisionné. SMS « solde bas » et mail récapitulatif : 1 fois par jour (8 h).
-import { sb, soldeDepuis, envoyerMail, esc, EMAIL_RMS, telInter, affiche } from "../_artisan-lib.js";
+import { sb, soldeDepuis, envoyerMail, esc, EMAIL_RMS, telInter, affiche, budgetPubJour } from "../_artisan-lib.js";
 import { googleAdsConfigure, statsParJour, statutCampagnes, compteAds, budgetJourCampagne, gaql } from "../_google-ads.js";
 import { statutCampagneMeta, campagneMetaActive } from "../_meta-ads.js";
 import { sendSms } from "../_sms.js";
@@ -176,7 +176,7 @@ export default async function handler(req, res) {
       ligne.solde = solde.solde;
       ligne.seuil_arret = seuil;
 
-      const budgetJour = Number(a.budget_jour || 10);
+      const budgetJour = budgetPubJour(a); // montant réel dans Google/Meta
       const majArtisan = (champs) => sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", body: JSON.stringify(champs), prefer: "return=minimal" });
 
       // 21/12/2026 : arrêt automatique suspendu pour cet artisan (ex. RMS avance la pub en attendant
