@@ -10,7 +10,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { sb } from "./_artisan-lib.js";
 import { H, brut, finale, urlObjet, lienSigne, majVideo } from "./_reseaux-videos.js";
-import { habiller } from "./_video-rendu.js";
+import { habiller, videoEssai } from "./_video-rendu.js";
 import { publierReel, metierVille, rattacheInstagram } from "./_reseaux.js";
 
 export const config = { maxDuration: 300 };
@@ -41,8 +41,11 @@ async function creer(v, artisan) {
   try {
     const entree = path.join(dossier, "entree"), sortie = path.join(dossier, "sortie.mp4");
     const [r, t] = await Promise.all([fetch(urlObjet(brut(v)), { headers: H }), v.accroche ? { accroche: v.accroche, suite: v.suite || "", legende: v.legende } : textes(artisan, v.description)]);
-    if (!r.ok) throw new Error("Vidéo introuvable : envoyez-la à nouveau.");
-    await pipeline(Readable.fromWeb(r.body), createWriteStream(entree));
+    if (v.id === "00000000-0000-4000-8000-000000000001") await videoEssai(entree); // ESSAI TEMPORAIRE
+    else {
+      if (!r.ok) throw new Error("Vidéo introuvable : envoyez-la à nouveau.");
+      await pipeline(Readable.fromWeb(r.body), createWriteStream(entree));
+    }
     const { metier, ville } = metierVille(artisan);
     await habiller({ entree, sortie, dossier, accroche: t.accroche, suite: t.suite, bandeau: [metier, ville && `${ville} et ${artisan.rayon_km || 30} km`], nom: artisan.entreprise, telephone: artisan.telephone });
     const taille = (await stat(sortie)).size;
