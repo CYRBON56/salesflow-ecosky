@@ -216,6 +216,26 @@
     <div id="marchesListe" aria-live="polite"></div>
   </section>
 
+  <!-- Mes réseaux (27/12/2026) -->
+  <section id="vReseaux" class="hidden">
+    <div class="card">
+      <h2>📱 Mes réseaux</h2>
+      <p style="font-size:15px">Rattachez votre Instagram et votre TikTok, puis montrez vos chantiers aux gens de votre secteur. Les comptes restent à vous : vous pouvez les détacher quand vous voulez.</p>
+      <div id="rxMsg" role="status" aria-live="polite"></div>
+    </div>
+    <div id="rxComptes"></div>
+    <div id="rxPublier" class="card hidden">
+      <h2>📷 Publier un chantier</h2>
+      <input type="file" id="rxFichier" accept="image/*" hidden>
+      <button type="button" class="sec" id="rxChoisir" style="width:100%">Choisir une photo</button>
+      <img id="rxApercu" alt="Aperçu de votre photo" hidden style="width:100%;border-radius:12px;margin-top:10px">
+      <label style="margin-top:10px">Votre texte<textarea id="rxLegende" rows="4" maxlength="2000"></textarea></label>
+      <button type="button" class="big" id="rxEnvoyer" disabled style="margin-top:10px">Publier sur Instagram</button>
+      <div id="rxPubMsg" role="status" aria-live="polite" style="margin-top:8px"></div>
+    </div>
+    <div id="rxPosts"></div>
+  </section>
+
   <!-- Fiche client -->
   <section id="vFiche" class="hidden">
     <button class="retour" id="ficheRetour">← Retour aux contacts</button>
@@ -426,6 +446,7 @@
   <button data-v="vSolde"><span>💶</span>Solde</button>
   <button data-v="vReglages"><span>⚙️</span>Réglages</button>
   <button data-v="vRapport"><span>📊</span>Rapport</button>
+  <button data-v="vReseaux" id="navReseaux" hidden><span>📱</span>Réseaux</button>
 </nav>
 
 <dialog id="dlgBienvenue" style="width:min(96vw,520px)">
@@ -573,7 +594,9 @@ async function connexion() {
     memo("artisan_slug", S.slug); memo("artisan_code", S.code);
     S.data = j; afficher(); afficherChoix();
     if (j.artisan.a_un_fond) appliquerFond(S.slug, j.artisan.fond_maj || "1");
-    $("vConnexion").classList.add("hidden"); $("nav").classList.remove("hidden"); voir("vContacts");
+    $("vConnexion").classList.add("hidden"); $("nav").classList.remove("hidden");
+    var rx = !!j.artisan.reseaux; $("navReseaux").hidden = !rx; $("nav").style.gridTemplateColumns = rx ? "repeat(7,1fr)" : "";
+    voir(rx && RX.retour ? "vReseaux" : "vContacts");
     if (j.artisan.premiere_connexion) $("dlgBienvenue").showModal();
   } catch (e) {
     $("errConnexion").textContent = e.message === "401" ? "Identifiant, numéro ou code incorrect." : /Trop d'essais/.test(e.message) ? e.message : "Connexion impossible, réessayez.";
@@ -581,7 +604,7 @@ async function connexion() {
   $("btnConnexion").disabled = false;
 }
 
-var VUES = ["vContacts", "vMarches", "vDevisAccueil", "vAnnonce", "vFiche", "vDevis", "vSolde", "vReglages", "vRapport"];
+var VUES = ["vContacts", "vMarches", "vDevisAccueil", "vAnnonce", "vFiche", "vDevis", "vSolde", "vReglages", "vRapport", "vReseaux"];
 function voir(v) {
   VUES.forEach(function (id) { $(id).classList.toggle("hidden", id !== v); });
   var onglet = (v === "vFiche" || v === "vDevis" || v === "vMarches") ? "vContacts" : v;
@@ -590,7 +613,95 @@ function voir(v) {
   if (v === "vAnnonce") chargerPub();
   if (v === "vDevisAccueil") chargerDevisAccueil();
   if (v === "vMarches") chargerMarches();
+  if (v === "vReseaux") chargerReseaux();
 }
+
+// 27/12/2026 : onglet « Mes réseaux » (rattacher Instagram / TikTok, publier une photo de chantier)
+var RX = { retour: new URLSearchParams(location.search).get("reseaux"), ouvert: null, image: null };
+var RX_RETOURS = {
+  instagram_succes: ["ok", "Votre Instagram est rattaché."], tiktok_succes: ["ok", "Votre TikTok est rattaché."],
+  instagram_refuse: ["err", "Vous n'avez pas donné l'autorisation à Instagram. Rien n'a été rattaché."], tiktok_refuse: ["err", "Vous n'avez pas donné l'autorisation à TikTok. Rien n'a été rattaché."],
+  instagram_erreur: ["err", "Instagram n'a pas pu être rattaché. Vérifiez que votre compte est bien un compte professionnel, puis réessayez."],
+  tiktok_erreur: ["err", "TikTok n'a pas pu être rattaché. Réessayez dans un instant."],
+  expire: ["err", "La demande a expiré. Appuyez à nouveau sur « Rattacher mon compte »."], config: ["err", "Ce réseau n'est pas encore disponible. Appelez-nous au 06 45 68 83 94."]
+};
+var RX_INFOS = {
+  instagram: { nom: "Instagram", icone: "📸", inscription: "https://www.instagram.com/accounts/emailsignup/", etapes: [
+    "Créez votre compte avec votre mail et votre téléphone.",
+    "Copiez le nom, l'identifiant et la présentation ci-dessous.",
+    "Dans Instagram : votre profil, menu ☰, « Type de compte et outils », « Passer à un compte professionnel », puis « Entreprise ». C'est gratuit.",
+    "Revenez ici et appuyez sur « Rattacher mon compte »."] },
+  tiktok: { nom: "TikTok", icone: "🎵", inscription: "https://www.tiktok.com/signup", etapes: [
+    "Créez votre compte avec votre mail ou votre téléphone.",
+    "Copiez le nom, l'identifiant et la présentation ci-dessous.",
+    "Revenez ici et appuyez sur « Rattacher mon compte »."] }
+};
+function rxMessage(classe, texte) { $("rxMsg").className = classe; $("rxMsg").textContent = texte; }
+function rxCopie(lib, v) { return '<div class="haut" style="align-items:center;gap:8px;border-top:1px solid #e5e7e2;padding:8px 0"><div style="min-width:0"><div class="detail">' + lib + '</div><div style="font-size:15px;overflow-wrap:anywhere">' + esc(v) + '</div></div><button type="button" class="sec" style="padding:8px 10px;font-size:14px;flex:none" data-rx-copie="' + esc(v) + '">Copier</button></div>'; }
+function rxCarte(r) {
+  var i = RX_INFOS[r], c = RX.etat[r], p = RX.etat.propose, h = '<div class="card"><h2>' + i.icone + " " + i.nom + '</h2>';
+  if (c && c.valide) return h + '<p class="ok" style="font-weight:700">✅ Rattaché : ' + esc(c.nom) + '</p>' + (r === "tiktok" ? '<p class="detail">La publication sur TikTok depuis l\'application arrive bientôt.</p>' : "") + '<button type="button" class="sec" style="width:100%;margin-top:8px" data-rx-detacher="' + r + '">Détacher ce compte</button></div>';
+  if (c) h += '<p class="err">La connexion a expiré : rattachez votre compte à nouveau.</p>';
+  h += '<button type="button" class="big" data-rx-lier="' + r + '">Rattacher mon compte</button><button type="button" class="sec" style="width:100%;margin-top:8px" data-rx-guide="' + r + '" aria-expanded="' + (RX.ouvert === r) + '">Je n\'ai pas de compte</button>';
+  if (RX.ouvert === r) h += '<ol style="margin:12px 0;padding-left:20px;font-size:15px">' + i.etapes.map(function (e) { return '<li style="margin-bottom:6px">' + e + '</li>'; }).join("") + '</ol>' +
+    '<a class="btn" style="width:100%;margin-bottom:10px" target="_blank" rel="noopener" href="' + i.inscription + '">Créer mon compte ' + i.nom + '</a>' + rxCopie("Nom", p.nom) + rxCopie("Identifiant proposé", p.pseudo) + rxCopie("Présentation", p.bio) + rxCopie("Lien de votre site", p.lien);
+  return h + '</div>';
+}
+function rxAfficher() {
+  $("rxComptes").innerHTML = rxCarte("instagram") + rxCarte("tiktok");
+  var pret = RX.etat.instagram && RX.etat.instagram.valide;
+  $("rxPublier").classList.toggle("hidden", !pret);
+  $("rxPosts").innerHTML = RX.etat.posts.length ? '<div class="card"><h2>Dernières publications</h2>' + RX.etat.posts.map(function (p) {
+    return '<div style="border-top:1px solid #e5e7e2;padding:8px 0;font-size:15px"><div class="detail">' + new Date(p.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) + '</div>' + esc((p.legende || "Sans texte").slice(0, 90)) + (p.lien ? '<br><a target="_blank" rel="noopener" href="' + esc(p.lien) + '">Voir sur Instagram</a>' : "") + '</div>'; }).join("") + '</div>' : "";
+}
+async function chargerReseaux() {
+  if (RX.retour) { var m = RX_RETOURS[RX.retour]; if (m) rxMessage(m[0], m[1]); RX.retour = null; history.replaceState(null, "", location.pathname); }
+  if (!RX.etat) $("rxComptes").innerHTML = '<div class="vide">Chargement…</div>';
+  var j; try { j = await api("reseaux_etat"); } catch (e) { return; }
+  if (!j.ok) { $("rxComptes").innerHTML = '<div class="card err">Chargement impossible, réessayez.</div>'; return; }
+  RX.etat = j; rxAfficher();
+}
+// Instagram refuse les photos plus hautes que 4:5 ou plus larges que 1,91:1 : on ajoute des marges si besoin
+function rxImage(f) {
+  return new Promise(function (ok, ko) {
+    var u = URL.createObjectURL(f), img = new Image();
+    img.onload = function () {
+      var r = img.width / img.height, R = Math.max(0.8, Math.min(1.91, r)), L = 1080, H = Math.round(L / R);
+      var c = document.createElement("canvas"); c.width = L; c.height = H; var x = c.getContext("2d");
+      x.fillStyle = "#16181b"; x.fillRect(0, 0, L, H);
+      var k = Math.min(L / img.width, H / img.height), l = img.width * k, h = img.height * k;
+      x.drawImage(img, (L - l) / 2, (H - h) / 2, l, h); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.88));
+    };
+    img.onerror = function () { URL.revokeObjectURL(u); ko(new Error("Photo illisible, choisissez-en une autre.")); }; img.src = u;
+  });
+}
+$("rxChoisir").onclick = function () { $("rxFichier").click(); };
+$("rxFichier").onchange = async function () {
+  var f = this.files && this.files[0]; this.value = ""; if (!f) return;
+  try { RX.image = await rxImage(f); $("rxApercu").src = RX.image; $("rxApercu").hidden = false; $("rxEnvoyer").disabled = false; $("rxChoisir").textContent = "Changer de photo"; $("rxPubMsg").textContent = ""; }
+  catch (e) { $("rxPubMsg").className = "err"; $("rxPubMsg").textContent = e.message; }
+};
+$("rxEnvoyer").onclick = async function () {
+  if (!RX.image || !confirm("Publier cette photo sur votre Instagram (" + RX.etat.instagram.nom + ") ?")) return;
+  this.disabled = true; $("rxPubMsg").className = ""; $("rxPubMsg").textContent = "Publication en cours, cela prend quelques secondes…";
+  var j; try { j = await api("reseaux_publier", { image: RX.image, legende: $("rxLegende").value }); } catch (e) { if (e.message === "401") return; j = { ok: false, erreur: "Connexion coupée. Vérifiez votre Instagram avant de recommencer." }; }
+  if (!j.ok) { this.disabled = false; $("rxPubMsg").className = "err"; $("rxPubMsg").textContent = j.erreur || "Publication impossible."; return; }
+  RX.image = null; $("rxApercu").hidden = true; $("rxLegende").value = ""; $("rxChoisir").textContent = "Choisir une photo"; $("rxPubMsg").className = "ok"; $("rxPubMsg").textContent = "C'est publié sur votre Instagram."; chargerReseaux();
+};
+$("vReseaux").addEventListener("click", async function (e) {
+  var b = e.target.closest("button"); if (!b) return; var d = b.dataset;
+  if (d.rxGuide) { RX.ouvert = RX.ouvert === d.rxGuide ? null : d.rxGuide; rxAfficher(); }
+  if (d.rxCopie) { try { await navigator.clipboard.writeText(d.rxCopie); b.textContent = "Copié"; } catch (x) { b.textContent = "Copie impossible"; } setTimeout(function () { b.textContent = "Copier"; }, 1800); }
+  if (d.rxLier) {
+    if (location.host !== "www.skyeco.fr") { rxMessage("err", "Ouvrez votre espace sur www.skyeco.fr/artisan.html pour rattacher un compte."); return; }
+    b.disabled = true; var j; try { j = await api("reseaux_lien", { reseau: d.rxLier }); } catch (x) { j = {}; }
+    if (j.ok) location.href = "/api/artisan-reseaux-connect?reseau=" + d.rxLier; else { b.disabled = false; rxMessage("err", "Impossible pour le moment, réessayez."); }
+  }
+  if (d.rxDetacher && confirm("Détacher ce compte ? Vos publications restent en ligne.")) {
+    var k; try { k = await api("reseaux_detacher", { reseau: d.rxDetacher }); } catch (x) { return; }
+    if (k.ok) { RX.etat = k; rxAfficher(); rxMessage("ok", "Compte détaché."); }
+  }
+});
 
 // 26/12/2026 : marchés publics ouverts (BOAMP)
 async function chargerMarches() {

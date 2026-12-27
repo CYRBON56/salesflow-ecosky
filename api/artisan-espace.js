@@ -15,6 +15,7 @@ import { GRILLES, grillePourMetier } from "./_prix-metiers.js";
 import { lireDevis, proposerPrix, appliquerPrix, exemples } from "./_apprendre-devis.js";
 import { lireEtude, chiffrer, FILIERES } from "./_etude-sol.js";
 import { MARCHES_ARTISANS, marchesPublics } from "./_marches-publics.js";
+import { RESEAUX_ARTISANS, etatReseaux, ouvrirLien, detacher, publierInstagram } from "./_reseaux.js";
 
 // 20/12/2026 : code APE/NAF (retourné par recherche-entreprises.api.gouv.fr) → libellé de métier BTP, pour préremplir "Métiers" depuis le SIRET
 function libelleMetierDepuisApe(code) {
@@ -440,6 +441,17 @@ export default async function handler(req, res) {
       if (!MARCHES_ARTISANS[artisan.slug]) return res.status(403).json({ ok: false, erreur: "Non disponible" });
       try { return res.json({ ok: true, ...(await marchesPublics(artisan.slug)) }); }
       catch (e) { console.error("marches:", e.message); return res.status(502).json({ ok: false, erreur: "Le site des marchés publics ne répond pas. Réessayez plus tard." }); }
+    }
+
+    // 27/12/2026 : onglet « Mes réseaux » (Instagram, TikTok), en test pour les espaces listés dans _reseaux.js
+    if (String(b.action || "").startsWith("reseaux_")) {
+      if (!RESEAUX_ARTISANS.includes(artisan.slug)) return res.status(403).json({ ok: false, erreur: "Non disponible" });
+      const reseau = ["instagram", "tiktok"].includes(b.reseau) ? b.reseau : null;
+      if (b.action === "reseaux_etat") return res.json({ ok: true, ...(await etatReseaux(artisan)) });
+      if (b.action === "reseaux_lien" && reseau) { await ouvrirLien(artisan, res); return res.json({ ok: true }); }
+      if (b.action === "reseaux_detacher" && reseau) { await detacher(artisan, reseau); return res.json({ ok: true, ...(await etatReseaux(artisan)) }); }
+      if (b.action === "reseaux_publier") return res.json(await publierInstagram(artisan, b.image, b.legende));
+      return res.status(400).json({ ok: false });
     }
 
     // 17/12/2026 : l'artisan change son code depuis l'appli (8 caractères minimum)
@@ -1128,6 +1140,7 @@ export default async function handler(req, res) {
     infos.avis = artisan.avis_google && artisan.avis_google.trouve && artisan.avis_google.nb > 0 ? { note: artisan.avis_google.note, nb: artisan.avis_google.nb, url: artisan.avis_google.url } : null;
     infos.vitrine = { textes: (vitrine && vitrine.textes) || null, site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.marches = MARCHES_ARTISANS[artisan.slug]?.nom || null;
+    infos.reseaux = RESEAUX_ARTISANS.includes(artisan.slug);
     infos.a_un_logo = !!logo;
     infos.logo = logo || null; // affiché en haut à gauche de l'appli
     infos.abonnement = await etatAbonnement(artisan);
