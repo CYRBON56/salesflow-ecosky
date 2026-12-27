@@ -36,7 +36,9 @@ export default async function handler(req, res) {
   // 26/12/2026 : message libre de Cyrille à UN artisan déjà inscrit (texte validé par lui avant envoi)
   if (typeof p.texte === "string" && p.texte.trim()) {
     const texte = p.texte.trim(), dest = telInter(a.telephone || "");
-    if (!a.actif) return res.status(400).json({ ok: false, erreur: "Espace non activé" });
+    // 27/12/2026 : ou préinscrit à la main par Cyrille (sms_version « perso », hors campagne automatique)
+    const perso = !a.actif && a.sms_version === "perso";
+    if (!a.actif && !perso) return res.status(400).json({ ok: false, erreur: "Espace non activé" });
     if (!/^\+33[67]\d{8}$/.test(dest)) return res.status(400).json({ ok: false, erreur: "Pas de portable français" });
     if (texte.length > 1200) return res.status(400).json({ ok: false, erreur: "Message trop long" });
     if ((await sb(`sms_stop?telephone=eq.${encodeURIComponent(dest)}&select=telephone`) || []).length) return res.status(400).json({ ok: false, erreur: "Numéro en liste STOP" });
@@ -44,6 +46,7 @@ export default async function handler(req, res) {
     if ((await sb(`sms_log?destinataire=eq.${encodeURIComponent(dest)}&sms_type=eq.${type}&twilio_success=is.true&select=sms_type&limit=1`) || []).length) return res.status(409).json({ ok: false, erreur: "Ce message lui a déjà été envoyé" });
     const ok = await sendSms(dest, texte);
     await logSms({ sms_type: type, destinataire: dest, source: "message-artisan", message_body: texte, twilio_success: ok });
+    if (ok && perso) await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ sms_invitation_le: new Date().toISOString() }) });
     return res.status(ok ? 200 : 502).json({ ok, telephone: dest, longueur: texte.length });
   }
   if (a.actif) return res.status(400).json({ ok: false, erreur: "Espace déjà activé" });
