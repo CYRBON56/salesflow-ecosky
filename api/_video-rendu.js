@@ -65,8 +65,3 @@ ${ligne(0, bascule, "Haut", a)}${ligne(bascule, fin, "Haut", b)}${ligne(0, fin, 
   if (r.code !== 0) { console.error("ffmpeg:", r.s.slice(-1200)); throw new Error(/delai depasse/.test(r.s) ? "Vidéo trop lourde à préparer : essayez avec 30 secondes maximum." : "Cette vidéo n'a pas pu être préparée. Essayez avec une autre."); }
   return { duree };
 }
-
-export async function videoEssai(sortie) { // ESSAI TEMPORAIRE
-  const r = await lancer(["-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=30", "-f", "lavfi", "-i", "sine=300:d=30", "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "15M", "-c:a", "aac", "-f", "mp4", sortie], "/tmp", 100000);
-  if (r.code !== 0) throw new Error("essai: " + r.s.slice(-250));
-}
