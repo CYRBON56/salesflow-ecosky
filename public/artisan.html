@@ -224,8 +224,35 @@
       <div id="rxMsg" role="status" aria-live="polite"></div>
     </div>
     <div id="rxComptes"></div>
+    <div id="rxVideo" class="card hidden">
+      <h2>🎬 Publier une vidéo</h2>
+      <div id="rvDepart">
+        <p style="font-size:15px;margin-bottom:10px">Filmez votre chantier, téléphone debout, entre 10 et 30 secondes. On ajoute le texte dessus.</p>
+        <input type="file" id="rvFichier" accept="video/*" hidden>
+        <button type="button" class="sec" id="rvChoisir" style="width:100%">Choisir une vidéo</button>
+        <div id="rvNom" class="detail" style="margin-top:6px;overflow-wrap:anywhere"></div>
+        <label style="margin-top:10px">Que montre la vidéo ?<textarea id="rvDesc" rows="3" maxlength="300" placeholder="Ex. : pose d'une micro-station chez un particulier, à Plérin"></textarea></label>
+        <label id="rvAutoLigne" style="display:flex;gap:10px;align-items:flex-start;font-weight:600"><input type="checkbox" id="rvAuto" style="width:22px;height:22px;flex:none;margin:0"><span>Publier sur Instagram dès qu'elle est prête, sans me la montrer avant</span></label>
+        <button type="button" class="big" id="rvCreer" disabled style="margin-top:10px">Créer ma vidéo</button>
+      </div>
+      <div id="rvAttente" class="hidden" role="status" aria-live="polite" style="font-size:15px"><b id="rvEtape"></b><progress id="rvBarre" max="100" style="width:100%;height:12px;margin-top:8px"></progress><p class="detail" id="rvConseil"></p></div>
+      <div id="rvPrete" class="hidden">
+        <video id="rvLecteur" controls playsinline preload="metadata" style="width:100%;max-height:70vh;border-radius:12px;background:#16181b"></video>
+        <div id="rvReglages">
+          <label style="margin-top:10px">Phrase du début<input id="rvAccroche" maxlength="60"></label>
+          <label>Deuxième phrase<input id="rvSuite" maxlength="60"></label>
+          <button type="button" class="sec hidden" id="rvRefaire" style="width:100%;margin-bottom:10px">Refaire la vidéo avec ces phrases</button>
+          <label>Texte de la publication<textarea id="rvLegende" rows="6" maxlength="2000"></textarea></label>
+          <button type="button" class="big" id="rvPublier">Publier sur Instagram</button>
+        </div>
+        <a class="btn" id="rvTelecharger" style="width:100%;margin-top:8px;background:#e9e8e3;color:#16181b">Enregistrer la vidéo</a>
+        <p class="detail" style="margin-top:6px">Pour TikTok : enregistrez-la, puis publiez-la vous-même depuis votre application TikTok.</p>
+        <button type="button" class="sec" id="rvNouvelle" style="width:100%;margin-top:8px">Faire une autre vidéo</button>
+      </div>
+      <div id="rvMsg" role="status" aria-live="polite" style="margin-top:8px"></div>
+    </div>
     <div id="rxPublier" class="card hidden">
-      <h2>📷 Publier un chantier</h2>
+      <h2>📷 Publier une photo</h2>
       <input type="file" id="rxFichier" accept="image/*" hidden>
       <button type="button" class="sec" id="rxChoisir" style="width:100%">Choisir une photo</button>
       <img id="rxApercu" alt="Aperçu de votre photo" hidden style="width:100%;border-radius:12px;margin-top:10px">
@@ -469,7 +496,7 @@
       <li style="margin-bottom:7px"><b>On habille votre vidéo</b> : une phrase d'accroche, votre métier et votre ville. Sur Instagram, votre nom et votre téléphone à la fin.</li>
       <li style="margin-bottom:7px"><b>On la met au bon format</b> pour Instagram et TikTok.</li>
       <li style="margin-bottom:7px"><b>On écrit le texte</b> qui l'accompagne, avec les communes où vous travaillez.</li>
-      <li style="margin-bottom:7px"><b>On la publie</b> automatiquement sur Instagram. Sur TikTok, vous confirmez d'un appui : c'est leur règle.</li>
+      <li style="margin-bottom:7px"><b>On la publie</b> sur Instagram, automatiquement ou après votre accord. Sur TikTok, vous confirmez d'un appui : c'est leur règle.</li>
       <li><b>Vous gardez l'historique</b> de vos publications ici.</li>
     </ul>
     <p class="detail">Vos comptes restent à vous, vous les détachez quand vous voulez. La publicité payante n'est pas comprise, et le nombre de vues n'est pas garanti.</p>
@@ -669,6 +696,7 @@ function rxAfficher() {
   $("rxComptes").innerHTML = rxCarte("instagram") + rxCarte("tiktok");
   var pret = RX.etat.instagram && RX.etat.instagram.valide;
   $("rxPublier").classList.toggle("hidden", !pret);
+  rvDroits(pret);
   $("rxPosts").innerHTML = RX.etat.posts.length ? '<div class="card"><h2>Dernières publications</h2>' + RX.etat.posts.map(function (p) {
     return '<div style="border-top:1px solid #e5e7e2;padding:8px 0;font-size:15px"><div class="detail">' + new Date(p.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) + '</div>' + esc((p.legende || "Sans texte").slice(0, 90)) + (p.lien ? '<br><a target="_blank" rel="noopener" href="' + esc(p.lien) + '">Voir sur Instagram</a>' : "") + '</div>'; }).join("") + '</div>' : "";
 }
@@ -678,7 +706,79 @@ async function chargerReseaux() {
   var j; try { j = await api("reseaux_etat"); } catch (e) { return; }
   if (!j.ok) { $("rxComptes").innerHTML = '<div class="card err">Chargement impossible, réessayez.</div>'; return; }
   RX.etat = j; rxAfficher();
+  if (RX.acces) rvSuivre();
 }
+// 27/12/2026 : vidéo de chantier → texte ajouté par le serveur (api/artisan-video.js) → Instagram
+var RV = { fichier: null, video: null, minuteur: null, envoi: false, neuve: false };
+function rvMontre(z) { ["rvDepart", "rvAttente", "rvPrete"].forEach(function (i) { $(i).classList.toggle("hidden", i !== z); }); }
+function rvDit(classe, t) { $("rvMsg").className = classe; $("rvMsg").textContent = t; }
+function rvDroits(pret) {
+  RX.acces = RX.etat.abonnement.actif || RX.etat.abonnement.test;
+  $("rxVideo").classList.toggle("hidden", !RX.acces);
+  $("rvAutoLigne").style.display = pret ? "flex" : "none"; if (!pret) $("rvAuto").checked = false;
+  $("rvPublier").disabled = !pret; $("rvPublier").textContent = pret ? "Publier sur Instagram" : "Rattachez Instagram pour publier";
+}
+function rvPretBouton() { $("rvCreer").disabled = !(RV.fichier && $("rvDesc").value.trim()); }
+function rvAttend(etape, pct, conseil) { rvMontre("rvAttente"); $("rvEtape").textContent = etape; if (pct == null) $("rvBarre").removeAttribute("value"); else $("rvBarre").value = pct; $("rvConseil").textContent = conseil; }
+async function rvSuivre() {
+  clearTimeout(RV.minuteur); if (RV.envoi || RV.neuve || $("vReseaux").classList.contains("hidden")) return;
+  var j; try { j = await api("reseaux_video_etat"); } catch (e) { if (e.message === "401") return; j = null; }
+  if (RV.envoi || RV.neuve) return;
+  var encours = false;
+  if (j && j.ok) {
+    var v = j.video, avant = RV.video; RV.video = v;
+    if (!v) rvMontre("rvDepart");
+    else if (v.etat === "a_creer" || v.etat === "creation") { encours = true; rvAttend("On prépare votre vidéo…", null, "Une à trois minutes. Vous pouvez quitter cette page et revenir."); }
+    else if (v.etat === "a_publier" || v.etat === "publication") { encours = true; rvAttend("Publication sur Instagram…", null, "Quelques minutes au plus. Vous pouvez quitter cette page et revenir."); }
+    else if (v.etat === "erreur") { rvMontre("rvDepart"); rvDit("err", v.erreur || "La vidéo n'a pas pu être préparée."); }
+    else {
+      var publiee = v.etat === "publiee"; rvMontre("rvPrete"); $("rvReglages").classList.toggle("hidden", publiee);
+      if (v.url && $("rvLecteur").dataset.cle !== v.id + v.accroche + v.suite) { $("rvLecteur").dataset.cle = v.id + v.accroche + v.suite; $("rvLecteur").src = v.url; }
+      if (v.url) $("rvTelecharger").href = v.url + "&download=video-chantier.mp4";
+      $("rvAccroche").value = v.accroche || ""; $("rvSuite").value = v.suite || ""; $("rvLegende").value = v.legende || ""; $("rvRefaire").classList.add("hidden");
+      if (publiee) { rvDit("ok", "C'est publié sur votre Instagram."); if (avant && avant.etat !== "publiee") chargerReseaux(); }
+      else rvDit(v.erreur ? "err" : "ok", v.erreur || "Votre vidéo est prête. Regardez-la avant de publier.");
+    }
+  } else encours = !!RV.video;
+  if (encours) { rvDit("", ""); RV.minuteur = setTimeout(rvSuivre, 5000); }
+}
+$("rvChoisir").onclick = function () { $("rvFichier").click(); };
+$("rvDesc").oninput = rvPretBouton;
+$("rvFichier").onchange = function () {
+  var f = this.files && this.files[0]; this.value = ""; if (!f) return;
+  if (f.size > 100 * 1024 * 1024) { rvDit("err", "Vidéo trop lourde (100 Mo maximum). Filmez 30 secondes au plus."); return; }
+  RV.fichier = f; $("rvNom").textContent = "Vidéo choisie (" + Math.max(1, Math.round(f.size / 1048576)) + " Mo)"; $("rvChoisir").textContent = "Changer de vidéo"; rvDit("", ""); rvPretBouton();
+};
+function rvEnvoyer(url, f) {
+  return new Promise(function (ok, ko) {
+    var x = new XMLHttpRequest(); x.open("PUT", url); x.setRequestHeader("Content-Type", /^video\//.test(f.type) ? f.type : "video/mp4");
+    x.upload.onprogress = function (e) { if (e.lengthComputable) $("rvBarre").value = Math.round(e.loaded / e.total * 100); };
+    x.onload = function () { if (x.status < 300) ok(); else ko(new Error(/exceeded|too large|413/i.test(x.status + x.responseText) ? "Vidéo trop lourde. Filmez 30 secondes au plus." : "Envoi refusé, réessayez.")); };
+    x.onerror = function () { ko(new Error("Connexion coupée pendant l'envoi. Réessayez, en wifi si possible.")); }; x.send(f);
+  });
+}
+$("rvCreer").onclick = async function () {
+  if (!RV.fichier || RV.envoi) return; RV.envoi = true; clearTimeout(RV.minuteur); rvDit("", "");
+  rvAttend("Envoi de votre vidéo…", 0, "Gardez cette page ouverte pendant l'envoi.");
+  try {
+    var d = await api("reseaux_video_debut"); if (!d.ok) throw new Error(d.erreur || "Envoi impossible.");
+    await rvEnvoyer(d.envoi, RV.fichier);
+    var c = await api("reseaux_video_creer", { id: d.id, description: $("rvDesc").value, auto: $("rvAuto").checked }); if (!c.ok) throw new Error(c.erreur || "Préparation impossible.");
+    RV.fichier = null; $("rvNom").textContent = ""; $("rvChoisir").textContent = "Choisir une vidéo"; $("rvDesc").value = ""; rvPretBouton(); RV.neuve = false; RV.envoi = false; rvSuivre();
+  } catch (e) { RV.envoi = false; if (e.message !== "401") { rvMontre("rvDepart"); rvDit("err", e.message === "Failed to fetch" ? "Connexion coupée. Réessayez." : e.message); } }
+};
+function rvChange() { $("rvRefaire").classList.toggle("hidden", !$("rvAccroche").value.trim() || ($("rvAccroche").value === (RV.video.accroche || "") && $("rvSuite").value === (RV.video.suite || ""))); }
+$("rvAccroche").oninput = rvChange; $("rvSuite").oninput = rvChange;
+async function rvAction(action, extra, b) {
+  b.disabled = true; var j; try { j = await api(action, Object.assign({ id: RV.video.id, legende: $("rvLegende").value }, extra)); } catch (e) { j = { erreur: "Connexion coupée. Réessayez." }; }
+  b.disabled = false; if (j.ok) rvSuivre(); else rvDit("err", j.erreur || "Impossible pour le moment.");
+}
+$("rvRefaire").onclick = function () { rvAction("reseaux_video_creer", { accroche: $("rvAccroche").value, suite: $("rvSuite").value }, this); };
+$("rvPublier").onclick = function () {
+  if (!$("rvRefaire").classList.contains("hidden")) { rvDit("err", "Vous avez changé les phrases : refaites d'abord la vidéo."); return; }
+  if (confirm("Publier cette vidéo sur votre Instagram (" + RX.etat.instagram.nom + ") ?")) rvAction("reseaux_video_publier", {}, this);
+};
+$("rvNouvelle").onclick = function () { RV.neuve = true; clearTimeout(RV.minuteur); $("rvLecteur").pause(); rvMontre("rvDepart"); rvDit("", ""); };
 // Instagram refuse les photos plus hautes que 4:5 ou plus larges que 1,91:1 : on ajoute des marges si besoin
 function rxImage(f) {
   return new Promise(function (ok, ko) {

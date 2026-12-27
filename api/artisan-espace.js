@@ -16,6 +16,7 @@ import { lireDevis, proposerPrix, appliquerPrix, exemples } from "./_apprendre-d
 import { lireEtude, chiffrer, FILIERES } from "./_etude-sol.js";
 import { MARCHES_ARTISANS, marchesPublics } from "./_marches-publics.js";
 import { RESEAUX_ARTISANS, etatReseaux, ouvrirLien, detacher, publierInstagram, accesReseaux, demanderAbonnement } from "./_reseaux.js";
+import { etatVideo, debuterVideo, creerVideo, publierVideo } from "./_reseaux-videos.js";
 
 // 20/12/2026 : code APE/NAF (retourné par recherche-entreprises.api.gouv.fr) → libellé de métier BTP, pour préremplir "Métiers" depuis le SIRET
 function libelleMetierDepuisApe(code) {
@@ -449,7 +450,11 @@ export default async function handler(req, res) {
       const reseau = ["instagram", "tiktok"].includes(b.reseau) ? b.reseau : null;
       if (b.action === "reseaux_etat") return res.json({ ok: true, ...(await etatReseaux(artisan)) });
       if (b.action === "reseaux_abonner") return res.json(await demanderAbonnement(artisan));
-      if (["reseaux_lien", "reseaux_publier"].includes(b.action) && !(await accesReseaux(artisan))) return res.status(402).json({ ok: false, code: "abonnement", erreur: "Option « Mes réseaux » : 39,90 € HT par mois." });
+      if ((["reseaux_lien", "reseaux_publier"].includes(b.action) || b.action.startsWith("reseaux_video_")) && !(await accesReseaux(artisan))) return res.status(402).json({ ok: false, code: "abonnement", erreur: "Option « Mes réseaux » : 39,90 € HT par mois." });
+      if (b.action === "reseaux_video_etat") return res.json(await etatVideo(artisan));
+      if (b.action === "reseaux_video_debut") return res.json(await debuterVideo(artisan));
+      if (b.action === "reseaux_video_creer") return res.json(await creerVideo(artisan, b));
+      if (b.action === "reseaux_video_publier") return res.json(await publierVideo(artisan, b));
       if (b.action === "reseaux_lien" && reseau) { await ouvrirLien(artisan, res); return res.json({ ok: true }); }
       if (b.action === "reseaux_detacher" && reseau) { await detacher(artisan, reseau); return res.json({ ok: true, ...(await etatReseaux(artisan)) }); }
       if (b.action === "reseaux_publier") return res.json(await publierInstagram(artisan, b.image, b.legende));

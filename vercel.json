@@ -153,6 +153,10 @@
     },
     "api/inscription.js": {
       "maxDuration": 60
+    },
+    "api/artisan-video.js": {
+      "maxDuration": 300,
+      "includeFiles": "{node_modules/ffmpeg-static/ffmpeg,api/_fonts/**}"
     }
   }
 }

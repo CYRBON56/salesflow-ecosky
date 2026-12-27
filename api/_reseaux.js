@@ -30,11 +30,16 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const connexion = async (id) => (await sb(`artisan_reseaux?artisan_id=eq.${id}&select=*`) || [])[0] || null;
 const METIERS = { maconnerie: "Maçonnerie", renovation: "Rénovation", terrassement: "Terrassement", chauffage: "Chauffage", menuiserie: "Menuiserie", isolation: "Isolation", paysage: "Paysagiste" };
 
+export function metierVille(artisan) {
+  return { ville: String(artisan.zone || "").replace(/\s*\(.*\)/, "").trim(),
+    metier: (artisan.metiers || []).slice(0, 2).map((m) => METIERS[m] || m).join(", ") || "Artisan du bâtiment" };
+}
+export async function rattacheInstagram(artisan) { const c = await connexion(artisan.id); return !!c?.ig_token && (!c.ig_expire_le || new Date(c.ig_expire_le) > new Date()); }
+
 export async function etatReseaux(artisan) {
   const c = await connexion(artisan.id);
   const posts = await sb(`artisan_reseaux_posts?artisan_id=eq.${artisan.id}&erreur=is.null&select=reseau,legende,lien,created_at&order=created_at.desc&limit=5`) || [];
-  const ville = String(artisan.zone || "").replace(/\s*\(.*\)/, "").trim();
-  const metiers = (artisan.metiers || []).slice(0, 2).map((m) => METIERS[m] || m).join(", ") || "Artisan du bâtiment";
+  const { metier: metiers, ville } = metierVille(artisan);
   const pseudo = `${artisan.entreprise} ${ville}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "").slice(0, 24).replace(/\.$/, "");
   const actif = (jeton, exp) => !!jeton && (!exp || new Date(exp) > new Date());
   return {
@@ -118,5 +123,36 @@ export async function publierInstagram(artisan, image, legende) {
   } finally {
     // La photo n'est utile que le temps de la publication
     await fetch(`${SB}/storage/v1/object/skyeco-pro-media/${chemin}`, { method: "DELETE", headers: H }).catch(() => {});
+  }
+}
+
+// Vidéo déjà habillée (lien temporaire) → Reel Instagram. Instagram met parfois plusieurs minutes à la traiter.
+export async function publierReel(artisan, url, legende) {
+  const c = await connexion(artisan.id);
+  if (!c?.ig_token) return { ok: false, erreur: "Rattachez d'abord votre compte Instagram." };
+  if (await nbEssais("reseaux_pub", artisan.id, 1440) >= 10) return { ok: false, erreur: "10 publications par jour maximum. Réessayez demain." };
+  await noterEssai("reseaux_pub", artisan.id);
+  const texte = String(legende || "").trim().slice(0, 2000);
+  const noter = (champs) => sb("artisan_reseaux_posts", { method: "POST", prefer: "return=minimal", body: JSON.stringify({ artisan_id: artisan.id, reseau: "instagram", legende: texte, ...champs }) }).catch((e) => console.error("reel historique:", e.message));
+  let pub;
+  try {
+    const jeton = await jetonInstagram(c);
+    const boite = await ig(`${c.ig_user_id}/media`, jeton, { media_type: "REELS", video_url: url, caption: texte, share_to_feed: "true" });
+    let etat = "";
+    for (let i = 0; i < 36 && etat !== "FINISHED"; i++) {
+      await pause(4000);
+      const e = await ig(`${boite.id}?fields=status_code,status`, jeton); etat = e.status_code;
+      if (etat === "ERROR" || etat === "EXPIRED") throw new Error("Instagram n'a pas accepté la vidéo" + (e.status ? ` (${e.status})` : ""));
+    }
+    if (etat !== "FINISHED") throw new Error("Instagram met trop de temps à traiter la vidéo. Rien n'a été publié, réessayez.");
+    pub = await ig(`${c.ig_user_id}/media_publish`, jeton, { creation_id: boite.id });
+    let lien = null;
+    try { lien = (await ig(`${pub.id}?fields=permalink`, jeton)).permalink || null; } catch { /* le lien est facultatif */ }
+    await noter({ media_id: pub.id, lien });
+    return { ok: true, lien };
+  } catch (e) {
+    console.error("publier reel:", artisan.slug, e.message);
+    await noter({ erreur: e.message.slice(0, 500) });
+    return { ok: false, erreur: "Publication impossible : " + e.message };
   }
 }
