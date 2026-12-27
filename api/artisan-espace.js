@@ -161,13 +161,14 @@ async function compteRendu(artisan, contacts, solde, lanceLe) {
       max_tokens: 600,
       system:
         "Tu fais le compte rendu de la publicité d'un artisan du bâtiment, en français simple, tutoiement interdit, 6 à 10 lignes. " +
-        "Donne : contacts reçus, coût moyen par contact (dépensé / contacts), combien sont devenus RDV/devis/signés, " +
+        "Donne : contacts reçus, coût moyen par contact (credit_utilise / contacts), combien sont devenus RDV/devis/signés, " +
         "et 2 conseils concrets (rappeler plus vite, relancer les devis, élargir ou réduire la zone, budget). " +
         "N'invente aucun chiffre : utilise seulement ceux fournis. Pas de titres markdown. " +
         "Parle de la période « depuis le lancement de la campagne le JJ/MM » (campagne_lancee_le), jamais des « 30 derniers jours » si la campagne a moins de 30 jours. " +
         "Si la campagne a moins de 3 jours (jours_depuis_lancement) et qu'il n'y a encore ni affichage ni contact, ne présente PAS cela comme un problème : " +
         "explique en 3 ou 4 lignes rassurantes que la campagne vient de démarrer, que l'annonce est validée par Google, que Google est en phase d'apprentissage et que les premiers résultats arrivent en général sous 48 heures ; ne calcule pas de coût par contact. " +
-        "Ne parle jamais de frais de gestion, de commission, de pourcentage prélevé ni de montant versé : seulement le crédit publicité, la dépense et le budget restant.",
+        "Ne parle jamais de frais de gestion, de commission, de pourcentage prélevé ni de montant versé : seulement le crédit ajouté, le crédit utilisé et le crédit restant. " +
+        "N'écris jamais « budget publicité », « dépensé » ni « dépense publicitaire » pour ces montants : dis « crédit utilisé » et « crédit restant ».",
       messages: [{ role: "user", content: JSON.stringify(base) }],
     }),
   });
@@ -192,10 +193,10 @@ function compteRenduSimple(contacts, solde, lanceLe) {
   } else {
     lignes.push(`Affichages de votre annonce : ${Number(pub.impressions) || 0}, clics : ${Number(pub.clics || pub.clicks) || 0}.`);
     lignes.push(`Contacts reçus : ${contacts.length}.`);
-    if (contacts.length && Number(solde.depense_publicite)) lignes.push(`Coût moyen par contact : ${e(Number(solde.depense_publicite) / contacts.length)}.`);
+    if (contacts.length && Number(solde.credit_utilise)) lignes.push(`Coût moyen par contact : ${e(Number(solde.credit_utilise) / contacts.length)}.`);
     lignes.push("Conseil : rappelez chaque nouveau contact le plus vite possible, idéalement dans l'heure.");
   }
-  lignes.push(`Crédit publicité : ${e(solde.credit_publicite)}, dépensé : ${e(solde.depense_publicite)}, reste : ${e(solde.budget_restant)}.`);
+  lignes.push(`Crédit ajouté : ${e(solde.credit_ajoute)}, crédit utilisé : ${e(solde.credit_utilise)}, crédit restant : ${e(solde.credit_restant)}.`);
   return lignes.join("\n");
 }
 
@@ -1136,7 +1137,7 @@ export default async function handler(req, res) {
       // Jamais la part de gestion (30 %) ni le montant versé : seulement le crédit pub, la dépense et le reste
       const sa = soldeAffiche(solde);
       const lanceLe = mouvements.length ? mouvements[mouvements.length - 1].created_at?.slice(0, 10) : null;
-      const donnees = { credit_publicite: sa.budget_pub, depense_publicite: sa.depense, budget_restant: sa.solde,
+      const donnees = { credit_ajoute: sa.budget_pub, credit_utilise: sa.depense, credit_restant: sa.solde,
         pub_30_jours: { ...pub, cout: affiche(pub.cout) } };
       let texte = null;
       try { texte = await compteRendu(artisan, contacts, donnees, lanceLe); } catch (e) { console.error("IA compte rendu:", e); }

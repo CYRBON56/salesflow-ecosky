@@ -328,7 +328,7 @@
   <!-- Solde -->
   <section id="vSolde" class="hidden">
     <div class="chiffres" style="margin-bottom:12px">
-      <div class="chiffre"><b id="kSolde">0 €</b><span>budget pub restant</span></div>
+      <div class="chiffre"><b id="kSolde">0 €</b><span>crédit restant</span></div>
       <div class="chiffre"><b id="kCout">–</b><span>coût moyen par contact</span></div>
     </div>
     <div class="card">
@@ -337,7 +337,7 @@
         <div class="chiffre" style="background:#f7f6f2"><b id="kVues">0</b><span>affichages</span></div>
         <div class="chiffre" style="background:#f7f6f2"><b id="kClics">0</b><span>clics</span></div>
         <div class="chiffre" style="background:#f7f6f2"><b id="kAppels">0</b><span>appels depuis l'annonce</span></div>
-        <div class="chiffre" style="background:#f7f6f2"><b id="kDep">0 €</b><span>dépensé</span></div>
+        <div class="chiffre" style="background:#f7f6f2"><b id="kDep">0 €</b><span>crédit utilisé</span></div>
       </div>
     </div>
     <div class="card">
@@ -364,7 +364,7 @@
     </div>
     <div class="card" style="border:2px solid #f5b301">
       <h2>⏱️ Pas le temps de tout remplir ?</h2>
-      <p class="detail" style="margin-bottom:10px">Vous pouvez approvisionner votre budget tout de suite et compléter votre fiche plus tard, ou nous demander un rendez-vous pour la remplir ensemble au téléphone.</p>
+      <p class="detail" style="margin-bottom:10px">Vous pouvez approvisionner votre crédit tout de suite et compléter votre fiche plus tard, ou nous demander un rendez-vous pour la remplir ensemble au téléphone.</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <button class="sec" type="button" id="btnApproDirect">💶 Approvisionner directement</button>
         <button class="sec" type="button" id="btnDemanderRdv">📞 Demander un RDV avec Skyeco</button>
@@ -484,7 +484,7 @@
     <p>Votre espace est prêt. Une fois vos annonces en ligne, vous recevez vos <b>premiers contacts sous 48h</b> environ.</p>
     <p>Il reste <b>2 étapes</b> avant la mise en ligne :</p>
     <p><b>1. Complétez votre fiche</b> (dans Réglages) : SIRET, métiers, zone de travail, rayon d'intervention, et les mots-clés à ajouter ou exclure pour vos annonces. Pensez aussi à envoyer vos photos de chantiers et votre logo : c'est ce qui rend votre vitrine convaincante.</p>
-    <p><b>2. Approvisionnez votre budget pub.</b> Dès réception de votre paiement, on met vos annonces en ligne (sous 24h).</p>
+    <p><b>2. Approvisionnez votre crédit.</b> Dès réception de votre paiement, on met vos annonces en ligne (sous 24h).</p>
     <p>📞 <b>Pensez à rappeler vos nouveaux contacts dès leur arrivée</b> : c'est souvent ce qui fait la différence pour décrocher le chantier.</p>
   </div>
   <button class="big" type="button" id="bienvenueOk">Compléter ma fiche</button>
@@ -517,7 +517,7 @@
     <p><b>3. Vous recevez chaque contact</b><br>Par SMS et ici, dans l'onglet Contacts : nom, téléphone, commune, projet. Vous rappelez, vous faites votre devis.</p>
     <p><b>On assure le suivi avec vous (compris)</b><br>Chaque contact est noté chaud, tiède ou froid : vous savez qui appeler en premier. Après l'appel, indiquez le résultat dans sa fiche. Resté sans réponse au bout de 3 jours ? L'appli lui demande par SMS si son projet est toujours d'actualité. S'il dit oui, il choisit quand être rappelé et vous êtes prévenu. S'il dit non, il reçoit votre carte de visite. Et si vous oubliez un contact, l'appli vous le rappelle.</p>
     <p><b>4. Vous gardez la main</b><br>Vous choisissez votre budget, vous modifiez vos annonces, vous mettez en pause ou arrêtez quand vous voulez. Vous voyez vos concurrents et un compte rendu régulier.</p>
-    <p><b>5. Combien de contacts ?</b><br>À titre indicatif, avec un budget de 150 €, on compte en moyenne entre 5 et 8 demandes de contact. C'est une moyenne, pas une garantie : ça dépend de votre métier, de votre secteur et de la saison.</p>
+    <p><b>5. Combien de contacts ?</b><br>À titre indicatif, pour 150 € HT de crédit, on compte en moyenne entre 5 et 8 demandes de contact. C'est une moyenne, pas une garantie : ça dépend de votre métier, de votre secteur et de la saison.</p>
     <p><b>6. Vos devis</b><br>Devis avec votre logo, envoyés par SMS et mail, signés au doigt par le client. Offerts pendant 30 jours, puis 19,90 € HT par mois.</p>
     <p><b>7. L'assistant (option)</b><br>Devis dictés à la voix, secrétaire au téléphone, mails, relances : 89 € HT par mois au total, devis compris.</p>
     <p><b>Une question ?</b> Appelez Cyrille au <a href="tel:+33645688394">06 45 68 83 94</a>.</p>
@@ -911,8 +911,8 @@ function afficher() {
   $("kDep").textContent = euro(p.cout);
   $("kCout").textContent = d.contacts.length && s.depense ? euro(s.depense / d.contacts.length) : "–";
   $("historique").innerHTML = d.mouvements.length ? d.mouvements.map(function (m) {
-    var lib = m.type === "approvisionnement" ? "Crédit publicité"
-      : m.type === "depense_pub" ? "Dépense pub" + (m.libelle ? " – " + esc(m.libelle) : "") : "Ajustement" + (m.libelle ? " – " + esc(m.libelle) : "");
+    var lib = m.type === "approvisionnement" ? "Crédit ajouté"
+      : m.type === "depense_pub" ? "Crédit utilisé" + (m.libelle ? " – " + esc(m.libelle) : "") : "Ajustement" + (m.libelle ? " – " + esc(m.libelle) : "");
     var val = m.type === "depense_pub" ? "−" + euro(m.montant) : "+" + euro(m.type === "approvisionnement" ? m.part_pub : m.montant);
     return '<div class="ligne"><span>' + lib + '<div class="detail">' + new Date(m.created_at).toLocaleDateString("fr-FR") + '</div></span><b>' + val + '</b></div>';
   }).join("") : '<div class="vide">Aucun mouvement pour le moment.</div>';

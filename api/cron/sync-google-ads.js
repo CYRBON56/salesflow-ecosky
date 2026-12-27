@@ -207,7 +207,7 @@ export default async function handler(req, res) {
           ligne.action = `${coupe.length ? ligne.action : "budget épuisé"} ; ATTENTION : pubs Google NON vérifiées, à couper à la main si elles tournent`;
         }
         if (coupe.length && a.telephone) {
-          await sendSms(telInter(a.telephone), `Votre budget publicité est presque épuisé : vos annonces sont en pause. Réapprovisionnez depuis votre espace pour recevoir de nouveaux contacts.`);
+          await sendSms(telInter(a.telephone), `Votre crédit est presque épuisé : vos annonces sont en pause. Réapprovisionnez depuis votre espace pour recevoir de nouveaux contacts.`);
         }
       } else {
         const relance = await relancerSiPauseBudget(a, google);
@@ -225,7 +225,7 @@ export default async function handler(req, res) {
         }
         // Solde bas : un seul SMS, le matin
         if (solde.solde < budgetJour * 3 && matin && !a.alerte_bas_le && a.telephone) {
-          await sendSms(telInter(a.telephone), `Il vous reste ${affiche(solde.solde).toFixed(0)} € de budget publicité, soit environ 3 jours. Pensez à réapprovisionner.`);
+          await sendSms(telInter(a.telephone), `Il vous reste ${affiche(solde.solde).toFixed(0)} € de crédit, soit environ 3 jours. Pensez à réapprovisionner.`);
           await majArtisan({ alerte_bas_le: jourISO(new Date()) });
           ligne.action = (ligne.action ? ligne.action + " ; " : "") + "SMS solde bas envoyé";
         }
