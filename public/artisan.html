@@ -464,19 +464,19 @@
   <h2 id="rxoTitre">📱 On s'occupe de vos réseaux</h2>
   <div style="background:#fff8dc;border-radius:10px;padding:12px;margin:10px 0"><b style="font-size:22px">39,90 € HT / mois</b><div class="detail">47,88 € TTC. Instagram et TikTok compris.</div></div>
   <div style="font-size:15px;line-height:1.5;max-height:52vh;overflow:auto">
-    <p style="margin-bottom:8px">Vous filmez votre chantier avec votre téléphone et vous envoyez la vidéo ici. Ensuite, tout est automatique :</p>
+    <p style="margin-bottom:8px">Vous filmez votre chantier avec votre téléphone et vous envoyez la vidéo ici. On s'occupe du reste :</p>
     <ul style="padding-left:20px;margin-bottom:12px">
-      <li style="margin-bottom:7px"><b>On habille votre vidéo</b> : une phrase d'accroche au début, votre métier et votre ville, puis votre nom et votre téléphone à la fin.</li>
+      <li style="margin-bottom:7px"><b>On habille votre vidéo</b> : une phrase d'accroche, votre métier et votre ville. Sur Instagram, votre nom et votre téléphone à la fin.</li>
       <li style="margin-bottom:7px"><b>On la met au bon format</b> pour Instagram et TikTok.</li>
       <li style="margin-bottom:7px"><b>On écrit le texte</b> qui l'accompagne, avec les communes où vous travaillez.</li>
-      <li style="margin-bottom:7px"><b>On la publie</b> sur vos deux comptes.</li>
+      <li style="margin-bottom:7px"><b>On la publie</b> automatiquement sur Instagram. Sur TikTok, vous confirmez d'un appui : c'est leur règle.</li>
       <li><b>Vous gardez l'historique</b> de vos publications ici.</li>
     </ul>
     <p class="detail">Vos comptes restent à vous, vous les détachez quand vous voulez. La publicité payante n'est pas comprise, et le nombre de vues n'est pas garanti.</p>
   </div>
+  <div id="rxoMsg" role="status" aria-live="polite" style="margin-top:8px"></div>
   <button class="big" type="button" id="rxoOk" style="margin-top:12px">Je m'abonne : 39,90 € HT / mois</button>
   <button class="sec big" type="button" id="rxoNon" style="margin-top:8px">Plus tard</button>
-  <div id="rxoMsg" role="status" aria-live="polite" style="margin-top:8px"></div>
 </dialog>
 <dialog id="dlgAide" style="width:min(96vw,560px)">
   <h2>Comment ça marche ?</h2>
@@ -714,15 +714,16 @@ async function rxLier(reseau, b) {
 // L'option est payante : on montre le prix et le service avant de rattacher un compte
 function rxOffre(reseau) {
   var a = RX.etat.abonnement, ok = $("rxoOk"); RX.offre = reseau;
-  ok.disabled = false; ok.textContent = a.test ? "Continuer (espace de test, sans paiement)" : "Je m'abonne : 39,90 € HT / mois";
+  rxoFait(false); ok.disabled = false; ok.textContent = a.test ? "Continuer (espace de test, sans paiement)" : "Je m'abonne : 39,90 € HT / mois";
   $("rxoMsg").className = "detail"; $("rxoMsg").textContent = !a.test && a.demande ? "Votre demande est déjà enregistrée. Vous pourrez rattacher vos comptes dès réception du paiement." : "";
   $("dlgReseaux").showModal();
 }
+function rxoFait(fait) { $("rxoOk").style.display = fait ? "none" : ""; $("rxoNon").textContent = fait ? "Fermer" : "Plus tard"; }
 $("rxoNon").onclick = function () { $("dlgReseaux").close(); };
 $("rxoOk").onclick = async function () {
   if (RX.etat.abonnement.test) { $("dlgReseaux").close(); rxLier(RX.offre, this); return; }
   this.disabled = true; var j; try { j = await api("reseaux_abonner"); } catch (x) { j = {}; }
-  $("rxoMsg").className = j.ok ? "ok" : "err"; if (!j.ok) this.disabled = false; else RX.etat.abonnement.demande = true;
+  $("rxoMsg").className = j.ok ? "ok" : "err"; if (!j.ok) this.disabled = false; else { RX.etat.abonnement.demande = true; rxoFait(true); }
   $("rxoMsg").innerHTML = !j.ok ? esc(j.erreur || "Demande non envoyée, réessayez.") : j.lien ? 'Dernière étape : <a target="_blank" rel="noopener" href="' + esc(j.lien) + '">payer 47,88 € TTC</a>. Vous pourrez rattacher vos comptes dès réception du paiement.' : "Demande envoyée : nous vous envoyons le lien de paiement. Vous pourrez ensuite rattacher vos comptes.";
 };
 $("vReseaux").addEventListener("click", async function (e) {
