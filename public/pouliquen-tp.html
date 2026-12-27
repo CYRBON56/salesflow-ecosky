@@ -104,6 +104,25 @@
   form button{background:var(--jaune);border:0;padding:16px;border-radius:6px;font-weight:700;font-size:17px;cursor:pointer}
   form button:hover{background:var(--jaune-f)}
   form button[disabled]{opacity:.6;cursor:wait}
+  #form-devis button{font-family:inherit}
+  #form-devis .rgpd{font-size:12.5px;color:var(--doux);line-height:1.45}
+  .etape{border:0;display:grid;gap:14px;min-width:0}
+  .etape[hidden],.retour[hidden]{display:none}
+  .etape legend{font-family:Archivo,Inter,sans-serif;font-weight:700;font-size:22px;line-height:1.2;margin-bottom:14px}
+  .etape legend em{display:block;font:500 14px Inter,sans-serif;color:var(--doux);margin-top:4px}
+  .avance{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--doux)}
+  .barre{height:6px;border-radius:3px;background:#e6e3db;overflow:hidden}
+  .barre i{display:block;height:100%;width:33.4%;background:var(--jaune);transition:width .25s}
+  .q{font-size:14px;font-weight:600;margin-bottom:-6px}
+  .choix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  form .choix button{background:#fff;border:1.5px solid #cfd2d6;color:var(--texte);text-align:left;padding:14px 12px;font-size:16px;line-height:1.25;min-height:48px}
+  form .choix button b,form .choix button small{display:block}
+  form .choix button small{font-weight:400;font-size:13px;color:var(--doux);margin-top:3px}
+  form .choix button:hover,form .choix button.on{background:#fff8e1;border-color:var(--jaune-f)}
+  form .choix.petits button{text-align:center;font-weight:600;font-size:15px;padding:12px 8px}
+  form .choix button:focus-visible,form .retour:focus-visible{outline:3px solid var(--jaune-f);outline-offset:2px}
+  form .retour{background:none;color:var(--doux);font-size:15px;font-weight:600;padding:10px;min-height:44px}
+  form .retour:hover{background:none;color:var(--noir)}
   .rgpd{font-size:12px;color:var(--doux)}
   .msg{padding:14px;border-radius:6px;font-weight:600;display:none}
   .msg.ok{display:block;background:#e7f6e9;color:#1d6b2a}
@@ -174,30 +193,46 @@
         <div>🌐 <a href="https://pouliquen-travaux-publics-22.fr" target="_blank" rel="noopener">Découvrir notre site internet</a></div>
       </div>
     </div>
+    <!-- 27/12/2026 : formulaire en 3 étapes (besoin → projet → coordonnées à la fin) -->
     <form id="form-devis" novalidate>
-      <div class="ligne">
+      <div class="avance"><div class="barre"><i id="barre"></i></div><span id="etapeTxt" aria-live="polite">Étape 1 sur 3</span></div>
+      <input type="hidden" name="travaux">
+      <fieldset class="etape" data-e="1">
+        <legend>De quoi avez-vous besoin&nbsp;?</legend>
+        <div class="choix" data-champ="travaux">
+          <button type="button" data-v="Assainissement individuel"><b>Assainissement individuel</b><small>Fosse, micro-station, mise aux normes</small></button>
+          <button type="button" data-v="Assainissement collectif (raccordement)"><b>Raccordement</b><small>Tout-à-l'égout</small></button>
+          <button type="button" data-v="Drainage"><b>Drainage</b><small>Humidité, eau qui stagne</small></button>
+          <button type="button" data-v="Terrassement"><b>Terrassement</b><small>Terrain, tranchée, accès</small></button>
+          <button type="button" data-v="Terre végétale criblée (livraison)"><b>Terre végétale</b><small>Criblée, livrée ou enlevée</small></button>
+          <button type="button" data-v="Autre"><b>Autre chose</b><small>Vous nous expliquez</small></button>
+        </div>
+      </fieldset>
+      <fieldset class="etape" data-e="2" hidden>
+        <legend>Votre projet<em id="rappelTravaux"></em></legend>
+        <label>Commune du chantier *<input name="commune" autocomplete="address-level2"></label>
+        <div class="q" id="qDelai">C'est pour quand&nbsp;?</div>
+        <div class="choix petits" data-champ="delai" role="group" aria-labelledby="qDelai">
+          <button type="button" data-v="Dès que possible">Dès que possible</button>
+          <button type="button" data-v="D'ici 3 mois">D'ici 3 mois</button>
+          <button type="button" data-v="Plus tard">Plus tard</button>
+          <button type="button" data-v="Je me renseigne">Je me renseigne</button>
+        </div>
+        <input type="hidden" name="delai">
+        <label>Un détail à ajouter&nbsp;? (facultatif)<textarea name="message" placeholder="Ex. : maison de 1980, environ 20 m de tranchée…"></textarea></label>
+        <button type="button" class="suite" id="versCoord">Continuer</button>
+      </fieldset>
+      <fieldset class="etape" data-e="3" hidden>
+        <legend>Où vous rappeler&nbsp;?</legend>
         <label>Nom *<input name="nom" required autocomplete="name"></label>
         <label>Téléphone *<input name="telephone" type="tel" required autocomplete="tel"></label>
-      </div>
-      <div class="ligne">
         <label>E-mail (facultatif)<input name="email" type="email" autocomplete="email"></label>
-        <label>Commune du chantier<input name="commune"></label>
-      </div>
-      <label>Type de travaux
-        <select name="travaux">
-          <option>Terrassement</option>
-          <option>Assainissement individuel</option>
-          <option>Assainissement collectif (raccordement)</option>
-          <option>Drainage</option>
-          <option>Terre végétale criblée (livraison)</option>
-          <option>Autre</option>
-        </select>
-      </label>
-      <label>Votre projet (facultatif)<textarea name="message" placeholder="Ex. : raccordement au tout-à-l'égout, maison de 1980, environ 20 m de tranchée…"></textarea></label>
+        <button type="submit" class="suite">Être rappelé pour mon devis gratuit</button>
+        <p class="rgpd">Vos coordonnées servent uniquement à répondre à votre demande de devis. Elles ne sont ni revendues ni utilisées pour de la publicité.</p>
+      </fieldset>
       <input class="piege" name="site_web" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <button type="submit">Envoyer ma demande</button>
       <div class="msg" id="msg" role="status"></div>
-      <p class="rgpd">Vos coordonnées servent uniquement à répondre à votre demande de devis. Elles ne sont ni revendues ni utilisées pour de la publicité.</p>
+      <button type="button" class="retour" id="retour" hidden>‹ Étape précédente</button>
     </form>
   </div>
 </section>
@@ -345,14 +380,40 @@ document.querySelectorAll('[data-carousel]').forEach(function (c) {
   c.addEventListener('pointerdown', function () { clearInterval(auto); });
 });
 
+// 27/12/2026 : formulaire en 3 étapes
+var FD = document.getElementById('form-devis'), etapeEnCours = 1;
+function erreur(t) { var m = document.getElementById('msg'); m.className = t ? 'msg err' : 'msg'; m.textContent = t || ''; }
+function etape(n) {
+  etapeEnCours = n; erreur('');
+  FD.querySelectorAll('.etape').forEach(function (e) { e.hidden = +e.dataset.e !== n; });
+  document.getElementById('barre').style.width = (n * 33.4) + '%';
+  document.getElementById('etapeTxt').textContent = 'Étape ' + n + ' sur 3';
+  document.getElementById('retour').hidden = n === 1;
+  document.getElementById('rappelTravaux').textContent = FD.elements.travaux.value;
+}
+function choisir(b) {
+  var c = b.closest('.choix'); FD.elements[c.dataset.champ].value = b.dataset.v;
+  c.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+}
+FD.addEventListener('input', function () { erreur(''); });
+function haut() { if (FD.getBoundingClientRect().top < 62) FD.scrollIntoView({ block: 'start' }); }
+FD.querySelectorAll('.choix button').forEach(function (b) {
+  b.addEventListener('click', function () { choisir(b); if (b.parentNode.dataset.champ === 'travaux') { etape(2); haut(); } });
+});
+function versCoord() {
+  if (!FD.elements.commune.value.trim()) { erreur('Merci d’indiquer la commune du chantier.'); FD.elements.commune.focus(); return; }
+  etape(3); haut(); FD.elements.nom.focus({ preventScroll: true });
+}
+document.getElementById('versCoord').onclick = versCoord;
+document.getElementById('retour').onclick = function () { etape(etapeEnCours - 1); haut(); };
+
 // Préselection du type de travaux selon l'annonce (?t=assainissement, drainage, terrassement…)
 (function () {
   var t = new URLSearchParams(location.search).get('t'); if (!t) return;
   // 19/12/2026 : « terre-vegetale » doit retrouver « Terre végétale » (tirets, accents)
   var norm = function (x) { return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[-_]/g, ' '); };
-  var sel = document.querySelector('#form-devis select[name="travaux"]'); if (!sel) return;
-  var o = [].find.call(sel.options, function (o) { return norm(o.text).indexOf(norm(t)) >= 0; });
-  if (o) sel.value = o.text;
+  var o = [].find.call(document.querySelectorAll('#form-devis [data-champ="travaux"] button'), function (o) { return norm(o.dataset.v).indexOf(norm(t)) >= 0; });
+  if (o) { choisir(o); etape(2); }
   // 26/12/2026 : le grand titre reprend ce que la personne a cherché sur Google
   var T = { terrassement: 'Terrassement autour de Plérin : votre devis gratuit', raccordement: 'Raccordement au tout-à-l’égout : votre devis gratuit',
     assainissement: 'Fosse septique, micro-station, mise aux normes : votre devis gratuit', drainage: 'Drainage de maison et de terrain : votre devis gratuit' };
@@ -375,14 +436,19 @@ function evt(type) {
 }
 evt('visite');
 document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href^="tel:"]')) evt('appel'); });
-['nom', 'telephone'].forEach(function (n) { document.querySelector('#form-devis [name="' + n + '"]').addEventListener('focus', function () { evt('formulaire'); }, { once: true }); });
+// 27/12/2026 : « formulaire commencé » = premier choix ou première saisie (avant : clic dans nom ou téléphone)
+['click', 'input'].forEach(function (n) { FD.addEventListener(n, function (e) { if (e.target.closest('button,input,textarea')) evt('formulaire'); }); });
 
 document.getElementById('form-devis').addEventListener('submit', async function (e) {
   e.preventDefault();
-  var f = e.target, msg = document.getElementById('msg'), btn = f.querySelector('button');
+  if (etapeEnCours === 2) return versCoord(); // touche Entrée
+  if (etapeEnCours !== 3) return;
+  var f = e.target, msg = document.getElementById('msg'), btn = f.querySelector('button[type="submit"]');
   var data = Object.fromEntries(new FormData(f));
   // 17/12/2026 : la demande arrive dans l'espace artisan de Pouliquen (+ mail et SMS), comme la page de pub
   var qs = new URLSearchParams(location.search);
+  if (data.delai) data.message = 'Délai : ' + data.delai + (data.message.trim() ? '\n' + data.message.trim() : '');
+  delete data.delai;
   data.artisan = 'pouliquen'; data.consentement = true; data.source = qs.get('utm_source') || 'vitrine';
   if (!data.nom.trim() || !data.telephone.trim()) {
     msg.className = 'msg err'; msg.textContent = 'Merci d’indiquer au moins votre nom et votre téléphone.'; return;
@@ -395,14 +461,16 @@ document.getElementById('form-devis').addEventListener('submit', async function 
     var r = await fetch('/api/lead-artisan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
     var j = await r.json();
     if (!j.ok) throw new Error(j.erreur || 'Erreur');
-    f.reset();
+    f.reset(); f.elements.travaux.value = f.elements.delai.value = '';
+    f.querySelectorAll('.choix button').forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+    f.querySelectorAll('.etape,.avance,#retour').forEach(function (x) { x.hidden = true; x.style.display = 'none'; });
     msg.className = 'msg ok'; msg.textContent = 'Merci ! Votre demande est bien partie, nous vous rappelons rapidement.';
     evt('demande');
     if (window.conversionDevis) conversionDevis();
   } catch (err) {
     msg.className = 'msg err'; msg.textContent = 'L’envoi n’a pas fonctionné. Appelez-nous au 06 98 07 65 43.';
   }
-  btn.disabled = false; btn.textContent = 'Envoyer ma demande';
+  btn.disabled = false; btn.textContent = 'Être rappelé pour mon devis gratuit';
 });
 
 // La barre du bas s'efface quand le formulaire est à l'écran, pour ne pas gêner la saisie
