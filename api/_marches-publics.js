@@ -11,8 +11,8 @@ export const MOTS_METIER = {
   toiture: ["couverture", "toiture", "charpente", "zinguerie", "etancheite"],
   plomberie: ["plomberie", "sanitaire"],
   chauffage: ["chauffage", "chaufferie", "pompe a chaleur", "pompes a chaleur", "climatisation", "ventilation", "genie climatique", "cvc"],
-  electricite: ["electricite", "courants forts", "courants faibles", "eclairage public"],
-  enr: ["photovoltaique", "solaire"],
+  electricite: ["electricite", "courants forts", "courants faibles", "eclairage public", "infrastructures? de recharge", "bornes? de recharge"],
+  enr: ["photovolta", "panneaux? solaire", "centrale solaire", "solaire thermique"],
   peinture: ["peinture", "revetements muraux", "ravalement"],
   carrelage: ["carrelage", "faience", "revetements? de sols?"],
   isolation: ["isolation", "platrerie", "cloison", "faux.plafond", "plaquiste"],
@@ -20,7 +20,7 @@ export const MOTS_METIER = {
   paysage: ["espaces verts", "paysag", "plantation", "elagage"],
   portails: ["portail", "cloture", "serrurerie", "metallerie"],
 };
-MOTS_METIER.renovation = [...new Set(["renovation d", "rehabilitation d", ...["maconnerie", "isolation", "peinture", "carrelage", "menuiserie"].flatMap((m) => MOTS_METIER[m])])];
+MOTS_METIER.renovation = [...new Set(["(renovation|rehabilitation|restructuration)\\b.{0,30}\\b(batiment|ecole|logement|maison|patrimoine immobilier|salle|mairie|gymnase|sanitaire|groupe scolaire)", "tous corps d.etat", ...["maconnerie", "isolation", "peinture", "carrelage", "menuiserie"].flatMap((m) => MOTS_METIER[m])])];
 
 // Réglages particuliers
 const PARTICULIERS = { "les-cigales-tp": { sans: /non collectif|assainissement individuel/i } };
@@ -35,6 +35,8 @@ export function departementDe(artisan) {
   const dep = cp.startsWith("97") ? cp.slice(0, 3) : cp.startsWith("20") ? (Number(cp) >= 20200 ? "2B" : "2A") : cp.slice(0, 2);
   return NOMS[dep] ? dep : null;
 }
+// Le BOAMP écrit les départements 01 à 09 sans le zéro (vérifié le 28/12/2026 : « 6 », pas « 06 »), et la Corse 20A / 20B
+export const codeBoamp = (dep) => dep.replace(/^0/, "").replace(/^2([AB])$/, "20$1");
 export function reglagesMarches(artisan) {
   const dep = departementDe(artisan), cles = clesArtisan(artisan.metiers);
   return { dep, nom: dep ? NOMS[dep] : null, cles, mots: [...new Set(cles.flatMap((c) => MOTS_METIER[c] || MOTS_METIER.renovation))], ...PARTICULIERS[artisan.slug] };
@@ -84,7 +86,7 @@ export async function marchesPublics(artisan) {
   const bruts = [];
   for (let page = 0; page < 3; page++) { // 100 avis par page ; 300 suffisent pour les gros départements
     const lot = await boamp({
-      where: `code_departement="${conf.dep}" and type_marche="TRAVAUX" and nature="APPEL_OFFRE" and datelimitereponse >= date'${auj}'`,
+      where: `code_departement="${codeBoamp(conf.dep)}" and type_marche="TRAVAUX" and nature="APPEL_OFFRE" and datelimitereponse >= date'${auj}'`,
       select: CHAMPS, order_by: "datelimitereponse asc, idweb asc", limit: "100", offset: String(page * 100),
     });
     bruts.push(...lot);
