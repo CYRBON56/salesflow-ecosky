@@ -14,7 +14,7 @@ import { ajouterMotsCles, pauserMotsCles, horairesDiffusion } from "./_google-ad
 import { GRILLES, grillePourMetier } from "./_prix-metiers.js";
 import { lireDevis, proposerPrix, appliquerPrix, exemples } from "./_apprendre-devis.js";
 import { lireEtude, chiffrer, FILIERES } from "./_etude-sol.js";
-import { MARCHES_ARTISANS, marchesPublics } from "./_marches-publics.js";
+import { reglagesMarches, marchesPublics } from "./_marches-publics.js";
 import { RESEAUX_ARTISANS, etatReseaux, ouvrirLien, detacher, publierInstagram, accesReseaux, demanderAbonnement } from "./_reseaux.js";
 import { etatVideo, debuterVideo, creerVideo, publierVideo } from "./_reseaux-videos.js";
 
@@ -438,10 +438,10 @@ export default async function handler(req, res) {
       return { contacts: contacts || [], mouvements: mouvements || [], pub, devis: devis || [] };
     };
 
-    // 26/12/2026 : marchés publics ouverts (BOAMP), pour les artisans activés dans _marches-publics.js
+    // 26/12/2026 : marchés publics ouverts (BOAMP), selon le métier et le département de l'artisan
     if (b.action === "marches") {
-      if (!MARCHES_ARTISANS[artisan.slug]) return res.status(403).json({ ok: false, erreur: "Non disponible" });
-      try { return res.json({ ok: true, ...(await marchesPublics(artisan.slug)) }); }
+      if (!reglagesMarches(artisan).dep) return res.json({ ok: false, erreur: "Ajoutez votre adresse avec le code postal dans l'onglet Réglages : l'appli affichera les marchés publics de votre département." });
+      try { return res.json({ ok: true, ...(await marchesPublics(artisan)) }); }
       catch (e) { console.error("marches:", e.message); return res.status(502).json({ ok: false, erreur: "Le site des marchés publics ne répond pas. Réessayez plus tard." }); }
     }
 
@@ -1148,7 +1148,7 @@ export default async function handler(req, res) {
     infos.kbis_recu = !!kbis_path; // 19/12/2026 : Kbis demandé à l'activation de l'assistant
     infos.avis = artisan.avis_google && artisan.avis_google.trouve && artisan.avis_google.nb > 0 ? { note: artisan.avis_google.note, nb: artisan.avis_google.nb, url: artisan.avis_google.url } : null;
     infos.vitrine = { textes: (vitrine && vitrine.textes) || null, site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
-    infos.marches = MARCHES_ARTISANS[artisan.slug]?.nom || null;
+    infos.marches = reglagesMarches(artisan).nom || "votre département";
     infos.budget_en_credit = budgetEnCredit(artisan);
     infos.reseaux = RESEAUX_ARTISANS.includes(artisan.slug);
     infos.a_un_logo = !!logo;
