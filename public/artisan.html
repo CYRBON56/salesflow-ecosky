@@ -342,6 +342,13 @@
     </div>
     <div class="card">
       <h2>Approvisionner</h2>
+      <!-- 29/12/2026 : offre de démarrage, visible tant que l'artisan n'a jamais payé -->
+      <div id="offreDemarrage" class="hidden" style="border:2px solid #f5b301;border-radius:12px;padding:14px;margin-bottom:14px">
+        <b style="font-size:19px">Pour essayer : 75 € HT</b>
+        <p class="detail" style="margin:6px 0 10px">Vous mettez 75 € HT (90 € TTC). S'il faut plus, Skyeco complète, jusqu'à 75 € HT. On s'arrête à 5 contacts, ou quand les 150 € HT sont dépensés. Une seule fois par entreprise. Offre soumise au résultat de l'audit et à notre accord.</p>
+        <button class="big" type="button" id="btnDemarrage">Démarrer pour 90 € TTC</button>
+        <div id="msgDemarrage"></div>
+      </div>
       <div id="choixMontants" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px"></div>
       <p class="detail" style="margin:-4px 0 10px">À titre indicatif, 150 € HT amènent en moyenne 5 à 8 demandes de devis (ce n'est pas une garantie). Ou choisissez un autre montant, à partir de 100 € HT :</p>
       <label>Montant HT (€)<input id="montant" type="number" min="100" step="10" value="150"></label>
@@ -1223,6 +1230,7 @@ function marquerChoix() {
   document.querySelectorAll("[data-montant]").forEach(function (b) { b.style.boxShadow = b.dataset.montant === String(Number($("montant").value)) ? "inset 0 0 0 3px #16181b" : "none"; });
 }
 function afficherChoix() {
+  $("offreDemarrage").classList.toggle("hidden", !(S.data && S.data.artisan && S.data.artisan.offre_demarrage));
   var liens = (S.data && S.data.artisan && S.data.artisan.liens_paiement) || {};
   var montants = Object.keys(liens).map(Number).sort(function (a, b) { return a - b; });
   if (!montants.length) montants = [100, 150, 300]; // 17/12/2026 : choix proposés par défaut
@@ -1242,6 +1250,15 @@ $("btnAppro").onclick = async function () {
   var suite = j.premiere_demande ? " Dès réception, on met vos annonces en ligne (sous 24h) : vous recevrez vos premiers contacts sous 48h après la mise en ligne. Pensez à les rappeler vite dès leur arrivée !" : "";
   if (j.lien) { window.open(j.lien, "_blank"); $("msgAppro").className = "ok"; $("msgAppro").textContent = "Page de paiement ouverte. Votre solde sera crédité dès réception." + suite; }
   else { $("msgAppro").className = "ok"; $("msgAppro").textContent = "Demande envoyée : nous vous envoyons votre lien de paiement pour ce montant (ou nos coordonnées pour un virement)." + suite; }
+};
+$("btnDemarrage").onclick = async function () {
+  var b = this, m = $("msgDemarrage"); b.disabled = true; m.className = ""; m.textContent = "Ouverture du paiement…";
+  var j; try { j = await api("approvisionner", { montant: S.data.artisan.offre_demarrage }); } catch (e) { j = {}; }
+  b.disabled = false; m.className = j.ok && j.lien ? "ok" : "err";
+  if (!j.ok || !j.lien) { m.textContent = j.erreur || "Impossible pour le moment, réessayez."; return; }
+  window.open(j.lien, "_blank");
+  m.textContent = "Page de paiement ouverte. Indiquez le même e-mail que dans votre application. Votre crédit s'affiche ici dans les 15 minutes après le paiement. ";
+  var l = document.createElement("a"); l.href = j.lien; l.target = "_blank"; l.rel = "noopener"; l.textContent = "Elle ne s'est pas ouverte ? Touchez ici."; m.appendChild(l);
 };
 // 20/12/2026 : SIRET facultatif, mais il préremplit métier + adresse + TVA via l'API officielle recherche-entreprises.api.gouv.fr
 $("rSiret").addEventListener("blur", async function () {
