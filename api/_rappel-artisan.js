@@ -4,6 +4,7 @@
 // Règles : contact reçu depuis 3 h à 14 jours, dans la zone, 3 rappels maximum par contact.
 import { sb, telInter, envoyerMail, esc } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
+import { jourParis } from "./_suivi-appels.js";
 import { BASE, prenomDe, telLisible } from "./_relance-artisan.js";
 
 const HEURE = 3600000;
@@ -15,10 +16,17 @@ export const sansAccentRare = (s) => String(s || "").replace(/[’‘]/g, "'").r
 
 const urgent = (c) => (/possible|urgent/i.test(`${c.qualif_delai || ""} ${/Délai : .*/.exec(c.message || "")?.[0] || ""}`) ? 1 : 0);
 
+export function rappelDu(c, maintenant = Date.now()) {
+  if (!c.rappel_prevu_le || ["signé", "perdu"].includes(c.statut) || c.rappel_prevu_le > jourParis(new Date(maintenant))) return false;
+  return !c.rappel_artisan_le || jourParis(new Date(c.rappel_artisan_le)) < c.rappel_prevu_le;
+}
+
 export function aRappeler(contacts, artisan, maintenant = Date.now()) {
   const rayon = Number(artisan.rayon_km) || 50;
   return contacts.filter((c) => {
     const age = maintenant - new Date(c.created_at).getTime();
+    // 29/12/2026 : date de rappel choisie par l'artisan après un appel (un seul message par date)
+    if (rappelDu(c, maintenant)) return String(c.telephone || "").replace(/\D/g, "").length >= 9;
     if (c.statut !== "nouveau" || c.relance_reponse === "non") return false;
     if (String(c.telephone || "").replace(/\D/g, "").length < 9) return false;
     if (age < 3 * HEURE || age > 14 * 24 * HEURE) return false;

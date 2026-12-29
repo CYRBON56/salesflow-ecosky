@@ -1,6 +1,7 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
 import { noteContact } from "./_note-contact.js";
+import { suiviAppel, journal } from "./_suivi-appels.js";
 import { ipDe, nbEssais, noterEssai, hashCode, hacherCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches, budgetPubJour, budgetEnCredit, OFFRE_DEMARRAGE } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
@@ -471,11 +472,20 @@ export default async function handler(req, res) {
       return res.json({ ok: true });
     }
 
+    // 29/12/2026 : suivi des appels (appel lancé, résultat, note, date de rappel)
+    if (["appel_lance", "appel_annuler", "appel_noter"].includes(b.action)) {
+      const r = await suiviAppel(artisan, b);
+      return res.status(r.code).json(r.corps);
+    }
+
     if (b.action === "statut") {
       if (!STATUTS.includes(b.statut)) return res.status(400).json({ ok: false });
+      const avant = (await sb(`artisan_contacts?id=eq.${encodeURIComponent(b.contact_id)}&artisan_id=eq.${id}&select=id,statut`))?.[0];
+      if (!avant) return res.status(404).json({ ok: false });
       await sb(`artisan_contacts?id=eq.${encodeURIComponent(b.contact_id)}&artisan_id=eq.${id}`, {
-        method: "PATCH", body: JSON.stringify({ statut: b.statut }), prefer: "return=minimal",
+        method: "PATCH", body: JSON.stringify({ statut: b.statut, ...(["signé", "perdu"].includes(b.statut) ? { rappel_prevu_le: null } : {}) }), prefer: "return=minimal",
       });
+      if (avant.statut !== b.statut) await journal(artisan, avant.id, "statut", `Statut changé : ${b.statut}`).catch((e) => console.error("journal statut:", e.message));
       return res.json({ ok: true });
     }
 
@@ -560,7 +570,7 @@ export default async function handler(req, res) {
       const cid = encodeURIComponent(b.contact_id || "");
       const [c, messages, devis] = await Promise.all([
         sb(`artisan_contacts?id=eq.${cid}&artisan_id=eq.${id}&select=*`),
-        sb(`artisan_messages?contact_id=eq.${cid}&artisan_id=eq.${id}&order=created_at.desc&limit=50&select=*`),
+        sb(`artisan_messages?contact_id=eq.${cid}&artisan_id=eq.${id}&order=created_at.desc&limit=200&select=*`),
         sb(`artisan_devis?contact_id=eq.${cid}&artisan_id=eq.${id}&order=created_at.desc&select=${DEVIS_CHAMPS}`),
       ]);
       if (!c?.[0]) return res.status(404).json({ ok: false });

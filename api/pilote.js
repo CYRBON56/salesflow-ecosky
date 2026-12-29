@@ -51,7 +51,7 @@ export default async function handler(req, res) {
     if (b.action === "sms") { // échanges hors invitations : SMS reçus et SMS partis vers les clients des artisans
       const [recus, auto] = await Promise.all([
         sb("sms_entrants?select=recu_at,de,message&order=recu_at.desc&limit=30"),
-        sb("artisan_messages?select=created_at,type,texte,ok,artisans_clients(entreprise)&order=created_at.desc&limit=30").catch(() => sb("artisan_messages?select=created_at,type,texte,ok&order=created_at.desc&limit=30")),
+        sb("artisan_messages?type=not.in.(appel_lance,appel,note,statut)&select=created_at,type,texte,ok,artisans_clients(entreprise)&order=created_at.desc&limit=30").catch(() => sb("artisan_messages?type=not.in.(appel_lance,appel,note,statut)&select=created_at,type,texte,ok&order=created_at.desc&limit=30")),
       ]);
       return res.json({ ok: true, recus: recus || [], auto: (auto || []).map((x) => ({ le: x.created_at, texte: x.texte, ok: x.ok, entreprise: x.artisans_clients?.entreprise || "" })) });
     }

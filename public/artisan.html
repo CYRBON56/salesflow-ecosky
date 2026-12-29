@@ -282,15 +282,16 @@
       <dl class="info" id="fInfos" style="margin-top:12px"></dl>
       <div id="fMessage" class="msg"></div>
       <div class="actions" style="grid-template-columns:repeat(3,1fr)">
-        <a class="btn" id="fAppeler">📞 Appeler</a>
+        <a class="btn" id="fAppeler" data-appel>📞 Appeler</a>
         <button id="fSms">💬 SMS</button>
         <button id="fRdv">📅 RDV</button>
       </div>
+      <button class="big sec" id="fNoter" style="margin-top:8px">📝 Noter un appel ou une remarque</button>
       <button class="big" id="fDevis" style="margin-top:8px">📄 Faire un devis à signer</button>
       <label style="margin-top:12px">Où en est ce client ?<select id="fStatut"></select></label>
     </div>
     <div class="card"><h2>Devis</h2><div id="fDevisListe"></div></div>
-    <div class="card"><h2>Messages envoyés</h2><div id="fMessages"></div></div>
+    <div class="card"><h2>Tout ce qui a été fait</h2><div id="fMessages"></div></div>
   </section>
 
   <!-- Nouveau devis -->
@@ -532,7 +533,7 @@
     <p><b>1. Votre site vitrine</b><br>Nous créons votre site avec votre nom, votre métier et votre ville. Les clients y trouvent vos prestations et vous demandent un devis. <a href="#" id="lienVitrine" target="_blank" rel="noopener">Voir mon site</a></p>
     <p><b>2. On vous amène des clients</b><br>Vos annonces Google, Facebook et Instagram sont déjà écrites dans l'appli (onglet Annonce) : relisez-les et modifiez tout ce que vous voulez. Rien n'est publié tant que vous ne lancez pas votre publicité. Zone de départ : 30 km autour de chez vous, que vous pouvez passer à 50, 60, 70 km ou plus dans Réglages. Les personnes intéressées arrivent sur votre site et remplissent la demande de devis.</p>
     <p><b>3. Vous recevez chaque contact</b><br>Par SMS et ici, dans l'onglet Contacts : nom, téléphone, commune, projet. Vous rappelez, vous faites votre devis.</p>
-    <p><b>On assure le suivi avec vous (compris)</b><br>Chaque contact est noté chaud, tiède ou froid : vous savez qui appeler en premier. Après l'appel, indiquez le résultat dans sa fiche. Resté sans réponse au bout de 3 jours ? L'appli lui demande par SMS si son projet est toujours d'actualité. S'il dit oui, il choisit quand être rappelé et vous êtes prévenu. S'il dit non, il reçoit votre carte de visite. Et si vous oubliez un contact, l'appli vous le rappelle.</p>
+    <p><b>On assure le suivi avec vous (compris)</b><br>Chaque contact est noté chaud, tiède ou froid : vous savez qui appeler en premier. Touchez « Appeler » dans l'appli : après l'appel, elle vous demande le résultat, avec une petite note et une date de rappel si besoin. Tout est gardé dans la fiche du client. Resté sans réponse au bout de 3 jours ? L'appli lui demande par SMS si son projet est toujours d'actualité. S'il dit oui, il choisit quand être rappelé et vous êtes prévenu. S'il dit non, il reçoit votre carte de visite. Et si vous oubliez un contact, l'appli vous le rappelle.</p>
     <p><b>4. Vous gardez la main</b><br>Vous choisissez votre budget, vous modifiez vos annonces, vous mettez en pause ou arrêtez quand vous voulez. Vous voyez vos concurrents et un compte rendu régulier.</p>
     <p><b>5. Combien de contacts ?</b><br>À titre indicatif, pour 150 € HT de crédit, on compte en moyenne entre 5 et 8 demandes de contact. C'est une moyenne, pas une garantie : ça dépend de votre métier, de votre secteur et de la saison.</p>
     <p><b>6. Vos devis</b><br>Devis avec votre logo, envoyés par SMS et mail, signés au doigt par le client. Offerts pendant 30 jours, puis 19,90 € HT par mois.</p>
@@ -619,6 +620,19 @@
   <div style="display:flex;gap:8px"><button id="metaEnregistrer" class="big">Enregistrer</button><button class="sec big" id="metaAnnuler" type="button">Annuler</button></div>
   <div id="metaMsg" style="white-space:pre-wrap"></div>
 </dialog>
+<!-- 29/12/2026 : résultat de l'appel -->
+<dialog id="dlgAppel" style="width:min(96vw,460px)" aria-labelledby="apTitre">
+  <h2 id="apTitre">Comment s'est passé l'appel ?</h2>
+  <p class="detail" id="apNom" style="margin-bottom:10px;font-size:15px"></p>
+  <div id="apChoix" role="group" aria-labelledby="apTitre" style="display:grid;gap:8px;margin-bottom:12px"></div>
+  <label id="apRappelBloc" class="hidden">🔔 Rappeler quand ?<select id="apQuand"><option value="0">Pas de rappel prévu</option><option value="1">Demain</option><option value="2">Dans 2 jours</option><option value="7">Dans 1 semaine</option><option value="30">Dans 1 mois</option><option value="90">Dans 3 mois</option><option value="date">Choisir une date</option></select></label>
+  <label id="apDateBloc" class="hidden">Date du rappel<input type="date" id="apDate"></label>
+  <label>Petite note (facultatif)<textarea id="apNote" maxlength="1000" style="min-height:70px" placeholder="Ex. : veut un devis pour 20 m², préfère le soir"></textarea></label>
+  <button class="big" id="apEnregistrer">Enregistrer</button>
+  <button class="sec big" id="apPlusTard" style="margin-top:8px">Plus tard</button>
+  <button class="sec big hidden" id="apAnnuler" style="margin-top:8px">Je n'ai finalement pas appelé</button>
+  <div id="apErr" class="err" role="alert"></div>
+</dialog>
 <dialog id="dlgSms">
   <h2>SMS à <span id="smsNom"></span></h2>
   <label>Message<textarea id="smsTexte"></textarea></label>
@@ -696,7 +710,7 @@ async function connexion() {
     $("btnMesArtisans").classList.toggle("hidden", !memo("artisan_admin"));
     var rx = !!j.artisan.reseaux; $("navReseaux").hidden = !rx; $("nav").style.gridTemplateColumns = rx ? "repeat(7,1fr)" : "";
     voir(rx && RX.retour ? "vReseaux" : "vContacts");
-    if (j.artisan.premiere_connexion) $("dlgBienvenue").showModal();
+    if (j.artisan.premiere_connexion) $("dlgBienvenue").showModal(); else appelEnAttente();
   } catch (e) {
     $("errConnexion").textContent = e.message === "401" ? "Identifiant, numéro ou code incorrect." : /Trop d'essais/.test(e.message) ? e.message : "Connexion impossible, réessayez.";
   }
@@ -932,20 +946,20 @@ function afficher() {
   $("btnMarches").classList.toggle("hidden", !a.marches);
   // Contacts
   $("kNb").textContent = d.contacts.length;
-  $("kNouveaux").textContent = d.contacts.filter(function (c) { return c.statut === "nouveau"; }).length;
+  $("kNouveaux").textContent = d.contacts.filter(function (c) { return c.statut === "nouveau" || rappelDu(c); }).length;
   $("listeContacts").innerHTML = d.contacts.length ? aRappelerDabord(d.contacts).map(function (c) {
     var tel = esc(c.telephone || "");
     var nbDevis = (d.devis || []).filter(function (x) { return x.contact_id === c.id; }).length;
     return '<div class="card contact">' +
       '<div class="haut" data-fiche="' + c.id + '"><div><div class="nom">' + esc(c.nom) + ' <span style="color:var(--g);font-size:14px">›</span></div>' +
-      '<div class="meta">' + esc(c.travaux || "") + (c.commune ? " · " + esc(c.commune) : "") + distanceTxt(c, a) + '</div>' + noteTxt(c) +
+      '<div class="meta">' + esc(c.travaux || "") + (c.commune ? " · " + esc(c.commune) : "") + distanceTxt(c, a) + '</div>' + noteTxt(c) + dernierAppelTxt(c) +
       (c.qualif_repondu_at ? '<div class="detail" style="color:var(--ok);font-weight:600">✅ Projet précisé par le client' + (c.qualif_delai ? " · " + esc(c.qualif_delai) : "") + '</div>'
         : c.qualif_envoye_at ? '<div class="detail">💬 SMS « précisez votre projet » envoyé, en attente de réponse</div>' : "") +
       '<div class="detail">' + new Date(c.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + '</div></div>' +
       '<span class="badge ' + esc(c.statut) + '">' + esc(c.statut) + '</span></div>' +
       (c.message ? '<div class="msg">' + esc(c.message) + '</div>' : "") +
       '<div class="actions">' +
-      '<a class="btn" href="tel:' + tel + '">📞 Appeler</a>' +
+      '<a class="btn" data-appel="' + c.id + '" href="tel:' + tel + '">📞 Appeler</a>' +
       '<button data-sms="' + c.id + '">💬 SMS</button>' +
       '<button data-devis="' + c.id + '">📄 Devis' + (nbDevis ? " (" + nbDevis + ")" : "") + '</button>' +
       '<button data-fiche="' + c.id + '">👁️ Fiche</button>' +
@@ -989,6 +1003,29 @@ async function ouvrirFiche(id) {
     if (j.ok) remplirFiche(j.contact, j.messages, j.devis);
   } catch (e) {}
 }
+// 29/12/2026 : résultats d'appel possibles, avec le délai de rappel proposé (en jours)
+var APPELS = { rdv: ["📅 Rendez-vous pris", 0], interesse: ["👍 Intéressé, à rappeler", 2], plus_tard: ["⏳ Intéressé, mais pas tout de suite", 30], absent: ["📵 Pas de réponse", 1], non: ["❌ Pas intéressé ou faux numéro", 0] };
+function jourPlus(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function jourTxt(s) { return new Date(s + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); }
+function rappelDu(c) { return !!c.rappel_prevu_le && ["signé", "perdu"].indexOf(c.statut) < 0 && c.rappel_prevu_le <= jourPlus(0); }
+function dernierAppelTxt(c) {
+  var h = c.dernier_appel && APPELS[c.dernier_appel] ? '<div class="detail">Appelé le ' + DATE(c.dernier_appel_le) + ' : <b>' + APPELS[c.dernier_appel][0] + '</b></div>' : "";
+  if (c.rappel_prevu_le && ["signé", "perdu"].indexOf(c.statut) < 0) h += '<div class="detail" style="font-weight:700;color:' + (rappelDu(c) ? "#b42318" : "inherit") + '">🔔 ' + (c.rappel_prevu_le === jourPlus(0) ? "À rappeler aujourd'hui" : c.rappel_prevu_le < jourPlus(0) ? "À rappeler, prévu " + jourTxt(c.rappel_prevu_le) : "À rappeler " + jourTxt(c.rappel_prevu_le)) + '</div>';
+  return h;
+}
+// Historique complet d'un client, du plus récent au plus ancien
+function histoire(c, messages, devis) {
+  var CR = { matin: "le matin", midi: "le midi", soir: "en fin de journée", tous: "n'importe quand" };
+  var T = { sms: "💬 SMS envoyé par vous", sms_auto: "🤖 SMS automatique", devis: "📄 Devis envoyé par SMS", appel: "📞 Appel", appel_lance: "📞 Appel lancé", note: "📝 Note", statut: "🔁 Suivi" };
+  var l = messages.map(function (m) { return [m.created_at, (T[m.type] || "💬 Message") + (m.ok === false ? " · ⚠️ non envoyé" : ""), m.type === "appel_lance" ? "Résultat pas encore noté" : m.texte]; });
+  l.push([c.created_at, "🙋 " + (c.source === "ajout manuel" ? "Client ajouté par vous" : "Demande reçue"), c.source === "ajout manuel" ? "" : (c.source || "annonce Google")]);
+  if (c.qualif_repondu_at) l.push([c.qualif_repondu_at, "✅ Le client a précisé son projet", [(c.qualif_choix || []).join(", "), c.qualif_delai].filter(Boolean).join(" · ")]);
+  if (c.relance_repondu_at) l.push([c.relance_repondu_at, c.relance_reponse === "oui" ? "✅ Le client a répondu : toujours d'actualité" : "❌ Le client a répondu : plus d'actualité", c.relance_creneau && CR[c.relance_creneau] ? "Préfère être appelé " + CR[c.relance_creneau] : ""]);
+  devis.forEach(function (d) { if (d.signe_le) l.push([d.signe_le, "✍️ Devis " + d.numero + " signé", euro(d.total_ttc) + " TTC"]); });
+  return l.filter(function (x) { return x[0]; }).sort(function (a, b) { return new Date(b[0]) - new Date(a[0]); }).map(function (x) {
+    return '<div class="ligne" style="display:block"><div class="detail">' + DATE(x[0]) + '</div><b>' + esc(x[1]) + '</b>' + (x[2] ? '<div class="msg" style="margin-top:2px;overflow-wrap:anywhere">' + esc(x[2]) + '</div>' : "") + '</div>';
+  }).join("");
+}
 // 22/12/2026 : note chaud / tiède / froid (calculée par l'appli), et nouveaux contacts à rappeler en premier
 var NOTES = { "chaud": "🔥 Chaud", "tiède": "🌤️ Tiède", "froid": "❄️ Froid" };
 function noteTxt(c) {
@@ -997,7 +1034,7 @@ function noteTxt(c) {
     (c.note.raisons.length ? '<div class="detail">' + esc(c.note.raisons.join(" · ")) + '</div>' : "");
 }
 function aRappelerDabord(liste) {
-  var rang = function (c) { return c.statut !== "nouveau" ? 9 : !c.note ? 2 : { "chaud": 0, "tiède": 1, "froid": 3 }[c.note.niveau]; };
+  var rang = function (c) { return rappelDu(c) ? -1 : c.statut !== "nouveau" ? 9 : !c.note ? 2 : { "chaud": 0, "tiède": 1, "froid": 3 }[c.note.niveau]; };
   return liste.map(function (c, i) { return [rang(c), i, c]; }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1]; }).map(function (x) { return x[2]; });
 }
 // 19/12/2026 : distance artisan → prospect (rouge si hors de la zone de diffusion)
@@ -1011,11 +1048,12 @@ function remplirFiche(c, messages, devis) {
   $("fNom").textContent = c.nom || "";
   $("fBadge").textContent = c.statut || ""; $("fBadge").className = "badge " + (c.statut || "");
   var lignes = [
-    ["Téléphone", c.telephone ? '<a href="tel:' + esc(c.telephone) + '">' + esc(c.telephone) + '</a>' : ""],
+    ["Téléphone", c.telephone ? '<a data-appel="' + c.id + '" href="tel:' + esc(c.telephone) + '">' + esc(c.telephone) + '</a>' : ""],
     ["E-mail", c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ""],
     ["Adresse", esc(c.adresse || "")],
     ["Commune", esc(c.commune || "")],
     ["Intérêt", noteTxt(c)],
+    ["Dernier appel", dernierAppelTxt(c)],
     ["Distance", c.distance_km >= 0 ? c.distance_km + " km de chez vous (à vol d'oiseau)" : ""],
     ["Travaux", esc(c.travaux || "")],
     ["Délai", esc(c.qualif_delai || "")],
@@ -1027,7 +1065,7 @@ function remplirFiche(c, messages, devis) {
   ].filter(function (l) { return l[1]; });
   $("fInfos").innerHTML = lignes.map(function (l) { return "<dt>" + l[0] + "</dt><dd>" + l[1] + "</dd>"; }).join("");
   $("fMessage").innerHTML = c.message ? "<b>Sa demande :</b>\n" + esc(c.message) : "";
-  $("fAppeler").href = "tel:" + (c.telephone || "");
+  $("fAppeler").href = "tel:" + (c.telephone || ""); $("fAppeler").dataset.appel = c.id;
   $("fStatut").innerHTML = (S.data.statuts || []).map(function (s) { return "<option" + (s === c.statut ? " selected" : "") + ">" + s + "</option>"; }).join("");
   if (devis === null) { $("fDevisListe").innerHTML = '<div class="detail">Chargement…</div>'; $("fMessages").innerHTML = ""; return; }
   $("fDevisListe").innerHTML = devis.length ? devis.map(function (d) {
@@ -1036,9 +1074,7 @@ function remplirFiche(c, messages, devis) {
       '<span style="display:flex;gap:6px"><a class="btn" style="padding:8px 10px;font-size:14px" target="_blank" href="/api/devis-artisan?t=' + d.token + '&pdf=1">PDF</a>' +
       (d.statut !== "signé" ? '<button class="sec" style="padding:8px 10px;font-size:14px" data-renvoyer="' + d.id + '">Envoyer</button>' : "") + '</span></div>';
   }).join("") : '<div class="detail">Aucun devis pour ce client.</div>';
-  $("fMessages").innerHTML = messages.length ? messages.map(function (m) {
-    return '<div class="ligne" style="display:block"><div class="detail">' + DATE(m.created_at) + (m.type === "devis" ? " · devis" : " · SMS") + (m.ok === false ? " · ⚠️ non envoyé" : "") + '</div><div class="msg" style="margin-top:2px">' + esc(m.texte) + '</div></div>';
-  }).join("") : '<div class="detail">Aucun message envoyé.</div>';
+  $("fMessages").innerHTML = histoire(c, messages, devis);
 }
 function ouvrirSms(c, rdv) {
   S.smsContact = c; $("smsNom").textContent = c.nom;
@@ -1243,6 +1279,58 @@ $("btnConnexion").onclick = connexion;
 $("btnMarches").onclick = function () { voir("vMarches"); };
 $("marchesRetour").onclick = function () { voir("vContacts"); };
 $("ficheRetour").onclick = function () { voir("vContacts"); };
+// ---------- Suivi des appels (29/12/2026) ----------
+var AP = { c: null, res: null, lance: false };
+$("apChoix").innerHTML = Object.keys(APPELS).map(function (k) { return '<button type="button" class="sec" data-ap="' + k + '" aria-pressed="false" style="text-align:left;font-size:16px;border:2px solid transparent">' + APPELS[k][0] + '</button>'; }).join("");
+function memoAppel(v) { try { if (v === undefined) return JSON.parse(localStorage.getItem("appel_en_cours") || "null"); if (v) localStorage.setItem("appel_en_cours", JSON.stringify(v)); else localStorage.removeItem("appel_en_cours"); } catch (e) { return null; } }
+function choixAppel(k) {
+  AP.res = k; $("apErr").textContent = "";
+  document.querySelectorAll("[data-ap]").forEach(function (b) { var on = b.dataset.ap === k; b.setAttribute("aria-pressed", on); b.style.background = on ? "var(--j)" : ""; b.style.borderColor = on ? "var(--n)" : "transparent"; });
+  $("apRappelBloc").classList.toggle("hidden", !k || k === "non");
+  $("apQuand").value = k ? String(APPELS[k][1]) : "0"; $("apDateBloc").classList.add("hidden");
+}
+function ouvrirAppel(c, lance) {
+  if ($("dlgAppel").open) return;
+  AP.c = c; AP.lance = lance; choixAppel(null); $("apNote").value = ""; $("apDate").value = ""; $("apDate").min = jourPlus(0);
+  $("apNom").textContent = (c.nom || "") + (c.commune ? ", " + c.commune : "");
+  $("apTitre").textContent = lance ? "Comment s'est passé l'appel ?" : "Noter un appel ou une remarque";
+  $("apPlusTard").textContent = lance ? "Plus tard" : "Annuler"; $("apAnnuler").classList.toggle("hidden", !lance);
+  $("dlgAppel").showModal();
+}
+function appelEnAttente() { // l'appli a été fermée pendant l'appel : on repose la question au retour
+  var m = memoAppel(); if (!m || m.slug !== S.slug) return;
+  if (Date.now() - m.le > 3 * 3600000) { memoAppel(null); return; }
+  var c = S.data.contacts.find(function (x) { return x.id === m.id; }); if (c) ouvrirAppel(c, true);
+}
+document.addEventListener("click", function (e) {
+  var a = e.target.closest("a[data-appel]"); if (!a) return;
+  var c = S.data.contacts.find(function (x) { return x.id === a.dataset.appel; }) || S.fiche; if (!c || !c.telephone) return;
+  memoAppel({ slug: S.slug, id: c.id, le: Date.now() });
+  fetch("/api/artisan-espace", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: S.slug, code: S.code, action: "appel_lance", contact_id: c.id }) }).catch(function () {});
+  setTimeout(function () { ouvrirAppel(c, true); }, 600);
+});
+$("apChoix").onclick = function (e) { var b = e.target.closest("[data-ap]"); if (b) choixAppel(b.dataset.ap === AP.res ? null : b.dataset.ap); };
+$("apQuand").onchange = function () { $("apDateBloc").classList.toggle("hidden", this.value !== "date"); };
+$("fNoter").onclick = function () { ouvrirAppel(S.fiche, false); };
+$("apPlusTard").onclick = function () { memoAppel(null); $("dlgAppel").close(); };
+$("dlgAppel").addEventListener("cancel", function () { memoAppel(null); });
+$("apAnnuler").onclick = async function () {
+  this.disabled = true; try { await api("appel_annuler", { contact_id: AP.c.id }); } catch (e) {} this.disabled = false;
+  memoAppel(null); $("dlgAppel").close(); if (!$("vFiche").classList.contains("hidden")) ouvrirFiche(S.ficheId);
+};
+$("apEnregistrer").onclick = async function () {
+  var q = $("apQuand").value, note = $("apNote").value.trim();
+  if (!AP.res && !note) { $("apErr").textContent = "Choisissez une réponse ou écrivez une note."; return; }
+  if (AP.res && AP.res !== "non" && q === "date" && !$("apDate").value) { $("apErr").textContent = "Choisissez la date du rappel."; return; }
+  var rappel = !AP.res || AP.res === "non" || q === "0" ? "" : q === "date" ? $("apDate").value : jourPlus(Number(q));
+  this.disabled = true; $("apErr").textContent = ""; var j;
+  try { j = await api("appel_noter", { contact_id: AP.c.id, resultat: AP.res || "", note: note, rappel: rappel }); } catch (e) { j = { ok: false }; }
+  this.disabled = false;
+  if (!j.ok) { $("apErr").textContent = j.erreur || "Pas enregistré. Vérifiez votre connexion et réessayez."; return; }
+  if (AP.res) memoAppel(null);
+  Object.assign(AP.c, j.maj || {}); var c = S.data.contacts.find(function (x) { return x.id === AP.c.id; }); if (c) Object.assign(c, j.maj || {});
+  $("dlgAppel").close(); afficher(); if (!$("vFiche").classList.contains("hidden")) ouvrirFiche(S.ficheId);
+};
 $("devisRetour").onclick = function () { ouvrirFiche(S.ficheId); };
 $("fSms").onclick = function () { ouvrirSms(S.fiche, false); };
 $("fRdv").onclick = function () { ouvrirSms(S.fiche, true); };

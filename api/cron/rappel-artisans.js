@@ -2,6 +2,7 @@
 // Rappelle à chaque artisan client les contacts qu'il n'a pas encore appelés (voir _rappel-artisan.js).
 // ?essai=1 : montre le nombre de contacts sans rien envoyer.
 import { sb } from "../_artisan-lib.js";
+import { jourParis } from "../_suivi-appels.js";
 import { aRappeler, rappelerArtisan } from "../_rappel-artisan.js";
 
 const FERIES = ["01/01", "01/05", "08/05", "14/07", "15/08", "01/11", "11/11", "25/12"];
@@ -17,7 +18,7 @@ export default async function handler(req, res) {
   const faits = [];
   for (const a of artisans) {
     try {
-      const contacts = await sb(`artisan_contacts?artisan_id=eq.${a.id}&statut=eq.nouveau&select=id,nom,telephone,commune,travaux,message,statut,distance_km,created_at,qualif_delai,relance_reponse,rappel_artisan_le,rappel_artisan_nb&limit=200`) || [];
+      const contacts = await sb(`artisan_contacts?artisan_id=eq.${a.id}&or=(statut.eq.nouveau,rappel_prevu_le.lte.${jourParis()})&select=rappel_prevu_le,id,nom,telephone,commune,travaux,message,statut,distance_km,created_at,qualif_delai,relance_reponse,rappel_artisan_le,rappel_artisan_nb&limit=200`) || [];
       const liste = aRappeler(contacts, a);
       if (!liste.length) continue;
       faits.push({ artisan: a.slug, contacts: liste.length, par: essai ? null : await rappelerArtisan(a, liste) });
