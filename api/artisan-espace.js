@@ -1109,9 +1109,9 @@ export default async function handler(req, res) {
       // 29/12/2026 : offre de démarrage à 75 € HT, réservée au premier paiement
       const demarrage = Number(b.montant) === OFFRE_DEMARRAGE.ht;
       if (demarrage && (await sb(`artisan_mouvements?artisan_id=eq.${id}&type=eq.approvisionnement&select=id&limit=1`) || []).length)
-        return res.status(400).json({ ok: false, erreur: "L'offre de démarrage à 75 € HT est réservée au premier paiement. Le minimum est maintenant de 100 € HT (120 € TTC)." });
+        return res.status(400).json({ ok: false, erreur: "L'offre de démarrage à 75 € HT est réservée au premier paiement. Le minimum est maintenant de 150 € HT (180 € TTC)." });
       if (demarrage) await noterEssai("offre_demarrage", id); // sert à rattacher le paiement à cet artisan
-      if (!demarrage && !(Number(b.montant) >= 100)) return res.status(400).json({ ok: false, erreur: "Le minimum est de 100 € HT (120 € TTC)." });
+      if (!demarrage && !(Number(b.montant) >= 150)) return res.status(400).json({ ok: false, erreur: "Le minimum est de 150 € HT (180 € TTC)." });
       const premiereDemande = !artisan.premier_appro_demande_le;
       await envoyerMail({
         to: EMAIL_RMS,
