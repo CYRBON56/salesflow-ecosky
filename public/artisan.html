@@ -18,6 +18,7 @@
   header b{color:var(--j)}
   header small{display:block;color:#b8bbbf;font-size:13px}
   header .hLigne{display:flex;align-items:center;gap:12px}
+  header #btnMonSite{margin-left:auto;flex:none;background:var(--j);color:#16181b;font-weight:700;font-size:15px;text-decoration:none;padding:11px 14px;border-radius:22px;white-space:nowrap}
   header #logoEnt{height:44px;width:auto;max-width:90px;object-fit:contain;display:block}
   main{max-width:760px;margin:0 auto;padding:16px 14px 96px}
   .card{background:var(--b);border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
@@ -91,7 +92,7 @@
 </head>
 <body>
 <div id="fond"></div>
-<header><div class="hLigne"><img id="logoEnt" alt="" hidden><div><div>Mon espace <b>contacts</b></div><small id="sousTitre">Connexion</small></div></div></header>
+<header><div class="hLigne"><img id="logoEnt" alt="" hidden><div><div>Mon espace <b>contacts</b></div><small id="sousTitre">Connexion</small></div><a id="btnMonSite" class="hidden" href="#" target="_blank" rel="noopener">🌐 Mon site</a></div></header>
 
 <main>
   <div id="installer"><span>📲 Installez l'appli sur votre téléphone</span><button id="btnInstaller" type="button">Installer</button></div>
@@ -520,7 +521,7 @@
 <dialog id="dlgAide" style="width:min(96vw,560px)">
   <h2>Comment ça marche ?</h2>
   <div style="font-size:15px;line-height:1.55;max-height:70vh;overflow:auto">
-    <p><b>1. Votre site vitrine</b><br>Nous créons votre site avec votre nom, votre métier et votre ville. Les clients y trouvent vos prestations et vous demandent un devis. <a href="#" id="lienVitrine">Voir mon site</a></p>
+    <p><b>1. Votre site vitrine</b><br>Nous créons votre site avec votre nom, votre métier et votre ville. Les clients y trouvent vos prestations et vous demandent un devis. <a href="#" id="lienVitrine" target="_blank" rel="noopener">Voir mon site</a></p>
     <p><b>2. On vous amène des clients</b><br>Vos annonces Google, Facebook et Instagram sont déjà écrites dans l'appli (onglet Annonce) : relisez-les et modifiez tout ce que vous voulez. Rien n'est publié tant que vous ne lancez pas votre publicité. Zone de départ : 30 km autour de chez vous, que vous pouvez passer à 50, 60, 70 km ou plus dans Réglages. Les personnes intéressées arrivent sur votre site et remplissent la demande de devis.</p>
     <p><b>3. Vous recevez chaque contact</b><br>Par SMS et ici, dans l'onglet Contacts : nom, téléphone, commune, projet. Vous rappelez, vous faites votre devis.</p>
     <p><b>On assure le suivi avec vous (compris)</b><br>Chaque contact est noté chaud, tiède ou froid : vous savez qui appeler en premier. Après l'appel, indiquez le résultat dans sa fiche. Resté sans réponse au bout de 3 jours ? L'appli lui demande par SMS si son projet est toujours d'actualité. S'il dit oui, il choisit quand être rappelé et vous êtes prévenu. S'il dit non, il reçoit votre carte de visite. Et si vous oubliez un contact, l'appli vous le rappelle.</p>
@@ -635,6 +636,7 @@ async function api(action, extra) {
 }
 
 function deconnexion() {
+  $("btnMonSite").classList.add("hidden");
   memo("artisan_code", "");
   $("vConnexion").classList.remove("hidden");
   VUES.concat(["nav"]).forEach(function (id) { $(id).classList.add("hidden"); });
@@ -1361,9 +1363,12 @@ $("btnSansFond").onclick = async function () {
 };
 
 // ---------- Site vitrine (17/12/2026) ----------
+// 29/12/2026 : sans « www », le site est hors de l'appli installée : il s'ouvre dans le navigateur
+function adresseVitrine() { return "https://skyeco.fr/vitrine.html?s=" + encodeURIComponent(S.slug || ""); }
 function majVitrine(v) {
   v = v || {}; S.vitrine = v;
-  $("lienVitrine2").href = "/vitrine.html?s=" + encodeURIComponent(S.slug || "") + "&retour=app";
+  $("lienVitrine2").href = $("btnMonSite").href = adresseVitrine();
+  $("btnMonSite").classList.toggle("hidden", !S.slug);
   $("vSite").value = v.site || "";
   var av = S.data && S.data.artisan && S.data.artisan.avis;
   $("noteGoogle").innerHTML = av && av.note ? "⭐ Votre note Google : <b>" + String(av.note).replace(".", ",") + "</b> (" + av.nb + " avis)" + (av.note >= 4 ? ", affichée sur votre site." : ". Elle s'affichera sur votre site à partir de 4 sur 5.") + " Mise à jour chaque mois." : "Votre note Google s'affichera ici et sur votre site dès que votre fiche Google aura des avis.";
@@ -1526,7 +1531,7 @@ $("btnNouveauDevis").onclick = function () { var id = $("devisClient").value; if
 $("btnAboDevis").onclick = function () { sAbonner(); };
 
 // ---------- Aide « Comment ça marche ? » ----------
-$("btnAide").onclick = function () { $("lienVitrine").href = "/vitrine.html?s=" + encodeURIComponent(S.slug) + "&retour=app"; $("dlgAide").showModal(); };
+$("btnAide").onclick = function () { $("lienVitrine").href = adresseVitrine(); $("dlgAide").showModal(); };
 $("aideFermer").onclick = function () { $("dlgAide").close(); };
 $("bienvenueOk").onclick = function () { $("dlgBienvenue").close(); voir("vReglages"); };
 
@@ -2019,7 +2024,7 @@ function afficherAtelier(outil, r, reste) {
     var env = async function (t, ok) {
       $("atPublier").disabled = $("atOrigine").disabled = true;
       try { var j = await api("vitrine_textes", t);
-        $("atMsg").innerHTML = j.ok ? '<p class="ok">' + ok + ' <a href="' + $("lienVitrine2").href + '">Voir mon site</a></p>' : '<p class="err">' + esc(j.erreur || "Enregistrement impossible.") + '</p>';
+        $("atMsg").innerHTML = j.ok ? '<p class="ok">' + ok + ' <a href="' + $("lienVitrine2").href + '" target="_blank" rel="noopener">Voir mon site</a></p>' : '<p class="err">' + esc(j.erreur || "Enregistrement impossible.") + '</p>';
         if (j.ok && S.vitrine) S.vitrine.textes = j.textes;
       } catch (e) { $("atMsg").innerHTML = '<p class="err">Enregistrement impossible, réessayez.</p>'; }
       $("atPublier").disabled = $("atOrigine").disabled = false;
