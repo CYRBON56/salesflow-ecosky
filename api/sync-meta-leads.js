@@ -18,6 +18,7 @@ import { logSms } from "./_sms-log.js";
 import { envoyerLien, rafraichirStatutsLiens } from "./_lien-estimation.js";
 import { smsSkyecoMeta } from "./_sms-skyeco-meta.js";
 import { smsSkyecoRdv } from "./_sms-skyeco-rdv.js";
+import { controlerFormulaire } from "./_formulaires-meta.js";
 import { artisanDuFormulaire, traiterProspectArtisan } from "./_meta-artisan.js";
 // Envoi automatique du lien d'estimation aux nouveaux prospects Meta
 // (activé par la variable Vercel META_AUTO_LIEN=1)
@@ -199,6 +200,8 @@ export default async function handler(req, res) {
       // jamais dans les leads RMS/Skyeco (pas de SMS Skyeco ni de lien d'estimation RMS).
       let artisanForm = null;
       try { artisanForm = await artisanDuFormulaire(form.name); } catch (e) { rapport.erreurs.push(`artisans: ${e.message}`); }
+      // 29/12/2026 : l'e-mail est obligatoire dans tous les formulaires d'artisans (une seule lecture par formulaire)
+      if (artisanForm) { try { await controlerFormulaire(graph, PAGE, form, artisanForm); } catch (e) { console.error("controle formulaire:", form.id, e.message); } }
       const filtre = encodeURIComponent(JSON.stringify([{ field: "time_created", operator: "GREATER_THAN", value: depuis }]));
       let url = `${form.id}/leads?fields=id,created_time,field_data,ad_name,campaign_name&limit=100&filtering=${filtre}`;
       while (url) {
