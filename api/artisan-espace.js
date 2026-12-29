@@ -1132,8 +1132,8 @@ export default async function handler(req, res) {
     }
 
     // 19/12/2026 : "donnees" = chargement initial de l'appli à chaque ouverture — sert de trace d'utilisation
-    const premiereConnexion = !artisan.derniere_connexion_le;
-    if (b.action === "donnees" || !b.action) await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ derniere_connexion_le: new Date().toISOString() }) });
+    const premiereConnexion = !artisan.derniere_connexion_le && !artisan._acces_maitre;
+    if ((b.action === "donnees" || !b.action) && !artisan._acces_maitre) await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ derniere_connexion_le: new Date().toISOString() }) });
 
     const { contacts, mouvements, pub, devis } = await charger();
     const solde = soldeDepuis(mouvements);

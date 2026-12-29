@@ -92,7 +92,7 @@
 </head>
 <body>
 <div id="fond"></div>
-<header><div class="hLigne"><img id="logoEnt" alt="" hidden><div><div>Mon espace <b>contacts</b></div><small id="sousTitre">Connexion</small></div><a id="btnMonSite" class="hidden" href="#" target="_blank" rel="noopener">🌐 Mon site</a></div></header>
+<header><div class="hLigne"><img id="logoEnt" alt="" hidden><div><div>Mon espace <b>contacts</b></div><small id="sousTitre">Connexion</small></div><button type="button" id="btnMesArtisans" class="hidden" style="width:auto;margin:0 6px 0 0;padding:8px 10px;font-size:13px;white-space:nowrap">👷 Artisans</button><a id="btnMonSite" class="hidden" href="#" target="_blank" rel="noopener">🌐 Mon site</a></div></header>
 
 <main>
   <div id="installer"><span>📲 Installez l'appli sur votre téléphone</span><button id="btnInstaller" type="button">Installer</button></div>
@@ -115,6 +115,14 @@
     <button class="big" id="btnConnexion">Se connecter</button>
     <div id="errConnexion" class="err"></div>
     <p style="text-align:center;margin:12px 0 0"><a href="#" id="lienOublie">Code oublié ou à changer ?</a></p>
+  </section>
+
+  <!-- 29/12/2026 : liste de tous les artisans, pour Cyrille (identifiant « admin » + code maître) -->
+  <section id="vAdmin" class="card hidden">
+    <h2>Mes artisans</h2>
+    <label>Chercher<input id="admCherche" placeholder="Nom, ville, téléphone…" autocomplete="off"></label>
+    <p class="detail" id="admCompte"></p>
+    <div id="admListe"></div>
   </section>
 
   <!-- Contacts -->
@@ -635,7 +643,37 @@ async function api(action, extra) {
   return j;
 }
 
+// 29/12/2026 : accès de Cyrille à tous les espaces depuis cette page
+var ADM = { code: "", liste: [] };
+async function connexionAdmin(code) {
+  $("errConnexion").textContent = ""; $("btnConnexion").disabled = true;
+  try {
+    var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "admin_liste", code: code }) });
+    var j = await r.json().catch(function () { return { ok: false }; });
+    if (!j.ok) { memo("artisan_admin", ""); $("errConnexion").textContent = j.erreur || "Connexion impossible, réessayez."; $("vConnexion").classList.remove("hidden"); }
+    else { ADM.code = code; ADM.liste = j.artisans.filter(function (a) { return !a.archive_le; }); memo("artisan_admin", code); memo("artisan_code", ""); voirAdmin(); }
+  } catch (e) { $("errConnexion").textContent = "Connexion impossible, réessayez."; }
+  $("btnConnexion").disabled = false;
+}
+function voirAdmin() {
+  deconnexion(); $("vConnexion").classList.add("hidden"); $("btnMesArtisans").classList.add("hidden"); $("vAdmin").classList.remove("hidden");
+  listeAdmin(); window.scrollTo(0, 0);
+}
+function listeAdmin() {
+  var q = $("admCherche").value.trim().toLowerCase();
+  var rang = function (a) { return a.actif ? 0 : a.source_siren ? 2 : 1; };
+  var l = ADM.liste.filter(function (a) { return !q || [a.entreprise, a.zone, a.telephone, a.slug].join(" ").toLowerCase().indexOf(q) >= 0; })
+    .sort(function (a, b) { return rang(a) - rang(b) || String(a.entreprise).localeCompare(String(b.entreprise), "fr"); });
+  $("admCompte").textContent = l.length + " artisan" + (l.length > 1 ? "s" : "") + (l.length > 40 ? " (les 40 premiers sont affichés, cherchez par nom pour les autres)" : "");
+  $("admListe").innerHTML = l.slice(0, 40).map(function (a) {
+    var site = "https://skyeco.fr/vitrine.html?s=" + encodeURIComponent(a.slug) + (!a.actif && a.invitation_token ? "&t=" + encodeURIComponent(a.invitation_token) : "");
+    return '<div style="border-top:1px solid #e5e2da;padding:12px 0"><b>' + esc(a.entreprise) + '</b><div class="detail">' + esc(a.zone || "") + " · " + (a.actif ? "✅ activé" : "pas encore activé") + '</div>'
+      + '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" style="flex:1" data-adm="' + esc(a.slug) + '">📱 Son appli</button><a target="_blank" rel="noopener" href="' + esc(site) + '" style="flex:1;display:flex;align-items:center;justify-content:center;border:1px solid #ccc;border-radius:10px;text-decoration:none;color:inherit;font-weight:600">🌐 Son site</a></div></div>';
+  }).join("");
+}
+
 function deconnexion() {
+  $("vAdmin").classList.add("hidden");
   $("btnMonSite").classList.add("hidden");
   memo("artisan_code", "");
   $("vConnexion").classList.remove("hidden");
@@ -643,6 +681,7 @@ function deconnexion() {
 }
 
 async function connexion() {
+  if ($("slug").value.trim().toLowerCase() === "admin") return connexionAdmin($("code").value.trim());
   S.slug = $("slug").value.trim().toLowerCase(); S.code = $("code").value.trim();
   $("errConnexion").textContent = "";
   $("btnConnexion").disabled = true;
@@ -653,7 +692,8 @@ async function connexion() {
     memo("artisan_slug", S.slug); memo("artisan_code", S.code);
     S.data = j; afficher(); afficherChoix();
     if (j.artisan.a_un_fond) appliquerFond(S.slug, j.artisan.fond_maj || "1");
-    $("vConnexion").classList.add("hidden"); $("nav").classList.remove("hidden");
+    $("vConnexion").classList.add("hidden"); $("vAdmin").classList.add("hidden"); $("nav").classList.remove("hidden");
+    $("btnMesArtisans").classList.toggle("hidden", !memo("artisan_admin"));
     var rx = !!j.artisan.reseaux; $("navReseaux").hidden = !rx; $("nav").style.gridTemplateColumns = rx ? "repeat(7,1fr)" : "";
     voir(rx && RX.retour ? "vReseaux" : "vContacts");
     if (j.artisan.premiere_connexion) $("dlgBienvenue").showModal();
@@ -1901,7 +1941,7 @@ $("rsValider").onclick = async function () {
   var j = await apiPublic("reset_valider", { slug: slug, code_sms: $("rsCode").value.trim(), nouveau: n });
   this.disabled = false;
   $("rsMsg").className = j.ok ? "ok" : "err"; $("rsMsg").textContent = j.ok ? "Nouveau code enregistré. Vous pouvez vous connecter." : (j.erreur || "Erreur, réessayez.");
-  if (j.ok && slug !== "admin") { $("slug").value = slug; $("code").value = n; setTimeout(function () { $("dlgReset").close(); connexion(); }, 1000); }
+  if (j.ok) { $("slug").value = slug; $("code").value = n; setTimeout(function () { $("dlgReset").close(); connexion(); }, 1000); }
 };
 $("btnCode").onclick = async function () {
   var n = $("cNouveau").value.trim();
@@ -1927,7 +1967,11 @@ document.querySelectorAll('input[type="password"]').forEach(function (inp) {
   if (p.get("reset") === "1") setTimeout(ouvrirReset, 50);
   $("slug").value = p.get("a") || memo("artisan_slug") || "";
   if ($("slug").value) { $("manifest").href = "/api/artisan-manifest?a=" + encodeURIComponent($("slug").value); appliquerFond($("slug").value, "1"); }
+  $("admCherche").oninput = listeAdmin;
+  $("admListe").onclick = function (e) { var s = e.target.getAttribute("data-adm"); if (!s) return; $("slug").value = s; $("code").value = ADM.code; connexion(); };
+  $("btnMesArtisans").onclick = function () { $("slug").value = "admin"; $("code").value = memo("artisan_admin") || ""; connexion(); };
   var code = memo("artisan_code");
+  if (!code && memo("artisan_admin") && !p.get("invitation") && !p.get("a")) { $("slug").value = "admin"; $("code").value = memo("artisan_admin"); connexion(); return; }
   if ($("slug").value && code) { $("code").value = code; connexion(); }
 })();
 
