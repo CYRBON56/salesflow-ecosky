@@ -3,7 +3,7 @@
 // envoyée par SMS aux prospects Meta d'un artisan (voir smsQualification dans _meta-artisan.js).
 // GET  ?t=<jeton>  → entreprise, prénom et choix proposés
 // POST {t, choix[], autre, delai, commune} → enregistre sur la fiche du contact et prévient l'artisan.
-import { sb, envoyerMail, esc, telInter, EMAIL_RMS } from "./_artisan-lib.js";
+import { sb, mailValide, envoyerMail, esc, telInter, EMAIL_RMS } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 
 const DELAIS = ["Dès que possible", "Dans 1 à 3 mois", "Plus tard / je me renseigne"];
@@ -11,7 +11,7 @@ const CHOIX_DEFAUT = ["Terrassement", "Assainissement individuel", "Tout-à-l'é
 
 async function charger(t) {
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(t)) return null;
-  const c = (await sb(`artisan_contacts?jeton=eq.${t}&select=id,artisan_id,nom,commune,travaux,message,qualif_repondu_at,qualif_choix,qualif_delai`))?.[0];
+  const c = (await sb(`artisan_contacts?jeton=eq.${t}&select=id,artisan_id,nom,email,commune,travaux,message,qualif_repondu_at,qualif_choix,qualif_delai`))?.[0];
   if (!c) return null;
   const a = (await sb(`artisans_clients?id=eq.${c.artisan_id}&select=id,entreprise,telephone,email,slug,qualif_choix,metiers`))?.[0];
   return a ? { c, a } : null;
@@ -28,7 +28,7 @@ export default async function handler(req, res) {
       const prenom = /prospect/i.test(d.c.nom || "") ? "" : String(d.c.nom || "").trim().split(/\s+/)[0];
       return res.json({
         ok: true, entreprise: d.a.entreprise, prenom, choix: choixDe(d.a), delais: DELAIS,
-        commune_connue: !!d.c.commune,
+        commune_connue: !!d.c.commune, email_connu: !!d.c.email,
         reponse: d.c.qualif_repondu_at ? { choix: d.c.qualif_choix || [], delai: d.c.qualif_delai } : null,
       });
     }
@@ -46,6 +46,11 @@ export default async function handler(req, res) {
     const delai = DELAIS.includes(b.delai) ? b.delai : null;
     const commune = !c.commune ? String(b.commune || "").trim().slice(0, 80) || null : null;
 
+    // 29/12/2026 : mail facultatif (les formulaires Facebook ne le demandent pas toujours) ; un mail déjà connu n'est jamais remplacé ici
+    const saisi = c.email ? "" : String(b.email || "").trim();
+    const email = mailValide(saisi);
+    if (saisi && !email) return res.status(400).json({ ok: false, erreur: "Vérifiez votre adresse mail, ou laissez la case vide." });
+
     const libelles = choix.map((x) => (x === "Autre" && autre ? `Autre : ${autre}` : x));
     const texte = libelles.join(", ");
     const ligne = `Précisé par SMS : ${texte}${delai ? ` (${delai})` : ""}`;
@@ -56,14 +61,14 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         travaux: texte, qualif_choix: libelles, qualif_delai: delai, message,
         qualif_repondu_at: new Date().toISOString(),
-        ...(commune ? { commune } : {}),
+        ...(commune ? { commune } : {}), ...(email ? { email } : {}),
       }),
     });
 
     // L'artisan n'est prévenu qu'à la première réponse (une correction ne renvoie rien).
     if (!c.qualif_repondu_at) {
       const lieu = commune || c.commune;
-      const sms = `${c.nom} a précisé son projet : ${texte}${delai ? " (" + delai + ")" : ""}${lieu ? ", " + lieu : ""}.`;
+      const sms = `${c.nom} a précisé son projet : ${texte}${delai ? " (" + delai + ")" : ""}${lieu ? ", " + lieu : ""}.${email ? " Mail : " + email : ""}`;
       if (a.telephone) await sendSms(telInter(a.telephone), sms);
       await envoyerMail({
         to: EMAIL_RMS,

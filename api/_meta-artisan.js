@@ -64,7 +64,7 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
       jeton,
       artisan_id: artisan.id,
       nom, telephone,
-      email: champ.email || null,
+      email: champ.email || champ["e-mail"] || champ.work_email || null,
       commune, travaux,
       message: [delai ? `Délai : ${delai}` : null, proprietaire ? `Propriétaire : ${proprietaire}` : null, zone ? `Dans la zone : ${zone}` : null, `Formulaire Facebook : ${form.name}`].filter(Boolean).join("\n"),
       consentement: true,
@@ -78,7 +78,7 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
     await smsQualification(artisan, cree[0].id, jeton, nom, telephone).catch((e) => console.error("sms qualif:", e.message));
   }
 
-  const lignes = [["Nom", nom], ["Téléphone", telephone], ["Commune", commune], ["Travaux", travaux], ["Délai", delai], ["Propriétaire", proprietaire], ["Dans la zone", zone]].filter(([, v]) => v);
+  const lignes = [["Nom", nom], ["Téléphone", telephone], ["E-mail", champ.email || champ["e-mail"] || champ.work_email], ["Commune", commune], ["Travaux", travaux], ["Délai", delai], ["Propriétaire", proprietaire], ["Dans la zone", zone]].filter(([, v]) => v);
   const tableau = `<table cellpadding="6" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:15px">${lignes
     .map(([k, v]) => `<tr><td style="font-weight:bold;vertical-align:top">${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
   const sujet = `Nouveau contact : ${travaux || "travaux"} – ${commune || nom}`;

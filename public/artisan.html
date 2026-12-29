@@ -1049,7 +1049,8 @@ function remplirFiche(c, messages, devis) {
   $("fBadge").textContent = c.statut || ""; $("fBadge").className = "badge " + (c.statut || "");
   var lignes = [
     ["Téléphone", c.telephone ? '<a data-appel="' + c.id + '" href="tel:' + esc(c.telephone) + '">' + esc(c.telephone) + '</a>' : ""],
-    ["E-mail", c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ""],
+    ["E-mail", c.email ? '<a href="mailto:' + esc(c.email) + '" style="overflow-wrap:anywhere">' + esc(c.email) + '</a>' : '<span class="detail">Pas donné</span>'],
+    ["", '<button type="button" class="sec" id="fMailBtn" style="padding:8px 12px;font-size:14px">✉️ ' + (c.email ? "Modifier" : "Ajouter") + ' son mail</button><div id="fMailForm" class="hidden"><input id="fMailVal" type="email" inputmode="email" autocapitalize="none" aria-label="Mail du client" placeholder="prenom@exemple.fr" value="' + esc(c.email || "") + '"><button type="button" id="fMailOk" style="padding:8px 12px;font-size:14px;margin-top:6px">Enregistrer</button><div id="fMailErr" class="err" role="alert"></div></div>'],
     ["Adresse", esc(c.adresse || "")],
     ["Commune", esc(c.commune || "")],
     ["Intérêt", noteTxt(c)],
@@ -1311,6 +1312,14 @@ document.addEventListener("click", function (e) {
 });
 $("apChoix").onclick = function (e) { var b = e.target.closest("[data-ap]"); if (b) choixAppel(b.dataset.ap === AP.res ? null : b.dataset.ap); };
 $("apQuand").onchange = function () { $("apDateBloc").classList.toggle("hidden", this.value !== "date"); };
+$("fInfos").addEventListener("click", async function (e) {
+  if (e.target.id === "fMailBtn") { e.target.classList.add("hidden"); $("fMailForm").classList.remove("hidden"); $("fMailVal").focus(); }
+  if (e.target.id !== "fMailOk") return;
+  e.target.disabled = true; var id = S.fiche.id, j;
+  try { j = await api("contact_email", { contact_id: id, email: $("fMailVal").value }); } catch (x) { j = { ok: false }; }
+  if (!j.ok) { e.target.disabled = false; $("fMailErr").textContent = j.erreur || "Pas enregistré, réessayez."; return; }
+  var c = S.data.contacts.find(function (x) { return x.id === id; }); if (c) c.email = j.email; ouvrirFiche(id);
+});
 $("fNoter").onclick = function () { ouvrirAppel(S.fiche, false); };
 $("apPlusTard").onclick = function () { memoAppel(null); $("dlgAppel").close(); };
 $("dlgAppel").addEventListener("cancel", function () { memoAppel(null); });

@@ -2,7 +2,7 @@
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
 import { noteContact } from "./_note-contact.js";
 import { suiviAppel, journal } from "./_suivi-appels.js";
-import { ipDe, nbEssais, noterEssai, hashCode, hacherCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches, budgetPubJour, budgetEnCredit, OFFRE_DEMARRAGE } from "./_artisan-lib.js";
+import { mailValide, ipDe, nbEssais, noterEssai, hashCode, hacherCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches, budgetPubJour, budgetEnCredit, OFFRE_DEMARRAGE } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { majRayon, googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
@@ -550,6 +550,16 @@ export default async function handler(req, res) {
       }
       await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ vitrine: v }) });
       return res.json({ ok: true, vitrine: { textes: v.textes || null, site: v.site || "", a_fond: !!v.fond, photos: v.photos || [] } });
+    }
+
+    // 29/12/2026 : mail du client ajouté ou corrigé par l'artisan
+    if (b.action === "contact_email") {
+      const email = mailValide(b.email);
+      if (!email) return res.status(400).json({ ok: false, erreur: "Cette adresse mail n'est pas valable." });
+      if (!/^[0-9a-f-]{36}$/i.test(String(b.contact_id || ""))) return res.status(400).json({ ok: false, erreur: "Contact introuvable." });
+      const m = await sb(`artisan_contacts?id=eq.${b.contact_id}&artisan_id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ email }) });
+      if (!m?.length) return res.status(404).json({ ok: false, erreur: "Contact introuvable." });
+      return res.json({ ok: true, email });
     }
 
     if (b.action === "contact_ajouter") {

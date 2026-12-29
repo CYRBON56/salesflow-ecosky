@@ -67,6 +67,12 @@ export async function verifierCode(slug, code, stocke) {
   return m ? egal(m[2], await scrypt(`${slug}:${String(code).trim()}`, m[1])) : egal(stocke, hashCode(slug, code));
 }
 
+// Adresse mail nettoyée, ou null si elle n'est pas valable
+export function mailValide(v) {
+  const m = String(v || "").trim().toLowerCase();
+  return m.length <= 160 && /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(m) ? m : null;
+}
+
 export function esc(s) {
   return String(s ?? "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;")

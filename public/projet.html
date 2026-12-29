@@ -42,6 +42,10 @@
       <div class="lab">Commune du chantier</div>
       <input type="text" id="commune" maxlength="80" placeholder="Ex. : Plérin">
     </div>
+    <div id="blocMail" hidden>
+      <div class="lab"><label for="mail">Votre mail, pour recevoir votre devis (facultatif)</label></div>
+      <input type="text" inputmode="email" autocomplete="email" autocapitalize="none" id="mail" maxlength="160" placeholder="Ex. : prenom@exemple.fr">
+    </div>
     <div class="lab">Pour quand ?</div>
     <select id="delai"></select>
     <button type="submit" id="envoyer">Envoyer</button>
@@ -74,6 +78,7 @@ fetch("/api/projet-reponse?t=" + encodeURIComponent(t)).then(function (r) { retu
   deja.forEach(function (x) { if (x.indexOf("Autre") === 0) { $("cAutre").checked = true; $("autre").hidden = false; $("autre").value = x.replace(/^Autre : ?/, ""); } });
   $("delai").innerHTML = d.delais.map(function (x) { return "<option" + (d.reponse && d.reponse.delai === x ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("");
   $("blocCommune").hidden = !!d.commune_connue;
+  $("blocMail").hidden = d.email_connu !== false;
   $("form").hidden = false;
 }).catch(function () { $("chargement").textContent = "Connexion impossible, réessayez dans un instant."; });
 
@@ -87,7 +92,7 @@ $("form").addEventListener("submit", function (e) {
   if (!choix.length) { $("err").textContent = "Cochez au moins une case."; return; }
   $("envoyer").disabled = true; $("envoyer").textContent = "Envoi…";
   fetch("/api/projet-reponse", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ t: t, choix: choix, autre: $("autre").value, delai: $("delai").value, commune: $("commune").value }) })
+    body: JSON.stringify({ t: t, choix: choix, autre: $("autre").value, delai: $("delai").value, commune: $("commune").value, email: $("mail").value }) })
     .then(function (r) { return r.json(); }).then(function (j) {
       if (!j.ok) throw new Error(j.erreur || "Erreur");
       $("form").hidden = true; $("merci").hidden = false;
