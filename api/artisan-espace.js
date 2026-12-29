@@ -264,7 +264,7 @@ async function invitation(req, res, b) {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return res.status(400).json({ ok: false, erreur: "Lien invalide." });
   const ip = ipDe(req);
   if ((await nbEssais("invitation_ip", ip, 15)) >= 30) return res.status(429).json({ ok: false, erreur: "Trop d'essais. Réessayez plus tard." });
-  const rows = await sb(`artisans_clients?invitation_token=eq.${encodeURIComponent(token)}&select=id,slug,entreprise,telephone,actif,invitation_vue_le,invitation_video_vue_le,zone,metiers,invitation_video`);
+  const rows = await sb(`artisans_clients?invitation_token=eq.${encodeURIComponent(token)}&select=id,slug,entreprise,telephone,actif,invitation_vue_le,invitation_video_vue_le,zone,metiers,invitation_video,sans_offre:vitrine->sans_offre_demarrage`);
   const a = rows && rows[0];
   if (!a) { await noterEssai("invitation_ip", ip); return res.status(404).json({ ok: false, erreur: "Ce lien n'est plus valable. Appelez-nous au 06 45 68 83 94." }); }
 
@@ -273,7 +273,7 @@ async function invitation(req, res, b) {
       await sb(`artisans_clients?id=eq.${a.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ invitation_vue_le: new Date().toISOString() }) });
       await envoyerMail({ to: EMAIL_RMS, subject: `👀 Invitation ouverte : ${a.entreprise}`, html: `<p><b>${esc(a.entreprise)}</b> (${esc(a.telephone || "")}) vient d'ouvrir sa page de présentation Skyeco (vidéo ${a.invitation_video === "b" ? "B" : "A"}).</p>` });
     }
-    return res.json({ ok: true, entreprise: a.entreprise, slug: a.slug, ville: a.zone || "", metier: (a.metiers || [])[0] || "renovation", video: a.invitation_video === "b" ? "b" : "a" });
+    return res.json({ ok: true, entreprise: a.entreprise, slug: a.slug, ville: a.zone || "", metier: (a.metiers || [])[0] || "renovation", video: a.invitation_video === "b" ? "b" : "a", sans_offre: a.sans_offre === true });
   }
 
   if (b.action === "invitation_video") {
@@ -1107,7 +1107,7 @@ export default async function handler(req, res) {
 
     if (b.action === "approvisionner") {
       // 29/12/2026 : offre de démarrage à 75 € HT, réservée au premier paiement
-      const demarrage = Number(b.montant) === OFFRE_DEMARRAGE.ht;
+      const demarrage = Number(b.montant) === OFFRE_DEMARRAGE.ht && !(artisan.vitrine && artisan.vitrine.sans_offre_demarrage);
       if (demarrage && (await sb(`artisan_mouvements?artisan_id=eq.${id}&type=eq.approvisionnement&select=id&limit=1`) || []).length)
         return res.status(400).json({ ok: false, erreur: "L'offre de démarrage à 75 € HT est réservée au premier paiement. Le minimum est maintenant de 150 € HT (180 € TTC)." });
       if (demarrage) await noterEssai("offre_demarrage", id); // sert à rattacher le paiement à cet artisan
@@ -1155,7 +1155,8 @@ export default async function handler(req, res) {
     infos.vitrine = { textes: (vitrine && vitrine.textes) || null, site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.marches = reglagesMarches(artisan).nom || "votre département";
     infos.budget_en_credit = budgetEnCredit(artisan);
-    infos.offre_demarrage = mouvements.some((m) => m.type === "approvisionnement") ? null : OFFRE_DEMARRAGE.ht;
+    // 29/12/2026 : sans_offre_demarrage = artisan qui commence directement à 150 € HT
+    infos.offre_demarrage = (vitrine && vitrine.sans_offre_demarrage) || mouvements.some((m) => m.type === "approvisionnement") ? null : OFFRE_DEMARRAGE.ht;
     infos.reseaux = RESEAUX_ARTISANS.includes(artisan.slug);
     infos.a_un_logo = !!logo;
     infos.logo = logo || null; // affiché en haut à gauche de l'appli
