@@ -18,7 +18,7 @@ async function graph(chemin, { method = "GET", params = {} } = {}) {
 
 export async function annoncesMeta(campaignId, periode = "last_30d") {
   const j = await graph(`${campaignId}/ads`, { params: {
-    fields: `id,name,status,effective_status,adset_id,creative.thumbnail_width(1080).thumbnail_height(1080){id,body,title,link_url,image_url,thumbnail_url,call_to_action_type,object_story_spec},insights.date_preset(${periode}){impressions,inline_link_clicks,spend,actions}`,
+    fields: `id,name,status,effective_status,adset_id,adset{start_time,end_time},creative.thumbnail_width(1080).thumbnail_height(1080){id,body,title,link_url,image_url,thumbnail_url,call_to_action_type,object_story_spec},insights.date_preset(${periode}){impressions,inline_link_clicks,spend,actions}`,
     limit: "50" } });
   return (j.data || []).filter((a) => a.status !== "DELETED" && a.status !== "ARCHIVED").map((a) => {
     // 18/12/2026 : les pubs vidéo ont leur texte dans video_data (et pas link_data)
@@ -33,6 +33,7 @@ export async function annoncesMeta(campaignId, periode = "last_30d") {
       .filter((x) => x.image);
     return {
       id: a.id, nom: a.name, statut: a.status, diffusion: a.effective_status,
+      debut: a.adset?.start_time || null, fin: a.adset?.end_time || null, // 30/12/2026 : campagne programmée
       texte: ld.message || c.body || "", titre: ld.name || c.title || cartes[0]?.titre || "", description: ld.description || cartes[0]?.description || "",
       lien: ld.link || c.link_url || "", image: c.image_url || ld.picture || cartes[0]?.image || c.thumbnail_url || "",
       cartes,

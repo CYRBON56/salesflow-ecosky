@@ -78,7 +78,8 @@ async function enregistrerMeta(a, du, au) {
     });
     const ref = `meta:${s.jour}`;
     await sb(`artisan_mouvements?artisan_id=eq.${a.id}&ref_externe=eq.${encodeURIComponent(ref)}`, { method: "DELETE", prefer: "return=minimal" });
-    if (s.cout > 0) await sb("artisan_mouvements", { method: "POST", prefer: "return=minimal",
+    // 30/12/2026 : espace offert (RMS) : on compte la dépense dans les statistiques, sans toucher au crédit
+    if (s.cout > 0 && !a.offert) await sb("artisan_mouvements", { method: "POST", prefer: "return=minimal",
       body: JSON.stringify({ artisan_id: a.id, type: "depense_pub", montant: s.cout, libelle: `Meta Ads ${s.jour}`, ref_externe: ref }) });
   }
   return stats.reduce((t, s) => t + s.cout, 0);
@@ -181,7 +182,10 @@ export default async function handler(req, res) {
 
       // 21/12/2026 : arrêt automatique suspendu pour cet artisan (ex. RMS avance la pub en attendant
       // son réapprovisionnement) : on enregistre les dépenses mais on ne coupe rien.
-      if (a.arret_auto_suspendu && solde.solde <= seuil) {
+      if (a.offert) {
+        ligne.solde = null;
+        ligne.action = "espace offert : pas de crédit, pas d'arrêt automatique par l'appli";
+      } else if (a.arret_auto_suspendu && solde.solde <= seuil) {
         ligne.action = `⚠️ solde ${solde.solde} € sous le seuil (${seuil} €) mais arrêt automatique SUSPENDU : pubs non coupées`;
       } else if (solde.solde <= seuil) {
         // Budget pub (presque) épuisé : on coupe tout de suite, Google ET Meta

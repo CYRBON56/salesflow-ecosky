@@ -1194,7 +1194,7 @@ async function chargerMeta() {
     $("metaAnnonces").innerHTML = (j.erreur ? '<p class="err">' + esc(j.erreur) + '</p>' : "") + j.annonces.map(function (a) {
       var actif = a.statut === "ACTIVE";
       var brouillon = a.statut === "BROUILLON";
-      var etat = brouillon ? "📝 prête, pas encore en ligne" : !actif ? "⏸️ en pause" : a.diffusion === "ACTIVE" ? "🟢 en ligne" : /REVIEW|PENDING/.test(a.diffusion) ? "🕒 en vérification par Facebook" : a.diffusion === "DISAPPROVED" ? "❌ refusée par Facebook" : "🟢 en ligne";
+      var etat = brouillon ? "📝 prête, pas encore en ligne" : !actif ? "⏸️ en pause" : a.diffusion === "DISAPPROVED" ? "❌ refusée par Facebook" : a.debut && new Date(a.debut) > new Date() ? "🗓️ programmée, démarre le " + new Date(a.debut).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : a.fin && new Date(a.fin) < new Date() ? "🏁 terminée" : a.diffusion === "ACTIVE" ? "🟢 en ligne" : /REVIEW|PENDING/.test(a.diffusion) ? "🕒 en vérification par Facebook" : a.diffusion === "DISAPPROVED" ? "❌ refusée par Facebook" : "🟢 en ligne";
       return '<div style="border:1px solid #e3e1db;border-radius:10px;overflow:hidden;margin-bottom:12px;background:#fff">' +
         '<div style="padding:10px 12px 6px"><div class="detail" style="margin:0">Sponsorisé · ' + etat + '</div></div>' +
         '<div style="padding:0 12px 10px;font-size:14px;white-space:pre-line">' + esc(a.texte) + '</div>' +
