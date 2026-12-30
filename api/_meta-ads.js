@@ -20,7 +20,7 @@ export async function annoncesMeta(campaignId, periode = "last_30d") {
   const j = await graph(`${campaignId}/ads`, { params: {
     fields: `id,name,status,effective_status,adset_id,adset{start_time,end_time},creative.thumbnail_width(1080).thumbnail_height(1080){id,body,title,link_url,image_url,thumbnail_url,call_to_action_type,object_story_spec},insights.date_preset(${periode}){impressions,inline_link_clicks,spend,actions}`,
     limit: "50" } });
-  return (j.data || []).filter((a) => a.status !== "DELETED" && a.status !== "ARCHIVED").map((a) => {
+  return (j.data || []).filter((a) => ![a.status, a.effective_status].some((s) => s === "DELETED" || s === "ARCHIVED")).map((a) => {
     // 18/12/2026 : les pubs vidéo ont leur texte dans video_data (et pas link_data)
     const c = a.creative || {}, vd = c.object_story_spec?.video_data || {};
     const ld = c.object_story_spec?.link_data || { message: vd.message, name: vd.title, description: vd.link_description,
