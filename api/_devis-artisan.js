@@ -75,7 +75,15 @@ export async function devisPdf(devis, artisan, contact) {
   // En-tête artisan (logo à gauche s'il existe)
   page.drawRectangle({ x: 0, y: H - 8, width: W, height: 8, color: jaune });
   let xT = M;
-  const m = String(artisan.logo || "").match(/^data:image\/(png|jpeg);base64,(.+)$/);
+  // 30/12/2026 : logo rangé dans les fichiers du site (« /vitrine/rms-logo.jpg ») au lieu d'être enregistré dans la fiche
+  let logo = String(artisan.logo || "");
+  if (/^\/[a-z0-9\/_-]+\.(jpe?g|png)$/.test(logo)) {
+    try {
+      const r = await fetch(`https://www.skyeco.fr${logo}`, { signal: AbortSignal.timeout(5000) });
+      if (r.ok) logo = `data:image/${logo.endsWith("png") ? "png" : "jpeg"};base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`;
+    } catch (e) { /* devis sans logo */ }
+  }
+  const m = logo.match(/^data:image\/(png|jpeg);base64,(.+)$/);
   if (m) {
     try {
       const img = m[1] === "png" ? await pdf.embedPng(Buffer.from(m[2], "base64")) : await pdf.embedJpg(Buffer.from(m[2], "base64"));

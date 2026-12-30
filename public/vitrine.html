@@ -185,6 +185,8 @@
 </div>
 <script>
 var METIERS = {
+  sols: { humour: "Avec nous, pas de faux pas sur les prix !", titre: "Résine de sol", accroche: "Terrasses, piscines et allées drainantes", c1: "#3f7d2a", c2: "#173a16",
+    services: [["Terrasse en résine", "Drainante, sans joint"], ["Tour de piscine", "Antidérapant, pieds nus"], ["Allée", "Piétonne ou carrossable"], ["Rénovation de sol", "Sur dalle ou ancien carrelage"], ["Motif sur mesure", "Bordure, logo, dessin"], ["Conseil", "Étude de votre projet"]] },
   paysage: { humour: "On taille les haies, pas votre budget !", titre: "Paysagiste", accroche: "Création et entretien de jardins", c1: "#2f7d32", c2: "#173d18",
     services: [["Création de jardins", "Aménagement, plantations, massifs"], ["Entretien", "Tonte, taille de haies, désherbage"], ["Élagage et abattage", "Arbres et arbustes, en sécurité"], ["Engazonnement", "Gazon semé ou en rouleaux"], ["Terrasses et allées", "Bois, pierre, dallage"], ["Clôtures", "Pose de clôtures et brise-vues"]] },
   chauffage: { humour: "Nos prix ne vous feront pas froid dans le dos !", titre: "Chauffagiste", accroche: "Chauffage, ventilation et dépannage", c1: "#b3401f", c2: "#5a1f0e",
@@ -204,7 +206,7 @@ var METIERS = {
   assainissement: { humour: "Chez nous, tout est clair comme de l'eau de roche !", titre: "Assainissement", accroche: "Assainissement individuel et raccordement", c1: "#1d6f7a", c2: "#0b3238",
     services: [["Fosse toutes eaux", "Installation et remplacement"], ["Filtre compact", "Filières agréées"], ["Micro-station", "Installation et entretien"], ["Raccordement tout-à-l'égout", "Branchement au réseau"], ["Mise aux normes", "Suite au contrôle SPANC"], ["Étude de sol", "Choix de la bonne filière"]] }
 };
-var ALIAS = { "terrassement": "terrassement", "vrd": "terrassement", "drainage": "terrassement", "assainissement": "assainissement", "anc": "assainissement", "raccordement": "assainissement",
+var ALIAS = { "résine": "sols", "resine": "sols", "sol souple": "sols", "terrassement": "terrassement", "vrd": "terrassement", "drainage": "terrassement", "assainissement": "assainissement", "anc": "assainissement", "raccordement": "assainissement",
   "maçonnerie": "maconnerie", "maconnerie": "maconnerie", "maçon": "maconnerie", "paysagiste": "paysage", "rénovation": "renovation", "chauffagiste": "chauffage", "menuisier": "menuiserie" };
 function cleMetier(m) {
   m = String(m || "").toLowerCase().trim();
