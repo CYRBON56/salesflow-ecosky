@@ -52,6 +52,7 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
   const parCle = (re) => { const k = Object.keys(champ).find((x) => re.test(x)); return k ? champ[k] : null; };
   const commune = champ.commune || champ.city || champ.ville || parCle(/^(?!dans_zone).*(commune|ville|livraison|chantier)/) || null;
   const travaux = champ.type_travaux || parCle(/travaux/) || null;
+  const surface = champ.surface || parCle(/surface/) || null;
   const delai = champ.delai || parCle(/d[ée]lai|quand/) || null;
   // 22/12/2026 : questions de tri « propriétaire ? » et « dans la zone ? »
   const { proprietaire, zone, alerte } = reponsesTri(champ);
@@ -66,7 +67,7 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
       nom, telephone,
       email: champ.email || champ["e-mail"] || champ.work_email || null,
       commune, travaux,
-      message: [delai ? `Délai : ${delai}` : null, proprietaire ? `Propriétaire : ${proprietaire}` : null, zone ? `Dans la zone : ${zone}` : null, `Formulaire Facebook : ${form.name}`].filter(Boolean).join("\n"),
+      message: [surface ? `Surface : ${surface}` : null, delai ? `Délai : ${delai}` : null, proprietaire ? `Propriétaire : ${proprietaire}` : null, zone ? `Dans la zone : ${zone}` : null, `Formulaire Facebook : ${form.name}`].filter(Boolean).join("\n"),
       consentement: true,
       source,
     }),
@@ -78,7 +79,7 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
     await smsQualification(artisan, cree[0].id, jeton, nom, telephone).catch((e) => console.error("sms qualif:", e.message));
   }
 
-  const lignes = [["Nom", nom], ["Téléphone", telephone], ["E-mail", champ.email || champ["e-mail"] || champ.work_email], ["Commune", commune], ["Travaux", travaux], ["Délai", delai], ["Propriétaire", proprietaire], ["Dans la zone", zone]].filter(([, v]) => v);
+  const lignes = [["Nom", nom], ["Téléphone", telephone], ["E-mail", champ.email || champ["e-mail"] || champ.work_email], ["Commune", commune], ["Travaux", travaux], ["Surface", surface], ["Délai", delai], ["Propriétaire", proprietaire], ["Dans la zone", zone]].filter(([, v]) => v);
   const tableau = `<table cellpadding="6" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:15px">${lignes
     .map(([k, v]) => `<tr><td style="font-weight:bold;vertical-align:top">${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
   const sujet = `Nouveau contact : ${travaux || "travaux"} – ${commune || nom}`;
