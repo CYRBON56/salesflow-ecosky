@@ -44,6 +44,8 @@ const PRIX_ABONNEMENT_HT = 19.9, DEVIS_PAR_MOIS = 20, JOURS_ESSAI = 30;
 
 // Abonnement devis : 30 jours d'essai puis 19,90 € HT/mois pour 20 devis/mois
 async function etatAbonnement(artisan) {
+  // 30/12/2026 : espace offert (RMS) : devis sans limite, sans essai ni abonnement
+  if (artisan.offert) return { offert: true, non_commence: false, essai: false, actif: true, utilises: 0, quota: 100000, prix_ht: 0, jours_essai: JOURS_ESSAI, jours_essai_restants: 0, abonne_jusquau: null };
   const maintenant = Date.now();
   const finAbo0 = artisan.abonnement_jusquau ? new Date(artisan.abonnement_jusquau + "T23:59:59").getTime() : 0;
   if (!artisan.essai_debut && finAbo0 < maintenant) {
@@ -359,6 +361,7 @@ async function vitrineInfo(req, res, b) {
   return res.json({ ok: true, apercu, entreprise: a.entreprise, telephone: a.telephone || "", ville: a.zone || "",
     metier: (a.metiers || [])[0] || "renovation", logo: a.logo || "", siret: a.siret || "", rayon_km: a.rayon_km || 30,
     sans: (a.vitrine && a.vitrine.sans) || [], // 24/12/2026 : prestations que l'artisan ne fait pas (masquées)
+    prestations: (a.vitrine && a.vitrine.prestations) || [], // 29/12/2026 : prestations propres à l'artisan
     textes: (a.vitrine && a.vitrine.textes) || null, fond: (a.vitrine && a.vitrine.fond) || "", photos: (a.vitrine && a.vitrine.photos) || [], carrousel: (a.vitrine && a.vitrine.carrousel) || [], site: (a.vitrine && a.vitrine.site) || (a.avis_google && a.avis_google.trouve && !/vercel\.app|skyeco/.test(a.avis_google.site || "") && a.avis_google.site) || "",
     avis: a.avis_google && a.avis_google.trouve && a.avis_google.nb > 0 && a.avis_google.note >= 4 ? { note: a.avis_google.note, nb: a.avis_google.nb, url: a.avis_google.url, extraits: (a.avis_google.extraits || []).slice(0, 3) } : null });
 }

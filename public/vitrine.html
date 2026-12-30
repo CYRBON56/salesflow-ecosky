@@ -307,6 +307,9 @@ function choisir(service) {
   }
   Array.prototype.forEach.call(document.querySelectorAll(".ville"), function (e) { if (ville) e.textContent = ville; });
   if (ville) $("faqZone").textContent = "Nous intervenons " + aVille(ville) + " et dans un rayon d'environ " + (a.rayon_km || 30) + " km autour.";
+  // 29/12/2026 : prestations propres à l'artisan ([titre, détail]), à la place de celles du métier
+  var perso = (a.prestations || []).filter(function (s) { return Array.isArray(s) && s[0]; });
+  if (perso.length) m.services = perso.map(function (s) { return [String(s[0]), String(s[1] || "")]; });
   var sans = a.sans || []; if (sans.length) m.services = m.services.filter(function (s) { return sans.indexOf(s[0]) < 0; });
   var box = $("services");
   m.services.forEach(function (s) {
@@ -315,7 +318,7 @@ function choisir(service) {
     d.appendChild(t); d.appendChild(sp); var i = document.createElement("i"); i.textContent = "Devis →";
     b.appendChild(d); b.appendChild(i); b.onclick = function () { choisir(s[0]); }; box.appendChild(b);
   });
-  $("fTravaux").innerHTML = m.services.map(function (s) { return "<option>" + s[0] + "</option>"; }).join("") + "<option>Autre</option>";
+  m.services.map(function (s) { return s[0]; }).concat(["Autre"]).forEach(function (t) { $("fTravaux").appendChild(new Option(t, t)); });
   if (ville) $("fCommune").placeholder = "Ex. : " + ville;
   $("pied").textContent = a.entreprise + (a.siret ? " · SIRET " + a.siret : "") + " · Site réalisé avec Skyeco";
   if (a.demo) { $("bandeau").textContent = "Exemple de site vitrine : le vôtre est créé avec votre nom, votre métier et vos avis Google."; }

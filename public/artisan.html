@@ -1702,7 +1702,7 @@ function majAssistant(ab) {
   ab = ab || {};
   try { majKbis(); } catch (e) {}
   var abonneDevis = ab.actif && ab.essai === false;
-  $("assistantPrix").innerHTML = abonneDevis
+  $("assistantPrix").innerHTML = ab.offert ? "<b>Offert</b> avec votre espace." : abonneDevis
     ? "Vous payez déjà le devis (19,90 €) : l'assistant ne vous coûte que <b>69,10 € HT de plus par mois</b> (89 € HT au total, devis compris)."
     : "<b>89 € HT / mois</b>, devis compris. Si vous prenez seulement le devis : 19,90 € HT / mois.";
 }
@@ -1748,6 +1748,7 @@ $("btnAssistant").onclick = async function () {
 // ---------- Abonnement devis ----------
 function texteAbo(ab) {
   if (!ab) return "";
+  if (ab.offert) return "🎁 Espace offert : devis sans limite.";
   if (ab.non_commence) return "Essai gratuit de 30 jours disponible : onglet 📄 Devis.";
   if (ab.essai) return "🎁 Essai gratuit : encore " + ab.jours_essai_restants + " jour(s) · " + ab.utilises + "/" + ab.quota + " devis ce mois";
   if (ab.actif) return "✅ Abonné jusqu'au " + new Date(ab.abonne_jusquau).toLocaleDateString("fr-FR") + " · " + ab.utilises + "/" + ab.quota + " devis ce mois";

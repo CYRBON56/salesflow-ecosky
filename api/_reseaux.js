@@ -11,7 +11,7 @@ export const RESEAUX_ARTISANS = ["test-cyrille-demo"];
 // Option payante : 39,90 € HT / mois (47,88 € TTC). L'espace de test passe sans payer.
 const SANS_PAIEMENT = ["test-cyrille-demo"];
 const abonne = (c) => !!c?.abonne_jusquau && new Date(c.abonne_jusquau + "T23:59:59") > new Date();
-export async function accesReseaux(artisan) { return SANS_PAIEMENT.includes(artisan.slug) || abonne(await connexion(artisan.id)); }
+export async function accesReseaux(artisan) { return !!artisan.offert || SANS_PAIEMENT.includes(artisan.slug) || abonne(await connexion(artisan.id)); }
 
 export async function demanderAbonnement(artisan) {
   const lien = (await sb("app_secrets?cle=eq.lien_abonnement_reseaux&select=valeur"))?.[0]?.valeur || null;
@@ -43,7 +43,7 @@ export async function etatReseaux(artisan) {
   const pseudo = `${artisan.entreprise} ${ville}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "").slice(0, 24).replace(/\.$/, "");
   const actif = (jeton, exp) => !!jeton && (!exp || new Date(exp) > new Date());
   return {
-    abonnement: { actif: abonne(c), jusquau: c?.abonne_jusquau || null, test: SANS_PAIEMENT.includes(artisan.slug), demande: !!c?.abonnement_demande_le },
+    abonnement: { actif: abonne(c), jusquau: c?.abonne_jusquau || null, test: !!artisan.offert || SANS_PAIEMENT.includes(artisan.slug), demande: !!c?.abonnement_demande_le },
     instagram: c?.ig_user_id ? { nom: c.ig_username || "compte rattaché", valide: actif(c.ig_token, c.ig_expire_le) } : null,
     tiktok: c?.tiktok_open_id ? { nom: c.tiktok_nom || "compte rattaché", valide: true } : null,
     propose: { nom: artisan.entreprise, pseudo, bio: `${metiers}${ville ? " à " + ville : ""} et ${artisan.rayon_km || 30} km autour. Devis gratuit.`.slice(0, 150), lien: `https://www.skyeco.fr/vitrine.html?s=${artisan.slug}` },
