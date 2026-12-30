@@ -118,7 +118,7 @@ export async function smsQualification(artisan, contactId, jeton, nom, telephone
   const stop = await sb(`sms_stop?telephone=eq.${encodeURIComponent(tel)}&select=telephone`);
   if (stop && stop.length) return false;
   const prenom = /prospect/i.test(nom) ? "" : String(nom).trim().split(/\s+/)[0];
-  const texte = `Bonjour${prenom ? " " + prenom : ""}, vous avez contacté ${artisan.entreprise} via Facebook : vous avez certainement un projet à chiffrer. Dites-nous en 1 clic ce qu'il concerne : https://www.skyeco.fr/p/${jeton}`;
+  const texte = `Bonjour${prenom ? " " + prenom : ""}, ${artisan.entreprise} a bien reçu votre demande via Facebook et va vous rappeler. En attendant, précisez votre projet en 1 clic : https://www.skyeco.fr/p/${jeton}`;
   const ok = await sendSms(tel, texte);
   await sb(`artisan_contacts?id=eq.${contactId}`, { method: "PATCH", prefer: "return=minimal",
     body: JSON.stringify({ qualif_envoye_at: new Date().toISOString() }) });
