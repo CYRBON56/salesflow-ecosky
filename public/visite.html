@@ -98,27 +98,24 @@ if (/[?&](i|apercu)=/.test(location.search)) { var m = document.createElement("m
 <body>
 <div class="page">
   <div class="accroche">
-    <video id="accroche" playsinline autoplay muted preload="auto" src="/videos/audit-gratuit.mp4" poster="/videos/audit-gratuit.jpg"></video>
+    <video id="accroche" playsinline autoplay muted preload="auto" src="/videos/audit-gratuit.mp4?v=2" poster="/videos/audit-gratuit.jpg"></video>
     <button type="button" class="son" id="son">🔊 Activer le son</button>
   </div>
   <section class="audit" id="audit">
     <h1>Audit gratuit : combien de contacts pour 150 € HT ?</h1>
-    <form id="a1" class="audit" style="border:0;padding:0">
-      <span class="detailI">On compte les recherches de votre métier autour de chez vous. Résultat en moins d'une minute, sans engagement. Nous gardons l'audit pour préparer votre application.</span>
-      <label>Votre SIRET<input id="aSiret" inputmode="numeric" autocomplete="off" placeholder="14 chiffres" required></label>
-      <button class="btn principal" type="submit" id="a1Go">Commencer mon audit</button>
-      <!-- 28/12/2026 : offre d'essai annoncée dans la vidéo Instagram -->
-      <div class="avis offreEssai"><b>Pour essayer : 75 € HT</b>Vous mettez 75 € HT (90 € TTC). S'il faut plus, Skyeco complète, jusqu'à 75 € HT. On s'arrête à 5 contacts, ou quand les 150 € HT sont dépensés.<small style="display:block;margin-top:7px;color:var(--gris)">Le paiement se fait dans votre application, onglet Solde. Offre soumise au résultat de l'audit et à notre accord.</small></div>
-    </form>
-    <form id="a2" class="audit hidden" style="border:0;padding:0">
-      <span id="aEnt" class="ok"></span>
-      <label>Votre métier<select id="aMetier"></select></label>
+    <!-- 31/12/2026 : audit sans SIRET ni nom d'entreprise (demande de Cyrille) : métier, ville et distance suffisent -->
+    <form id="a2" class="audit" style="border:0;padding:0">
+      <span class="detailI">On compte les recherches de votre métier autour de chez vous. Résultat en moins d'une minute, sans engagement et sans SIRET.</span>
+      <span id="aEnt" class="ok hidden"></span>
+      <label>Votre métier<select id="aMetier" required><option value="">Choisissez votre métier…</option></select></label>
       <label>Quels travaux voulez-vous développer ?<select id="aSpec" required></select></label>
       <span class="detailI">Vous savez sûrement faire plusieurs choses. Choisissez celle où vous aimeriez recevoir le plus de demandes : l'audit et l'annonce porteront uniquement sur elle.</span>
       <div class="deux"><label>Votre ville<input id="aVille" autocomplete="address-level2" required></label><label>Code postal<input id="aCp" inputmode="numeric" maxlength="5" autocomplete="postal-code"></label></div>
       <label for="aRayons">Jusqu'où travaillez-vous ?</label>
       <div class="rayons" id="aRayons"></div>
       <button class="btn principal" type="submit" id="a2Go">Calculer mon potentiel</button>
+      <!-- 28/12/2026 : offre d'essai annoncée dans la vidéo Instagram -->
+      <div class="avis offreEssai"><b>Pour essayer : 75 € HT</b>Vous mettez 75 € HT (90 € TTC). S'il faut plus, Skyeco complète, jusqu'à 75 € HT. On s'arrête à 5 contacts, ou quand les 150 € HT sont dépensés.<small style="display:block;margin-top:7px;color:var(--gris)">Le paiement se fait dans votre application, onglet Solde. Offre soumise au résultat de l'audit et à notre accord.</small></div>
     </form>
     <div id="a3" class="hidden" role="status"><b id="aEtape">Nous cherchons votre zone…</b><div class="jauge" style="margin-top:10px"><i id="aBarre"></i></div></div>
     <div id="a4" class="audit hidden" style="border:0;padding:0" tabindex="-1">
@@ -130,6 +127,14 @@ if (/[?&](i|apercu)=/.test(location.search)) { var m = document.createElement("m
       <b style="font-size:17px">Ce que nous mettons en place pour vous</b><ol id="rPlan"></ol>
       <div class="franc"><b>Ce que nous pouvons vous dire</b>En ciblant bien vos clients, nous pensons pouvoir vous apporter des contacts de qualité. Nous ne garantissons ni un nombre de contacts, ni des chantiers signés : cela dépend aussi de vos prix, de la saison et de votre rapidité à rappeler.</div>
       <div class="avis offreEssai"><b>Pour essayer : 75 € HT</b>Vous mettez 75 € HT (90 € TTC). S'il faut plus, Skyeco complète, jusqu'à 75 € HT. On s'arrête à 5 contacts, ou quand les 150 € HT sont dépensés.<small style="display:block;margin-top:7px;color:var(--gris)">Le paiement se fait dans votre application, onglet Solde. Offre soumise au résultat de l'audit et à notre accord.</small></div>
+      <!-- 31/12/2026 : rappel facultatif (l'audit ne demande plus qui est l'artisan) -->
+      <div class="franc" id="rRappel"><b>Voulez-vous que Cyrille vous rappelle ?</b>C'est facultatif. Il regarde votre audit avec vous et répond à vos questions.
+        <label style="margin-top:10px">Votre prénom ou votre entreprise<input id="rapNom" autocomplete="name" maxlength="80"></label>
+        <label style="margin-top:8px">Votre portable<input id="rapTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="06 12 34 56 78"></label>
+        <button type="button" class="btn second" id="rapGo" style="margin-top:10px;width:100%">Être rappelé</button>
+        <small style="display:block;margin-top:7px;color:var(--gris)">Votre numéro sert uniquement à ce rappel.</small>
+        <div id="rapRetour" role="status" style="margin-top:7px"></div>
+      </div>
       <b style="font-size:17px">De votre côté</b><ol id="rConseils"></ol>
       <button type="button" class="lien" id="aRefaire">Changer de métier ou de zone</button>
     </div>
@@ -257,11 +262,11 @@ $("video").addEventListener("play", function () {
 $("lire").onclick = function () { $("video").play(); };
 // ---------- Audit gratuit ----------
 var auditFait = null, aRayon = 30;
-function voir(n) { ["a1", "a2", "a3", "a4"].forEach(function (i) { $(i).classList.toggle("hidden", i !== n); }); $("aErr").classList.add("hidden"); }
+function voir(n) { ["a2", "a3", "a4"].forEach(function (i) { $(i).classList.toggle("hidden", i !== n); }); $("aErr").classList.add("hidden"); }
 function auditErreur(m) { $("aErr").textContent = m; $("aErr").classList.remove("hidden"); }
 function montrerInscription() { $("inscr").style.display = "flex"; $("sansAudit").classList.add("hidden"); }
 async function appelAudit(d) {
-  if (token) d.token = token; else d.siret = $("aSiret").value;
+  if (token) d.token = token;
   d.source = q.get("utm_source") || (token ? "sms" : "direct");
   try { var r = await fetch("/api/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }); return await r.json(); }
   catch (e) { return { ok: false, erreur: "Connexion impossible, réessayez." }; }
@@ -281,19 +286,14 @@ $("aMetier").onchange = function () { remplirSpec(); };
 function relancerAudit() { if ($("a2").requestSubmit) $("a2").requestSubmit(); else $("a2Go").click(); }
 function remplirAudit(j) {
   aSpecs = j.specialites || {};
-  $("aEnt").textContent = "✅ " + j.entreprise; $("aMetier").innerHTML = "";
+  $("aEnt").textContent = j.entreprise ? "✅ " + j.entreprise : ""; $("aEnt").classList.toggle("hidden", !j.entreprise);
+  var dejaChoisi = $("aMetier").value, dejaVille = $("aVille").value; $("aMetier").length = 1;
   Object.keys(j.metiers).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = j.metiers[k].charAt(0).toUpperCase() + j.metiers[k].slice(1); o.selected = k === j.metier; $("aMetier").appendChild(o); });
+  if (dejaChoisi) $("aMetier").value = dejaChoisi;
   remplirSpec();
-  $("aVille").value = j.ville || ""; $("aCp").value = j.cp || ""; choisirRayon([10, 20, 30, 50, 70].indexOf(Number(j.rayon)) >= 0 ? j.rayon : 30); voir("a2");
+  if (j.ville || !dejaVille) { $("aVille").value = j.ville || ""; $("aCp").value = j.cp || ""; } choisirRayon([10, 20, 30, 50, 70].indexOf(Number(j.rayon)) >= 0 ? j.rayon : 30); voir("a2");
 }
 $("aVille").oninput = function () { $("aCp").value = ""; };
-$("a1").onsubmit = async function (e) {
-  e.preventDefault(); $("a1Go").disabled = true; $("a1Go").textContent = "Nous retrouvons votre entreprise…";
-  var j = await appelAudit({ action: "infos" });
-  $("a1Go").disabled = false; $("a1Go").textContent = "Commencer mon audit";
-  if (!j.ok) return auditErreur(j.erreur || "Impossible pour le moment, réessayez.");
-  remplirAudit(j);
-};
 $("a2").onsubmit = async function (e) {
   e.preventDefault(); voir("a3");
   var E = ["Nous cherchons votre zone…", "Nous comptons les recherches Google…", "Nous comparons avec la moyenne nationale…", "Nous calculons votre potentiel…"], n = 0;
@@ -329,14 +329,27 @@ function afficherAudit(j) {
   $("rMots").innerHTML = ""; (j.mots || []).forEach(function (m) { var s = document.createElement("span"); s.textContent = m; $("rMots").appendChild(s); });
   $("rMotsBloc").classList.toggle("hidden", !(j.mots || []).length);
   $("rConseils").innerHTML = ""; (j.conseils || []).forEach(function (m) { var l = document.createElement("li"); l.textContent = m; $("rConseils").appendChild(l); });
-  auditFait = { specialite: j.specialite || "", siret: $("aSiret").value.replace(/\D/g, ""), metier: j.metier, ville: j.ville, rayon: j.rayon };
+  auditFait = { mini: j.mini, maxi: j.maxi, specialite: j.specialite || "", metier: j.metier, ville: j.ville, rayon: j.rayon };
   voir("a4"); accroche.pause();
-  if (!token) { $("siret").value = $("aSiret").value; $("siret").classList.add("hidden"); $("titreInscr").textContent = "Étape suivante : votre application"; $("texteInscr").textContent = "Votre application est préparée avec cet audit : annonces, site et zone. Indiquez votre portable, nous vous envoyons le lien."; montrerInscription(); }
+  if (!token) { $("titreInscr").textContent = "Étape suivante : votre application"; $("texteInscr").textContent = "Votre application est préparée avec cet audit : annonces, site et zone. Pour la créer, il nous faut votre SIRET et votre portable : nous vous envoyons le lien par SMS."; montrerInscription(); }
   else $("btnAppli").textContent = "Ouvrir mon application, déjà prête";
   $("audit").scrollIntoView({ behavior: "smooth", block: "start" });
 }
+if (token) $("rRappel").classList.add("hidden"); // déjà connu
+$("rapGo").onclick = async function () {
+  var m = $("rapRetour"); m.className = "err";
+  if (!$("rapNom").value.trim()) { m.textContent = "Indiquez votre prénom ou votre entreprise."; return $("rapNom").focus(); }
+  if (!/^(\+33|0033|0)[1-9]\d{8}$/.test($("rapTel").value.replace(/[\s.\-()]/g, ""))) { m.textContent = "Indiquez un numéro de téléphone français à 10 chiffres."; return $("rapTel").focus(); }
+  $("rapGo").disabled = true; $("rapGo").textContent = "Envoi…"; m.textContent = "";
+  var j = await appelAudit(Object.assign({ action: "rappel", nom: $("rapNom").value, telephone: $("rapTel").value }, auditFait || {}));
+  $("rapGo").disabled = false; $("rapGo").textContent = "Être rappelé";
+  if (!j.ok) { m.textContent = j.erreur || "Impossible pour le moment, réessayez."; return; }
+  m.className = "ok"; m.textContent = "✅ C'est noté. Cyrille vous rappelle."; $("rapGo").classList.add("hidden");
+  if (!$("tel").value) $("tel").value = $("rapTel").value;
+};
 $("aRefaire").onclick = function () { voir("a2"); };
-if (token) appelAudit({ action: "infos" }).then(function (j) { if (j.ok) remplirAudit(j); });
+choisirRayon(30);
+appelAudit({ action: token ? "infos" : "listes" }).then(function (j) { if (j.ok) remplirAudit(j); else auditErreur("La liste des métiers ne s'est pas chargée. Rechargez la page."); });
 var INSCRIPTION = !token && (location.pathname === "/" || /inscription/.test(location.pathname) || q.get("mode") === "inscription");
 if (INSCRIPTION) {
   $("btnAppli").style.display = "none"; $("sansAudit").classList.remove("hidden");
@@ -351,7 +364,7 @@ if (INSCRIPTION) {
     e.preventDefault();
     $("go").disabled = true; $("go").textContent = "Nous préparons votre application…"; $("retour").className = ""; $("retour").textContent = "";
     try {
-      var r = await fetch("/api/inscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ siret: $("siret").value, telephone: $("tel").value, source: src }, auditFait && auditFait.siret === $("siret").value.replace(/\D/g, "") ? { metier: auditFait.metier, specialite: auditFait.specialite, ville: auditFait.ville, rayon: auditFait.rayon } : {})) });
+      var r = await fetch("/api/inscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ siret: $("siret").value, telephone: $("tel").value, source: src }, auditFait ? { metier: auditFait.metier, specialite: auditFait.specialite, ville: auditFait.ville, rayon: auditFait.rayon } : {})) });
       var j = await r.json().catch(function () { return { ok: false }; });
       if (j.ok && j.token) { $("retour").className = "ok"; $("retour").textContent = "✅ C'est prêt ! Voici votre application…"; location.href = "/visite.html?i=" + encodeURIComponent(j.token); return; }
       if (j.ok) { $("retour").className = "ok"; $("retour").textContent = "✅ " + (j.message || "C'est envoyé par SMS."); return; }

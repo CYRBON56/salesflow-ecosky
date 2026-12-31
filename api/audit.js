@@ -1,8 +1,9 @@
 // api/audit.js — 22/12/2026 : audit gratuit de la page d'inscription Skyeco.
+//   ?action=listes                   → métiers et types de travaux (31/12/2026 : l'audit se fait sans SIRET)
 //   ?action=infos&siret=…            → entreprise, ville, métier proposé (registre officiel)
 //   ?action=calcul&siret=…&metier=…&ville=…&cp=…&rayon=… → recherches Google dans la zone + estimation de contacts pour 150 € HT
 // Avec ?token=… (invitation SMS) à la place du SIRET, l'entreprise est déjà connue.
-import { sb, ipDe, nbEssais, noterEssai, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
+import { sb, telInter, ipDe, nbEssais, noterEssai, envoyerMail, esc, EMAIL_RMS } from "./_artisan-lib.js";
 import { nomPropre, villePropre, registre } from "./campagne-auto.js";
 import { metierAPE } from "./inscription.js";
 import { METIERS_INTENTION, cleIntention, classer } from "./_intentions.js";
@@ -76,6 +77,8 @@ async function entrepriseDe(p) {
     if (!a) return { erreur: "Lien non reconnu. Indiquez votre SIRET." };
     return { id: a.id, siren: a.source_siren || String(a.siret || "").slice(0, 9), entreprise: a.entreprise, ville: String(a.zone || "").replace(/\d{5}/, "").trim(), cp: String(a.adresse || "").match(/\b\d{5}\b/)?.[0] || "", metier: cleIntention((a.metiers || [])[0]), rayon: a.rayon_km || 30, avis: a.avis_google };
   }
+  // 31/12/2026 (demande de Cyrille) : sans SIRET, le métier, la ville et la distance suffisent au calcul
+  if (!String(p.siret || "").trim()) return { siren: "", entreprise: "", ville: "", cp: "", metier: "", rayon: 30 };
   const siren = String(p.siret || "").replace(/\D/g, "").slice(0, 9);
   if (!/^\d{9}$/.test(siren)) return { erreur: "Numéro SIRET non valide (14 chiffres)." };
   const e = await registre(siren);
@@ -83,6 +86,21 @@ async function entrepriseDe(p) {
   if (e.etat_administratif !== "A") return { erreur: "Cette entreprise est indiquée comme fermée dans le registre officiel." };
   const brut = e.nom_complet || e.nom_raison_sociale || "Mon entreprise";
   return { siren, entreprise: nomPropre(brut), ville: villePropre(e.siege?.libelle_commune || ""), cp: e.siege?.code_postal || "", metier: metierAPE(e.activite_principale || e.siege?.activite_principale, brut), rayon: 30 };
+}
+
+// 31/12/2026 : « Voulez-vous que Cyrille vous rappelle ? » sous le résultat de l'audit (facultatif)
+const TEXTE_RAPPEL = "Voulez-vous que Cyrille vous rappelle ? Votre numéro sert uniquement à ce rappel.";
+async function demanderRappel(p, ip, ua) {
+  const nom = String(p.nom || "").replace(/\s+/g, " ").trim().slice(0, 80), tel = telInter(String(p.telephone || "").replace(/^\s*00/, "+"));
+  if (!nom) return "Indiquez votre prénom ou votre entreprise.";
+  if (!/^\+33[1-9]\d{8}$/.test(tel)) return "Indiquez un numéro de téléphone français à 10 chiffres.";
+  const metier = NOMS[p.metier] || "", sp = METIERS_INTENTION[p.metier] ? specialite(p.metier, String(p.specialite || "")) : null;
+  const ville = String(p.ville || "").replace(/[^\p{L}' -]/gu, "").trim().slice(0, 60), rayon = RAYONS.includes(Number(p.rayon)) ? Number(p.rayon) : null;
+  const n = (x) => (Number.isInteger(Number(x)) && Number(x) > 0 && Number(x) < 100 ? Number(x) : null), mini = n(p.mini), maxi = n(p.maxi);
+  await sb("rappel_consentements", { method: "POST", prefer: "return=minimal", body: JSON.stringify({ nom, metier: [metier, sp?.nom, ville].filter(Boolean).join(" · ") || null, telephone: tel, consentement: true, texte_accepte: TEXTE_RAPPEL, version_texte: "audit-2026-12-31", page_url: "https://www.skyeco.fr/inscription", ip: String(ip || "").slice(0, 60), user_agent: String(ua || "").slice(0, 250) }) });
+  await envoyerMail({ to: EMAIL_RMS, subject: `📞 À rappeler : ${nom}${metier ? ", " + metier : ""}${ville ? " (" + ville + ")" : ""}`,
+    html: `<p><b>${esc(nom)}</b> a fait son audit gratuit et demande à être rappelé.</p><p>Téléphone : <a href="tel:${esc(tel)}"><b>${esc(tel.replace("+33", "0"))}</b></a><br>Métier : ${esc(metier || "non indiqué")}${sp ? " · veut développer : <b>" + esc(sp.nom) + "</b>" : ""}<br>Zone : ${esc(ville || "non indiquée")}${rayon ? ", " + rayon + " km" : ""}${mini && maxi ? `<br>Résultat affiché : <b>${mini} à ${maxi} contacts</b> pour 150 € HT (estimation)` : ""}</p>` }).catch((x) => console.error("audit rappel mail:", x.message));
+  return "";
 }
 
 async function noterVisiteMail(id) {
@@ -100,14 +118,21 @@ export default async function handler(req, res) {
       if (req.method === "POST" && /^[0-9a-f-]{36}$/i.test(p.e || "")) await noterVisiteMail(p.e).catch((x) => console.error("audit visite:", x.message));
       return res.json({ ok: true });
     }
+    if (p.action === "listes") return res.json({ ok: true, entreprise: "", ville: "", cp: "", metier: "", rayon: 30, metiers: NOMS, specialites: LISTE_SPECIALITES });
     const ip = ipDe(req);
     if ((await nbEssais("audit", ip, 60)) >= 25) return res.status(429).json({ ok: false, erreur: "Trop d'essais, réessayez dans une heure." });
     await noterEssai("audit", ip);
+    if (p.action === "rappel") {
+      const err = await demanderRappel(p, ip, req.headers?.["user-agent"]);
+      return err ? res.status(400).json({ ok: false, erreur: err }) : res.json({ ok: true });
+    }
     const e = await entrepriseDe(p);
     if (e.erreur) return res.status(400).json({ ok: false, erreur: e.erreur });
     const base = { entreprise: e.entreprise, ville: e.ville, cp: e.cp, metier: e.metier, rayon: e.rayon, metiers: NOMS, specialites: LISTE_SPECIALITES };
     if (p.action !== "calcul") return res.json({ ok: true, ...base });
 
+    if (!METIERS_INTENTION[p.metier] && !e.metier) return res.status(400).json({ ok: false, erreur: "Choisissez votre métier." });
+    if (!String(p.ville || e.ville).trim()) return res.status(400).json({ ok: false, erreur: "Indiquez votre ville." });
     const metier = METIERS_INTENTION[p.metier] ? p.metier : e.metier, rayon = RAYONS.includes(Number(p.rayon)) ? Number(p.rayon) : 30;
     const ville = String(p.ville || e.ville).replace(/[^\p{L}' -]/gu, "").trim().slice(0, 60), cp = /^\d{5}$/.test(p.cp || "") ? p.cp : ville === e.ville ? e.cp : "";
     const sp = specialite(metier, String(p.specialite || "")); // null = « je ne sais pas encore » : tout le métier
@@ -116,7 +141,7 @@ export default async function handler(req, res) {
     const [m, pop, avis] = await Promise.all([
       marche(metier, pt.cp, sp).catch((x) => { console.error("audit marche:", x.message); return null; }),
       populations(pt, rayon).catch((x) => { console.error("audit population:", x.message); return null; }),
-      e.avis?.trouve ? e.avis : chercherAvisGoogle({ entreprise: e.entreprise, ville: e.ville }).catch((x) => { console.error("audit avis:", x.message); return null; }),
+      e.avis?.trouve ? e.avis : !e.entreprise ? null : chercherAvisGoogle({ entreprise: e.entreprise, ville: e.ville }).catch((x) => { console.error("audit avis:", x.message); return null; }),
     ]);
     // Département → zone, au prorata de la population. Sans population : non calculé plutôt que faux.
     const k = pop?.departement && m && m.lieu !== "France" ? pop.zone / pop.departement : null;
@@ -131,11 +156,11 @@ export default async function handler(req, res) {
     resultat.plan = plan(resultat);
     resultat.conseils = conseils(resultat);
 
-    const deja = await sb(`audits_artisans?siren=eq.${e.siren}&created_at=gte.${jours(1)}&select=id&limit=1`) || [];
+    const deja = e.siren ? await sb(`audits_artisans?siren=eq.${e.siren}&created_at=gte.${jours(1)}&select=id&limit=1`) || [] : [];
     await sb("audits_artisans", { method: "POST", prefer: "return=minimal", body: JSON.stringify({ siren: e.siren, entreprise: e.entreprise, ville: pt.ville, code_postal: pt.cp, metier, rayon_km: rayon, mini: est.mini, maxi: est.maxi,
       resultat: { ...resultat, cpc: m?.cpc ?? null, clicsGoogle: est.clicsGoogle, departement: m, indice }, source: String(p.source || "direct").slice(0, 30), artisan_id: e.id || null }) }).catch((x) => console.error("audit enregistrement:", x.message));
-    if (!deja.length && p.source !== "test") await envoyerMail({ to: EMAIL_RMS, subject: `📊 Audit gratuit : ${e.entreprise} (${pt.ville})`,
-      html: `<p><b>${esc(e.entreprise)}</b> vient de faire son audit gratuit.</p><p>${esc(NOMS[metier])}${sp ? " · veut développer : <b>" + esc(sp.nom) + "</b>" : ""} · ${esc(pt.ville)} (${esc(pt.cp)}) · ${rayon} km<br>Résultat affiché : <b>${est.mini} à ${est.maxi} contacts</b> pour 150 € HT (estimation).<br>Potentiel de la zone : <b>${esc(resultat.potentiel.niveau || "non mesuré")}</b>.<br>Recherches Google dans la zone : ${recherches ?? "non disponible"} par mois.</p>` }).catch(() => {});
+    if (!deja.length && p.source !== "test") await envoyerMail({ to: EMAIL_RMS, subject: `📊 Audit gratuit : ${e.entreprise || NOMS[metier]} (${pt.ville})`,
+      html: `<p><b>${esc(e.entreprise || "Un artisan (entreprise non indiquée)")}</b> vient de faire son audit gratuit.</p><p>${esc(NOMS[metier])}${sp ? " · veut développer : <b>" + esc(sp.nom) + "</b>" : ""} · ${esc(pt.ville)} (${esc(pt.cp)}) · ${rayon} km<br>Résultat affiché : <b>${est.mini} à ${est.maxi} contacts</b> pour 150 € HT (estimation).<br>Potentiel de la zone : <b>${esc(resultat.potentiel.niveau || "non mesuré")}</b>.<br>Recherches Google dans la zone : ${recherches ?? "non disponible"} par mois.</p>` }).catch(() => {});
     return res.json({ ok: true, ...resultat });
   } catch (x) {
     console.error("audit:", x.message);
