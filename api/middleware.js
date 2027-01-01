@@ -75,7 +75,7 @@ function loginPage(next, erreur) {
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#2e7d32">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/admin-apple-180.png">
 <title>Connexion — SalesFlow</title>
 <style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f7f4;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;color:#1b1b1b}
@@ -91,7 +91,7 @@ button{width:100%;margin-top:20px;padding:14px;font-size:17px;font-weight:600;co
 .oeil{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;margin:0;padding:0;background:none;border:0;font-size:22px;line-height:1;cursor:pointer}
 </style></head><body>
 <form method="post" action="/connexion">
-<img src="/icon-192.png" alt="EcoSky">
+<img src="/admin-192.png" alt="EcoSky">
 <h1>SalesFlow</h1>
 ${erreur ? `<p class="err">${esc(erreur)}</p>` : ""}
 <input type="hidden" name="next" value="${esc(next)}">
