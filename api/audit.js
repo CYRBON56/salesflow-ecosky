@@ -118,11 +118,14 @@ async function demanderRappelLien(token, ip, ua) {
   return "";
 }
 
-async function noterVisiteMail(id) {
+// quoi : « visite » (page ouverte), « video » (vidéo lancée avec le son), « audit » (audit terminé) → onglet Marketing
+async function noterVisiteMail(id, quoi = "visite") {
   const [pr] = await sb(`prospects_paysagiste?id=eq.${encodeURIComponent(id)}&select=email`) || [];
   if (!pr?.email) return;
-  const [v] = await sb(`prospection_envois?email=eq.${encodeURIComponent(pr.email)}&campagne=eq.skyeco_pro_email&order=envoye_le.desc&limit=1&select=id,clic_le,nb_clics`) || [];
-  if (v) await sb(`prospection_envois?id=eq.${v.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ clic_le: v.clic_le || new Date().toISOString(), nb_clics: (v.nb_clics || 0) + 1 }) });
+  const [v] = await sb(`prospection_envois?email=eq.${encodeURIComponent(pr.email)}&campagne=eq.skyeco_pro_email&order=envoye_le.desc&limit=1&select=id,clic_le,nb_clics,video_le`) || [];
+  const le = new Date().toISOString();
+  const maj = quoi === "video" ? { video_le: v?.video_le || le } : quoi === "audit" ? { audit_le: le } : { clic_le: v?.clic_le || le, nb_clics: (v?.nb_clics || 0) + 1 };
+  if (v) await sb(`prospection_envois?id=eq.${v.id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify(maj) });
 }
 
 export default async function handler(req, res) {
@@ -130,7 +133,7 @@ export default async function handler(req, res) {
   const p = req.method === "POST" ? (typeof req.body === "object" && req.body ? req.body : {}) : req.query || {};
   try {
     if (p.action === "visite") { // clic depuis le mail de campagne
-      if (req.method === "POST" && /^[0-9a-f-]{36}$/i.test(p.e || "")) await noterVisiteMail(p.e).catch((x) => console.error("audit visite:", x.message));
+      if (req.method === "POST" && /^[0-9a-f-]{36}$/i.test(p.e || "")) await noterVisiteMail(p.e, p.quoi === "video" ? "video" : "visite").catch((x) => console.error("audit visite:", x.message));
       return res.json({ ok: true });
     }
     if (p.action === "listes") return res.json({ ok: true, entreprise: "", ville: "", cp: "", metier: "", rayon: 30, metiers: NOMS, specialites: LISTE_SPECIALITES });
@@ -179,6 +182,7 @@ export default async function handler(req, res) {
     const deja = e.siren ? await sb(`audits_artisans?siren=eq.${e.siren}&created_at=gte.${jours(1)}&select=id&limit=1`) || [] : [];
     await sb("audits_artisans", { method: "POST", prefer: "return=minimal", body: JSON.stringify({ siren: e.siren, entreprise: e.entreprise, ville: pt.ville, code_postal: pt.cp, metier, rayon_km: rayon, mini: est.mini, maxi: est.maxi,
       resultat: { ...resultat, zones, cpc: m?.cpc ?? null, clicsGoogle: est.clicsGoogle, departement: m, indice }, source: String(p.source || "direct").slice(0, 30), artisan_id: e.id || null }) }).catch((x) => console.error("audit enregistrement:", x.message));
+    if (/^[0-9a-f-]{36}$/i.test(p.e || "")) await noterVisiteMail(p.e, "audit").catch((x) => console.error("audit mail:", x.message));
     if (!deja.length && p.source !== "test") await envoyerMail({ to: EMAIL_RMS, subject: `📊 Audit gratuit : ${e.entreprise || NOMS[metier]} (${pt.ville})`,
       html: `<p><b>${esc(e.entreprise || "Un artisan (entreprise non indiquée)")}</b> vient de faire son audit gratuit.</p><p>${esc(NOMS[metier])}${sp ? " · veut développer : <b>" + esc(sp.nom) + "</b>" : ""} · ${esc(pt.ville)} (${esc(pt.cp)}) <br>Distance conseillée : <b>${rayon} km</b><br>Résultat affiché : <b>${est.contacts} contact${est.contacts > 1 ? "s" : ""}</b> pour 150 € HT (estimation).<br>${zones.length ? `Par distance : ${zones.map((z) => `${z.rayon} km = ${z.contacts}`).join(", ")}.<br>` : ""}Potentiel de la zone : <b>${esc(resultat.potentiel.niveau || "non mesuré")}</b>.<br>Recherches Google dans la zone : ${recherches ?? "non disponible"} par mois.</p>` }).catch(() => {});
     return res.json({ ok: true, ...resultat, zones: zones.map((z) => ({ ...z, ...detail(z) })) });

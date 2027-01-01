@@ -51,6 +51,9 @@
   .rouge { color:#b3261e; font-weight:700; } details summary { cursor:pointer; font-weight:700; } .texte { white-space:pre-wrap; overflow-wrap:anywhere; margin-top:8px; font-size:14px; }
   iframe.mail { width:100%; height:560px; border:0; margin-top:8px; background:#fff; } .plus { width:100%; margin-top:10px; background:#eef3ef; color:var(--encre); }
   .tete { display:flex; justify-content:space-between; align-items:center; } .tete button { background:none; color:var(--vert); padding:6px; font-size:14px; }
+  .chaud { background:#ffe0da; color:#a12a12; } .tiede { background:#ffe9c9; color:#8a4b00; } .froid { background:#e5eef7; color:#2c5378; }
+  .sous { display:flex; gap:6px; margin-bottom:12px; } .sous.hidden { display:none; } .sous button { flex:1; background:#fff; color:var(--encre); border:1px solid #cfd8d2; font-size:14px; padding:10px 4px; } .sous button.on { background:var(--vert); color:#fff; border-color:var(--vert); }
+  .liens button.choix { background:#fff; color:var(--encre); border:1px solid #cfd8d2; } .liens button.choix.on { background:#dff3e6; border-color:var(--vert); } .liens a.appel { background:var(--vert); color:#fff; border-color:var(--vert); font-weight:700; }
   #liste .ligne { justify-content:flex-start; }
 </style>
 </head>
@@ -69,6 +72,13 @@
     <h2>Ce qui vient de se passer</h2><div class="carte" id="fil"></div>
     <h2>Quelqu'un ne veut plus rien recevoir ?</h2>
     <div class="carte"><input id="stopVal" placeholder="Son mail ou son portable"><button id="btnStop" style="width:100%;margin-top:8px">Ne plus lui écrire</button><div class="petit" id="stopRet"></div></div>
+  </div>
+  <div id="sousMkt" class="sous hidden"><button data-v="vMkt">🔥 À rappeler</button><button data-v="vMails">✉️ Mails</button><button data-v="vSms">📲 SMS</button></div>
+  <div id="vMkt" class="vue hidden">
+    <div class="funnel" id="cMkt"></div>
+    <div class="petit">🔥 Chaud : a lancé la vidéo avec le son, fait son audit, répondu ou demandé un appel. 🟠 Tiède : a ouvert la page. ❄️ Froid : n'a pas ouvert la page.</div>
+    <div class="filtres"><select id="fMkt" aria-label="Filtrer"><option value="rappeler">À rappeler</option><option value="chaud">🔥 Chauds</option><option value="tiede">🟠 Tièdes</option><option value="froid">❄️ Froids</option><option value="faits">Déjà rappelés</option><option value="tous">Tous</option></select><input id="qMkt" placeholder="Nom, ville, téléphone"></div>
+    <div id="lMkt"></div><button class="plus hidden" id="plusMkt">Voir la suite</button>
   </div>
   <div id="vMails" class="vue hidden">
     <table class="tab" id="cMails"></table><div class="petit">Les visites depuis le mail sont comptées à partir du 23 décembre.</div>
@@ -115,7 +125,7 @@
     <div id="liste"></div>
   </div>
 </main>
-<nav id="nav" class="hidden"><button data-v="vAccueil"><span>🏠</span>Accueil</button><button data-v="vMails"><span>✉️</span>Mails</button><button data-v="vSms"><span>📲</span>SMS</button><button data-v="vAudits"><span>📊</span>Audits</button><button data-v="vListe"><span>👷</span>Artisans</button></nav>
+<nav id="nav" class="hidden"><button data-v="vAccueil"><span>🏠</span>Accueil</button><button data-v="vMkt"><span>📣</span>Marketing</button><button data-v="vAudits"><span>📊</span>Audits</button><button data-v="vListe"><span>👷</span>Artisans</button></nav>
 <script>
 function $(id) { return document.getElementById(id); }
 var TOUS = [], CODE = "", SELECTION = {};
@@ -242,7 +252,7 @@ $("liste").onclick = async function (e) {
   location.href = "/artisan.html";
 };
 // ---------- Suivi complet (22/12/2026) ----------
-var R = null, TITRES = { vAccueil: "Skyeco", vMails: "Mails", vSms: "SMS", vAudits: "Audits", vListe: "Artisans" }, CHARGE = {}, PAGES = { mails: 0, audits: 0 }, nSms = 50;
+var R = null, TITRES = { vAccueil: "Skyeco", vMkt: "Marketing", vMails: "Marketing", vSms: "Marketing", vAudits: "Audits", vListe: "Artisans" }, CHARGE = {}, PAGES = { mkt: 0, mails: 0, audits: 0 }, nSms = 50;
 var QUOI = { visite_mail: ["✉️", "est venu depuis le mail"], lien_sms: ["👀", "a ouvert le lien du SMS"], video: ["🎬", "a lancé la vidéo"], audit: ["📊", "a fait son audit"], inscrit: ["🎉", "s'est inscrit"], contact: ["📞", "a reçu un contact"], paiement: ["💶", "a payé"], sms_recu: ["💬", "a répondu par SMS"] };
 async function api(d) {
   d.code = CODE;
@@ -292,7 +302,35 @@ $("btnStop").onclick = async function () {
 };
 function ligne(nom, detail, badges) { return '<div class="carte"><div class="nom">' + esc(nom) + '</div><div class="petit">' + detail + "</div>" + badges + "</div>"; }
 function badge(c, t) { return '<span class="badge ' + c + '">' + t + "</span>"; }
-var demande = 0;
+var demande = 0, demandeMkt = 0, FICHES = {};
+var CHALEUR = { chaud: ["chaud", "🔥 Chaud"], tiede: ["tiede", "🟠 Tiède"], froid: ["froid", "❄️ Froid"], inscrit: ["actif", "🎉 Inscrit"], stop: ["archive", "🛑 Ne plus contacter"] };
+var ETATS = [["rappele", "☎️ Rappelé"], ["interesse", "👍 Intéressé"], ["pas_interesse", "👎 Pas intéressé"]];
+function telLisible(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length < 9) return ""; return ("0" + d.slice(-9)).replace(/(\d\d)(?=\d)/g, "$1 "); }
+function ficheMkt(c) {
+  var t = telLisible(c.tel), brut = t.replace(/ /g, ""), k = CHALEUR[c.chaleur], S = [];
+  if (c.mail_le) S.push("✉️ Mail envoyé le " + date(c.mail_le));
+  if (c.sms_le) S.push("📲 SMS envoyé le " + date(c.sms_le) + (c.sms_statut === "delivered" ? " (reçu)" : nonRecu(c) ? " (non reçu)" : ""));
+  if (c.page_le) S.push("👀 Page ouverte le " + date(c.page_le) + (c.doute ? " (peut-être l'antivirus de sa messagerie)" : ""));
+  if (c.video_le) S.push("🎬 Vidéo lancée le " + date(c.video_le));
+  if (c.audit_le) S.push("📊 Audit fait le " + date(c.audit_le));
+  if (c.rappel_le) S.push("📞 A demandé un appel le " + date(c.rappel_le));
+  if (c.reponse_le) S.push("💬 A répondu le " + date(c.reponse_le) + " : « " + esc(c.reponse) + " »");
+  return '<div class="carte" data-cle="' + esc(c.cle) + '"><div class="ligne"><div class="nom">' + esc(c.nom) + '</div><span class="badge ' + k[0] + '" style="margin:0;white-space:nowrap">' + k[1] + '</span></div><div class="petit">' + esc([c.ville, /^\d{4}[A-Z]$/.test(c.metier || "") ? "" : c.metier, t].filter(Boolean).join(" · ")) + '</div><div class="petit">' + S.join("<br>") + "</div>"
+    + (c.note ? '<div class="texte">📝 ' + esc(c.note) + "</div>" : "")
+    + (c.chaleur === "stop" ? "" : '<div class="liens">' + (t ? '<a class="appel" href="tel:' + brut + '">📞 Appeler</a>' + (/^0[67]/.test(brut) ? '<a href="sms:' + brut + '">💬 SMS</a>' : "") : "")
+    + ETATS.map(function (e) { return '<button class="choix' + (c.etat === e[0] ? " on" : "") + '" data-etat="' + e[0] + '" aria-pressed="' + (c.etat === e[0]) + '">' + e[1] + "</button>"; }).join("") + '<button class="choix" data-note="1">📝 Note</button></div>') + "</div>";
+}
+async function listeMkt(suite) {
+  var no = ++demandeMkt; if (!suite) { PAGES.mkt = 0; if (!$("lMkt").innerHTML) $("lMkt").innerHTML = '<p class="compte">Chargement…</p>'; }
+  var j = await api({ action: "marketing", page: PAGES.mkt, filtre: $("fMkt").value, q: $("qMkt").value });
+  if (no !== demandeMkt) return;
+  if (!j.ok) { $("lMkt").innerHTML = '<p class="err">' + esc(j.erreur || "Chargement impossible.") + "</p>"; return; }
+  $("cMkt").innerHTML = [["À rappeler", j.compte.rappeler], ["🔥 Chauds", j.compte.chaud], ["🟠 Tièdes", j.compte.tiede], ["Déjà rappelés", j.compte.faits]].map(function (x) { return "<div><b>" + n(x[1]) + "</b><small>" + x[0] + "</small></div>"; }).join("");
+  if (!suite) FICHES = {}; j.lignes.forEach(function (c) { FICHES[c.cle] = c; });
+  var h = j.lignes.map(ficheMkt).join("");
+  if (suite) $("lMkt").insertAdjacentHTML("beforeend", h); else $("lMkt").innerHTML = h || '<p class="compte">Personne dans cette liste pour le moment.</p>';
+  $("plusMkt").classList.toggle("hidden", !j.suite);
+}
 async function listeMails(suite) {
   var no = ++demande; if (!suite) PAGES.mails = 0;
   var j = await api({ action: "mails", page: PAGES.mails, filtre: $("fMails").value, q: $("qMails").value });
@@ -337,12 +375,28 @@ function aller(v) {
   if (!TITRES[v]) v = "vAccueil";
   document.querySelectorAll(".vue").forEach(function (x) { x.classList.toggle("hidden", x.id !== v); });
   document.querySelectorAll("nav button").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-v") === v); });
+  var mkt = TITRES[v] === "Marketing"; $("sousMkt").classList.toggle("hidden", !mkt);
+  document.querySelectorAll("#sousMkt button").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-v") === v); });
+  if (mkt) document.querySelector('nav [data-v="vMkt"]').classList.add("on");
   $("titre").textContent = TITRES[v]; memo("suivi_vue", v); window.scrollTo(0, 0);
   if ((v === "vMails" || v === "vSms") && !CHARGE.textes) { CHARGE.textes = 1; textes(); }
   if (CHARGE[v]) return; CHARGE[v] = 1;
-  if (v === "vMails") listeMails(); if (v === "vSms") autresSms(); if (v === "vAudits") listeAudits();
+  if (v === "vMkt") listeMkt(); if (v === "vMails") listeMails(); if (v === "vSms") autresSms(); if (v === "vAudits") listeAudits();
 }
-$("nav").onclick = function (e) { var b = e.target.closest("button"); if (b) aller(b.getAttribute("data-v")); };
+$("lMkt").onclick = async function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  var carte = b.closest("[data-cle]"), c = FICHES[carte.getAttribute("data-cle")], etat = c.etat || "", note = c.note || "";
+  if (b.getAttribute("data-note")) { var t = prompt("Votre note sur " + c.nom, note); if (t === null) return; note = t; etat = etat || "rappele"; }
+  else etat = b.getAttribute("data-etat") === c.etat ? "" : b.getAttribute("data-etat");
+  if (!etat && note && !confirm("Remettre " + c.nom + " dans la liste à rappeler ? Votre note sera effacée.")) return;
+  carte.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+  var j = await api({ action: "marketing_etat", cle: c.cle, etat: etat, note: note });
+  if (!j.ok) alert(j.erreur || "Action impossible, réessayez."); else { c.etat = etat || null; c.note = etat ? note : null; }
+  carte.outerHTML = ficheMkt(c);
+};
+$("fMkt").onchange = function () { listeMkt(); }; $("plusMkt").onclick = function () { PAGES.mkt++; listeMkt(true); };
+var attenteMkt; $("qMkt").oninput = function () { clearTimeout(attenteMkt); attenteMkt = setTimeout(function () { listeMkt(); }, 400); };
+$("sousMkt").onclick = $("nav").onclick = function (e) { var b = e.target.closest("button"); if (b) aller(b.getAttribute("data-v")); };
 $("actualiser").onclick = async function () { this.disabled = true; CHARGE = {}; nSms = 50; await charger(); this.disabled = false; };
 var attente; $("qMails").oninput = function () { clearTimeout(attente); attente = setTimeout(function () { listeMails(); }, 350); };
 $("fMails").onchange = function () { listeMails(); }; $("plusMails").onclick = function () { PAGES.mails++; listeMails(true); };

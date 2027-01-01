@@ -249,6 +249,7 @@ $("video").addEventListener("timeupdate", function () {
 var videoVueEnvoyee = false;
 // « Vidéo lancée » dans le suivi = la personne a mis le son ou lancé une vidéo, pas le démarrage automatique muet.
 function videoLancee() {
+  if (!videoVueEnvoyee && !token && q.get("e")) { videoVueEnvoyee = true; fetch("/api/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "visite", quoi: "video", e: q.get("e") }) }).catch(function () {}); return; }
   if (videoVueEnvoyee || !token || q.get("apercu") === "1") return;
   videoVueEnvoyee = true;
   fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invitation_video", token: token }) }).catch(function () {});
@@ -278,7 +279,7 @@ function voir(n) { ["a2", "a3", "a4"].forEach(function (i) { $(i).classList.togg
 function auditErreur(m) { $("aErr").textContent = m; $("aErr").classList.remove("hidden"); }
 function montrerInscription() { $("inscr").style.display = "flex"; $("sansAudit").classList.add("hidden"); }
 async function appelAudit(d) {
-  if (token) d.token = token;
+  if (token) d.token = token; else if (q.get("e")) d.e = q.get("e");
   d.source = q.get("utm_source") || (token ? "sms" : "direct");
   try { var r = await fetch("/api/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }); return await r.json(); }
   catch (e) { return { ok: false, erreur: "Connexion impossible, réessayez." }; }
