@@ -123,52 +123,53 @@ export default async function handler(req, res) {
 export function construireEmail(c) {
   // Numéro du prospect dans le lien : la page signale la visite (api/audit.js, action « visite »)
   const lien = `${LIEN_INSCRIPTION}&e=${encodeURIComponent(c.id)}`;
-  // 01/01/2027 : vœux, « on vous trouve des clients », satisfait ou arrêté, à la demande de Cyrille. Jamais de nombre de clients garanti.
-  const sujet = 'Bonne année 2027 ! Besoin de clients ? Ce mail est fait pour vous';
+  // 01/01/2027 : « laissez-moi 3 minutes » (durée réelle de la vidéo de vœux), satisfait ou arrêté, à la demande de Cyrille. Jamais de nombre de clients garanti.
+  const sujet = 'Bonne année 2027 ! Laissez-moi 3 minutes pour vous convaincre';
 
   const texte = `Bonne année 2027 !
 
-Vous avez besoin de clients ? Ce mail est fait pour vous. On vous trouve des clients.
+Vous avez besoin de clients ? Laissez-moi 3 minutes pour vous convaincre.
 
-Moi, c'est Cyrille. Je suis artisan depuis 20 ans et j'ai créé Skyeco pour ça : on fait votre publicité près de chez vous, et les personnes qui ont un projet arrivent directement sur votre téléphone.
+Moi, c'est Cyrille, artisan depuis 20 ans. Qui sait mieux qu'un artisan quels clients il vous faut, et comment les trouver ? C'est pour ça que j'ai créé Skyeco.
+
+Regardez ma vidéo de 3 minutes, vous ne serez pas déçu : ${lien}
+
+Mon but, c'est qu'on devienne partenaires sur du long terme.
 
 SATISFAIT OU ARRÊTÉ
 - Pas de forfait
 - Pas d'engagement
 - Vous arrêtez quand vous voulez
 
-Cliquez ici, vous ne serez pas déçu : ${lien}
-
-Commencez par l'audit gratuit : votre métier, votre ville, et vous voyez tout de suite combien de contacts vous pouvez espérer pour 150 € HT.
-
-Faire mon audit gratuit : ${lien}
+Juste sous la vidéo, l'audit gratuit vous dit combien de contacts vous pouvez espérer près de chez vous.
 
 Une question ? Appelez-moi au 06 45 68 83 94.
 
 Cyrille Bon, fondateur de Skyeco
 
-Vous ne voulez plus de mail de ma part ? Répondez STOP.`;
+Ce n'est pas pour vous ? Répondez STOP et je ne vous ennuie plus.`;
 
   const html = `
-    <div style="font-family:Arial,sans-serif;font-size:15px;color:#222;line-height:1.55;max-width:560px">
+    <div style="font-family:Arial,sans-serif;font-size:16px;color:#222;line-height:1.55;max-width:560px">
       <p style="font-size:24px;line-height:1.25;font-weight:bold;color:#1a7a4c;margin:0 0 14px">Bonne année 2027 !</p>
-      <p style="font-size:19px;line-height:1.35;margin:0 0 16px"><strong>Vous avez besoin de clients ? Ce mail est fait pour vous. On vous trouve des clients.</strong></p>
-      <p>Moi, c'est Cyrille. Je suis artisan depuis 20 ans et j'ai créé <strong>Skyeco</strong> pour ça : on fait votre publicité près de chez vous, et les personnes qui ont un projet arrivent directement sur votre téléphone.</p>
+      <p style="font-size:20px;line-height:1.35;margin:0 0 16px"><strong>Vous avez besoin de clients ? Laissez-moi 3 minutes pour vous convaincre.</strong></p>
+      <p>Moi, c'est Cyrille, artisan depuis 20 ans. Qui sait mieux qu'un artisan quels clients il vous faut, et comment les trouver ? C'est pour ça que j'ai créé <strong>Skyeco</strong>.</p>
+      <p style="text-align:center;margin:20px 0 8px">
+        <a href="${lien}" style="color:#1a7a4c;font-size:18px;font-weight:bold">👇 Cliquez ici, vous ne serez pas déçu</a>
+      </p>
+      <p style="text-align:center;margin:0 0 20px">
+        <a href="${lien}"><img src="${IMAGE_VIDEO}" alt="Voir la vidéo de Cyrille (3 minutes)" width="280" height="311" style="display:inline-block;border:0;border-radius:12px"></a>
+      </p>
+      <p>Mon but, c'est qu'on devienne <strong>partenaires sur du long terme</strong>.</p>
       <div style="background:#eef7f1;border-left:5px solid #1a7a4c;padding:14px 18px;margin:18px 0">
         <strong style="font-size:19px;color:#1a7a4c">Satisfait ou arrêté</strong><br>
         ✅ Pas de forfait<br>
         ✅ Pas d'engagement<br>
         ✅ Vous arrêtez quand vous voulez
       </div>
-      <p style="text-align:center;margin:20px 0 8px">
-        <a href="${lien}" style="color:#1a7a4c;font-size:18px;font-weight:bold">👇 Cliquez ici, vous ne serez pas déçu</a>
-      </p>
-      <p style="text-align:center;margin:0 0 20px">
-        <a href="${lien}"><img src="${IMAGE_VIDEO}" alt="Voir la vidéo de Cyrille" width="280" height="311" style="display:inline-block;border:0;border-radius:12px"></a>
-      </p>
-      <p>Commencez par l'<strong>audit gratuit</strong> : votre métier, votre ville, et vous voyez tout de suite combien de contacts vous pouvez espérer pour 150 € HT.</p>
+      <p>Juste sous la vidéo, l'<strong>audit gratuit</strong> vous dit combien de contacts vous pouvez espérer près de chez vous.</p>
       <p style="text-align:center;margin:24px 0">
-        <a href="${lien}" style="background:#1a7a4c;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold">Faire mon audit gratuit</a>
+        <a href="${lien}" style="background:#1a7a4c;color:#fff;padding:13px 24px;border-radius:6px;text-decoration:none;font-weight:bold">▶ Voir la vidéo de 3 minutes</a>
       </p>
       <p>Une question ? Appelez-moi au <strong>06 45 68 83 94</strong>.</p>
       <table cellpadding="0" cellspacing="0" border="0" style="margin:18px 0">
@@ -182,11 +183,12 @@ Vous ne voulez plus de mail de ma part ? Répondez STOP.`;
           </td>
         </tr>
       </table>
-      <p style="color:#777;font-size:13px">Vous ne voulez plus de mail de ma part ? Répondez STOP.</p>
+      <p style="color:#666;font-size:14px">Ce n'est pas pour vous ? Répondez STOP et je ne vous ennuie plus.</p>
     </div>`;
 
   return {
-    from: EXPEDITEUR,
+    // Un nom plutôt qu'une adresse nue dans la boîte de réception
+    from: `"Cyrille Bon, Skyeco" <${String(EXPEDITEUR || '').replace(/^.*<|>.*$/g, '')}>`,
     to: [c.email],
     // Les réponses (dont les STOP) arrivent dans la boîte RMS
     reply_to: EMAIL_RMS,
