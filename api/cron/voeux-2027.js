@@ -8,7 +8,7 @@ import { logSms } from "../_sms-log.js";
 // Mettre true pour tout arrêter. 01/01/2027 : nouvelle vidéo en ligne, envoi et texte validés par Cyrille.
 const SUSPENDU = false;
 const MAX = 23;
-export const texteVoeux = (jeton) => `Bonne année 2027 ! C'est Cyrille, artisan depuis 20 ans et créateur de Skyeco. En vidéo, comment l'application suit vos futurs clients à votre place. Si vous le souhaitez, je vous appelle en janvier pour vous expliquer. Vidéo et audit gratuit : https://www.skyeco.fr/inscription?v=voeux&i=${jeton} STOP pour ne plus recevoir de SMS.`;
+export const texteVoeux = (jeton) => `Salut et bonne année ! C'est Cyrille, de Skyeco, l'application qui vous trouve des clients. Envie d'augmenter votre chiffre d'affaires dès janvier ? Regardez la vidéo et faites votre audit gratuit : https://www.skyeco.fr/inscription?v=voeux&i=${jeton} STOP pour ne plus recevoir de SMS.`;
 
 export default async function handler(req, res) {
   if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ ok: false });
