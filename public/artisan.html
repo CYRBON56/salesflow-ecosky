@@ -119,10 +119,30 @@
 
   <!-- 29/12/2026 : liste de tous les artisans, pour Cyrille (identifiant « admin » + code maître) -->
   <section id="vAdmin" class="card hidden">
+    <button type="button" class="big" id="btnAdmMarketing" style="margin-bottom:14px">📣 Marketing : qui rappeler ?</button>
     <h2>Mes artisans</h2>
     <label>Chercher<input id="admCherche" placeholder="Nom, ville, téléphone…" autocomplete="off"></label>
     <p class="detail" id="admCompte"></p>
     <div id="admListe"></div>
+  </section>
+
+  <!-- 01/01/2027 : Marketing Skyeco (mails et SMS aux artisans), réservé à Cyrille : code maître vérifié par le serveur -->
+  <section id="vMarketing" class="hidden">
+    <form class="card hidden" id="mkAcces">
+      <h2>📣 Marketing Skyeco</h2>
+      <p class="detail" style="margin-bottom:12px">Cette page montre tous les artisans contactés par Skyeco. Elle est réservée à Cyrille.</p>
+      <label>Code maître<input type="password" id="mkCode" autocomplete="off"></label>
+      <button class="big">Ouvrir</button>
+      <div class="err" id="mkErr" role="alert"></div>
+    </form>
+    <div id="mkPage" class="hidden">
+      <div class="chiffres" id="mkComptes" style="margin-bottom:12px"></div>
+      <label>Afficher<select id="mkFiltre"><option value="rappeler">📞 À rappeler</option><option value="chaud">🔥 Chauds</option><option value="tiede">🟠 Tièdes</option><option value="froid">❄️ Froids</option><option value="faits">✅ Déjà rappelés</option><option value="tous">Tous</option></select></label>
+      <label>Chercher<input id="mkCherche" placeholder="Nom, ville, téléphone…" autocomplete="off"></label>
+      <p class="detail" style="margin-bottom:12px">🔥 Chaud : a lancé la vidéo avec le son, fait son audit, répondu ou demandé un appel. 🟠 Tiède : a ouvert la page. ❄️ Froid : n'a pas ouvert la page.</p>
+      <div id="mkListe"></div>
+      <button type="button" class="sec big hidden" id="mkSuite">Voir la suite</button>
+    </div>
   </section>
 
   <!-- Contacts -->
@@ -498,6 +518,7 @@
   <button data-v="vReglages"><span>⚙️</span>Réglages</button>
   <button data-v="vRapport"><span>📊</span>Rapport</button>
   <button data-v="vReseaux" id="navReseaux" hidden><span>📱</span>Réseaux</button>
+  <button data-v="vMarketing" id="navMarketing" hidden><span>🔥</span>Marketing</button>
 </nav>
 
 <dialog id="dlgBienvenue" style="width:min(96vw,520px)">
@@ -712,7 +733,8 @@ async function connexion() {
     if (j.artisan.a_un_fond) appliquerFond(S.slug, j.artisan.fond_maj || "1");
     $("vConnexion").classList.add("hidden"); $("vAdmin").classList.add("hidden"); $("nav").classList.remove("hidden");
     $("btnMesArtisans").classList.toggle("hidden", !memo("artisan_admin"));
-    var rx = !!j.artisan.reseaux; $("navReseaux").hidden = !rx; $("nav").style.gridTemplateColumns = rx ? "repeat(7,1fr)" : "";
+    var rx = !!j.artisan.reseaux; $("navReseaux").hidden = !rx;
+    var mk = MK.espaces.indexOf(S.slug) >= 0; $("navMarketing").hidden = !mk; $("nav").style.gridTemplateColumns = rx || mk ? "repeat(" + (6 + rx + mk) + ",1fr)" : "";
     voir(rx && RX.retour ? "vReseaux" : "vContacts");
     if (j.artisan.premiere_connexion) $("dlgBienvenue").showModal(); else appelEnAttente();
   } catch (e) {
@@ -721,7 +743,7 @@ async function connexion() {
   $("btnConnexion").disabled = false;
 }
 
-var VUES = ["vContacts", "vMarches", "vDevisAccueil", "vAnnonce", "vFiche", "vDevis", "vSolde", "vReglages", "vRapport", "vReseaux"];
+var VUES = ["vContacts", "vMarches", "vDevisAccueil", "vAnnonce", "vFiche", "vDevis", "vSolde", "vReglages", "vRapport", "vReseaux", "vMarketing"];
 function voir(v) {
   VUES.forEach(function (id) { $(id).classList.toggle("hidden", id !== v); });
   var onglet = (v === "vFiche" || v === "vDevis" || v === "vMarches") ? "vContacts" : v;
@@ -731,7 +753,73 @@ function voir(v) {
   if (v === "vDevisAccueil") chargerDevisAccueil();
   if (v === "vMarches") chargerMarches();
   if (v === "vReseaux") chargerReseaux();
+  if (v === "vMarketing") ouvrirMarketing();
 }
+
+// 01/01/2027 : onglet Marketing, dans les espaces de Cyrille seulement. Sans code maître, le serveur ne donne rien.
+var MK = { espaces: ["rms-ecosky", "test-cyrille-demo"], page: 0, demande: 0, fiches: {} };
+var MK_CHALEUR = { chaud: ["chaud", "🔥 Chaud"], tiede: ["tiède", "🟠 Tiède"], froid: ["froid", "❄️ Froid"], inscrit: ["", "🎉 Inscrit"], stop: ["", "🛑 Ne plus contacter"] };
+var MK_ETATS = [["rappele", "☎️ Rappelé"], ["interesse", "👍 Intéressé"], ["pas_interesse", "👎 Pas intéressé"]];
+function mkTel(t) { var d = String(t || "").replace(/\D/g, ""); return d.length < 9 ? "" : ("0" + d.slice(-9)).replace(/(\d\d)(?=\d)/g, "$1 "); }
+function mkDate(d) { d = new Date(d); return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); }
+async function mkApi(d) {
+  d.code = memo("artisan_admin") || "";
+  try {
+    var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }), j = await r.json();
+    if (r.status === 401) { memo("artisan_admin", ""); mkAcces(j.erreur); }
+    return j;
+  } catch (e) { return { ok: false, erreur: "Connexion impossible, réessayez." }; }
+}
+function mkAcces(erreur) { $("mkPage").classList.add("hidden"); $("mkAcces").classList.remove("hidden"); $("mkErr").textContent = erreur || ""; $("mkListe").innerHTML = ""; }
+function ouvrirMarketing() {
+  if (!memo("artisan_admin")) return mkAcces();
+  $("mkAcces").classList.add("hidden"); $("mkPage").classList.remove("hidden"); mkCharger();
+}
+function mkFiche(c) {
+  var t = mkTel(c.tel), brut = t.replace(/ /g, ""), k = MK_CHALEUR[c.chaleur], L = [];
+  if (c.mail_le) L.push("✉️ Mail envoyé le " + mkDate(c.mail_le));
+  if (c.sms_le) L.push("📲 SMS envoyé le " + mkDate(c.sms_le) + (c.sms_statut === "delivered" ? " (reçu)" : /^(undelivered|failed)$/.test(c.sms_statut || "") ? " (non reçu)" : ""));
+  if (c.page_le) L.push("👀 Page ouverte le " + mkDate(c.page_le) + (c.doute ? " (peut-être l'antivirus de sa messagerie)" : ""));
+  if (c.video_le) L.push("🎬 Vidéo lancée le " + mkDate(c.video_le));
+  if (c.audit_le) L.push("📊 Audit fait le " + mkDate(c.audit_le));
+  if (c.rappel_le) L.push("📞 A demandé un appel le " + mkDate(c.rappel_le));
+  if (c.reponse_le) L.push("💬 A répondu le " + mkDate(c.reponse_le) + " : « " + esc(c.reponse) + " »");
+  return '<div class="card" data-mk="' + esc(c.cle) + '"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b style="font-size:17px;overflow-wrap:anywhere">' + esc(c.nom) + '</b><span class="note ' + k[0] + '" style="margin:0;white-space:nowrap">' + k[1] + '</span></div><div class="detail" style="font-size:14px">' + esc([c.ville, /^\d{4}[A-Z]$/.test(c.metier || "") ? "" : c.metier, t].filter(Boolean).join(" · ")) + '</div><div class="detail" style="font-size:14px">' + L.join("<br>") + "</div>"
+    + (c.note ? '<div class="msg">📝 ' + esc(c.note) + "</div>" : "")
+    + (c.chaleur === "stop" ? "" : (t ? '<div style="display:flex;gap:8px;margin-top:12px"><a class="btn" style="flex:1" href="tel:' + brut + '">📞 Appeler</a>' + (/^0[67]/.test(brut) ? '<a class="btn" style="flex:1;background:#eceae4" href="sms:' + brut + '">💬 SMS</a>' : "") + "</div>" : "")
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">' + MK_ETATS.map(function (e) { var on = c.etat === e[0]; return '<button type="button" class="sec" style="font-size:14px;padding:10px 4px' + (on ? ";background:#c9efd5" : "") + '" aria-pressed="' + on + '" data-mk-etat="' + e[0] + '">' + e[1] + "</button>"; }).join("") + '<button type="button" class="sec" style="font-size:14px;padding:10px 4px" data-mk-note="1">📝 Note</button></div>') + "</div>";
+}
+async function mkCharger(suite) {
+  var no = ++MK.demande; if (!suite) { MK.page = 0; if (!$("mkListe").innerHTML) $("mkListe").innerHTML = '<p class="vide">Chargement…</p>'; }
+  var j = await mkApi({ action: "marketing", page: MK.page, filtre: $("mkFiltre").value, q: $("mkCherche").value });
+  if (no !== MK.demande) return;
+  if (!j.ok) { $("mkListe").innerHTML = '<p class="err">' + esc(j.erreur || "Chargement impossible, réessayez.") + "</p>"; return; }
+  var c = j.compte;
+  $("mkComptes").innerHTML = [["📞 à rappeler", c.rappeler], ["🔥 chauds", c.chaud], ["🟠 tièdes", c.tiede], ["✅ déjà rappelés", c.faits]].map(function (x) { return '<div class="chiffre"><b>' + Number(x[1]).toLocaleString("fr-FR") + "</b><span>" + x[0] + "</span></div>"; }).join("");
+  if (!suite) MK.fiches = {}; j.lignes.forEach(function (x) { MK.fiches[x.cle] = x; });
+  var h = j.lignes.map(mkFiche).join("");
+  if (suite) $("mkListe").insertAdjacentHTML("beforeend", h); else $("mkListe").innerHTML = h || '<p class="vide">Personne dans cette liste pour le moment.</p>';
+  $("mkSuite").classList.toggle("hidden", !j.suite);
+}
+$("mkAcces").onsubmit = async function (e) {
+  e.preventDefault(); var code = $("mkCode").value.trim(); if (!code) return;
+  memo("artisan_admin", code); $("mkCode").value = ""; $("mkErr").textContent = ""; ouvrirMarketing();
+};
+$("mkListe").onclick = async function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  var carte = b.closest("[data-mk]"), c = MK.fiches[carte.getAttribute("data-mk")], etat = c.etat || "", note = c.note || "", choix = b.getAttribute("data-mk-etat");
+  if (choix) etat = choix === c.etat ? "" : choix;
+  else { var t = prompt("Votre note sur " + c.nom, note); if (t === null) return; note = t; etat = etat || "rappele"; }
+  if (!etat && note && !confirm("Remettre " + c.nom + " dans la liste à rappeler ? Votre note sera effacée.")) return;
+  carte.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+  var j = await mkApi({ action: "marketing_etat", cle: c.cle, etat: etat, note: note });
+  if (!j.ok) alert(j.erreur || "Action impossible, réessayez."); else { c.etat = etat || null; c.note = etat ? note : null; }
+  if (carte.parentNode) carte.outerHTML = mkFiche(c);
+};
+$("mkFiltre").onchange = function () { mkCharger(); };
+$("mkSuite").onclick = function () { MK.page++; mkCharger(true); };
+$("mkCherche").oninput = function () { clearTimeout(MK.attente); MK.attente = setTimeout(function () { mkCharger(); }, 400); };
+$("btnAdmMarketing").onclick = function () { $("vAdmin").classList.add("hidden"); $("btnMesArtisans").classList.remove("hidden"); voir("vMarketing"); };
 
 // 27/12/2026 : onglet « Mes réseaux » (rattacher Instagram / TikTok, publier une photo de chantier)
 var RX = { retour: new URLSearchParams(location.search).get("reseaux"), ouvert: null, image: null };

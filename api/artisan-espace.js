@@ -1,5 +1,6 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
+import pilote from "./pilote.js";
 import { noteContact, qualification } from "./_note-contact.js";
 import { choixDe, choixParDefaut, nettoyerChoix } from "./_qualification.js";
 import { suiviAppel, journal } from "./_suivi-appels.js";
@@ -407,6 +408,8 @@ export default async function handler(req, res) {
     if (b.action === "vitrine_info") return await vitrineInfo(req, res, b);
     if (b.action === "vitrine_evt") return await vitrineEvt(req, res, b);
     if (b.action === "admin_liste") return await adminListe(req, res, b);
+    // Onglet Marketing de Cyrille : code maître vérifié dans pilote.js (skyeco.fr ne relaie que cette route-ci)
+    if (b.action === "marketing" || b.action === "marketing_etat") return await pilote(req, res);
     if (b.action === "admin_archiver" || b.action === "admin_desarchiver") return await adminArchiver(req, res, b);
 
     // 17/12/2026 : anti force brute — 5 échecs par identifiant / 20 par adresse IP sur 15 minutes
