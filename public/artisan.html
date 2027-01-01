@@ -136,7 +136,7 @@
       <div class="err" id="mkErr" role="alert"></div>
     </form>
     <div id="mkPage" class="hidden">
-      <div class="chiffres" id="mkComptes" style="margin-bottom:12px"></div>
+      <div class="chiffres" id="mkComptes" style="margin-bottom:12px;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center"></div>
       <label>Afficher<select id="mkFiltre"><option value="rappeler">📞 À rappeler</option><option value="chaud">🔥 Chauds</option><option value="tiede">🟠 Tièdes</option><option value="froid">❄️ Froids</option><option value="faits">✅ Déjà rappelés</option><option value="tous">Tous</option></select></label>
       <label>Chercher<input id="mkCherche" placeholder="Nom, ville, téléphone…" autocomplete="off"></label>
       <p class="detail" style="margin-bottom:12px">🔥 Chaud : a lancé la vidéo avec le son, fait son audit, répondu ou demandé un appel. 🟠 Tiède : a ouvert la page. ❄️ Froid : n'a pas ouvert la page.</p>
@@ -795,7 +795,7 @@ async function mkCharger(suite) {
   if (no !== MK.demande) return;
   if (!j.ok) { $("mkListe").innerHTML = '<p class="err">' + esc(j.erreur || "Chargement impossible, réessayez.") + "</p>"; return; }
   var c = j.compte;
-  $("mkComptes").innerHTML = [["📞 à rappeler", c.rappeler], ["🔥 chauds", c.chaud], ["🟠 tièdes", c.tiede], ["✅ déjà rappelés", c.faits]].map(function (x) { return '<div class="chiffre"><b>' + Number(x[1]).toLocaleString("fr-FR") + "</b><span>" + x[0] + "</span></div>"; }).join("");
+  $("mkComptes").innerHTML = [["📞 à rappeler", c.rappeler], ["🔥 chauds", c.chaud], ["🟠 tièdes", c.tiede], ["✅ déjà rappelés", c.faits]].map(function (x) { return '<div class="chiffre" style="padding:10px 4px"><b>' + Number(x[1]).toLocaleString("fr-FR") + "</b><span>" + x[0] + "</span></div>"; }).join("");
   if (!suite) MK.fiches = {}; j.lignes.forEach(function (x) { MK.fiches[x.cle] = x; });
   var h = j.lignes.map(mkFiche).join("");
   if (suite) $("mkListe").insertAdjacentHTML("beforeend", h); else $("mkListe").innerHTML = h || '<p class="vide">Personne dans cette liste pour le moment.</p>';
