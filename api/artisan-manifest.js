@@ -20,9 +20,9 @@ export default async function handler(req, res) {
     lang: "fr", id: start, start_url: start, scope: "/", display: "standalone",
     background_color: "#f4f2ed", theme_color: "#16181b",
     icons: [
-      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "https://salesflow-ecosky.vercel.app/contacts-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "https://salesflow-ecosky.vercel.app/contacts-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "https://salesflow-ecosky.vercel.app/contacts-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   }));
 }
