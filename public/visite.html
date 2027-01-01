@@ -114,8 +114,8 @@ if (/[?&](i|apercu)=/.test(location.search)) { var m = document.createElement("m
       <label for="aRayons">Jusqu'où travaillez-vous ?</label>
       <div class="rayons" id="aRayons"></div>
       <button class="btn principal" type="submit" id="a2Go">Calculer mon potentiel</button>
-      <!-- 28/12/2026 : offre d'essai annoncée dans la vidéo Instagram -->
-      <div class="avis offreEssai"><b>Pour essayer : 75 € HT</b>Vous mettez 75 € HT (90 € TTC). S'il faut plus, Skyeco complète, jusqu'à 75 € HT. On s'arrête à 5 contacts, ou quand les 150 € HT sont dépensés.<small style="display:block;margin-top:7px;color:var(--gris)">Le paiement se fait dans votre application, onglet Solde. Offre soumise au résultat de l'audit et à notre accord.</small></div>
+      <!-- 01/01/2027 : l'offre d'essai à 75 € est arrêtée, on démarre à 150 € HT -->
+      <div class="avis offreEssai"><b>Pour démarrer : 150 € HT</b>Soit 180 € TTC. Vous choisissez le moment de vous lancer.<small style="display:block;margin-top:7px;color:var(--gris)">Le paiement se fait dans votre application, onglet Solde.</small></div>
     </form>
     <div id="a3" class="hidden" role="status"><b id="aEtape">Nous cherchons votre zone…</b><div class="jauge" style="margin-top:10px"><i id="aBarre"></i></div></div>
     <div id="a4" class="audit hidden" style="border:0;padding:0" tabindex="-1">
@@ -126,7 +126,7 @@ if (/[?&](i|apercu)=/.test(location.search)) { var m = document.createElement("m
       <div id="rMotsBloc"><b style="font-size:15px">Ce que les gens tapent près de chez vous</b><div class="mots" id="rMots" style="margin-top:7px"></div></div>
       <b style="font-size:17px">Ce que nous mettons en place pour vous</b><ol id="rPlan"></ol>
       <div class="franc"><b>Ce que nous pouvons vous dire</b>En ciblant bien vos clients, nous pensons pouvoir vous apporter des contacts de qualité. Nous ne garantissons ni un nombre de contacts, ni des chantiers signés : cela dépend aussi de vos prix, de la saison et de votre rapidité à rappeler.</div>
-      <div class="avis offreEssai"><b>Pour essayer : 75 € HT</b>Vous mettez 75 € HT (90 € TTC). S'il faut plus, Skyeco complète, jusqu'à 75 € HT. On s'arrête à 5 contacts, ou quand les 150 € HT sont dépensés.<small style="display:block;margin-top:7px;color:var(--gris)">Le paiement se fait dans votre application, onglet Solde. Offre soumise au résultat de l'audit et à notre accord.</small></div>
+      <div class="avis offreEssai"><b>Pour démarrer : 150 € HT</b>Soit 180 € TTC. Vous choisissez le moment de vous lancer.<small style="display:block;margin-top:7px;color:var(--gris)">Le paiement se fait dans votre application, onglet Solde.</small></div>
       <!-- 31/12/2026 : rappel facultatif (l'audit ne demande plus qui est l'artisan) -->
       <div class="franc" id="rRappel"><b>Voulez-vous que Cyrille vous rappelle ?</b>C'est facultatif. Il regarde votre audit avec vous et répond à vos questions.
         <label style="margin-top:10px">Votre prénom ou votre entreprise<input id="rapNom" autocomplete="name" maxlength="80"></label>
@@ -387,8 +387,6 @@ if (INSCRIPTION) {
   var apercu = q.get("apercu") === "1";
   var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invitation_info", token: token, apercu: apercu }) });
   var j = await r.json().catch(function () { return {}; });
-  // 29/12/2026 : certains artisans commencent directement à 150 € HT, sans l'offre à 75 €
-  if (j.sans_offre) offres.forEach(function (o) { o.innerHTML = "<b>Pour démarrer : 150 € HT</b>Soit 180 € TTC. Vous choisissez le moment de vous lancer.<small style=\"display:block;margin-top:7px;color:var(--gris)\">Le paiement se fait dans votre application, onglet Solde.</small>"; });
   offres.forEach(function (o) { o.classList.remove("hidden"); });
   if (!j.ok) return;
   info = { entreprise: j.entreprise, ville: j.ville || "", metier: j.metier || "maconnerie" };

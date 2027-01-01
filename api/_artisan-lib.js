@@ -9,7 +9,7 @@ const RESEND_FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "estimation@ecoskybyr
 
 export const EMAIL_RMS = "infos@ecosky.fr";
 export const PART_RMS = 0.3; // 30 % de gestion, 70 % de pub
-// 29/12/2026 : offre de démarrage, une seule fois par artisan, au premier paiement : 75 € HT = 90 € TTC.
+// Offre de démarrage à 75 € HT (29/12/2026), arrêtée le 01/01/2027. Gardée seulement pour créditer un paiement déjà en cours.
 // Lien Qonto commun à tous les artisans ; le crédit est rattaché par sync-paiements-qonto.js.
 export const OFFRE_DEMARRAGE = { ht: 75, lien: "https://pay.qonto.com/payment-links/01a2c28d-628c-76b0-956f-4633398db26a?resource_id=01a2c28d-628d-791f-8f87-987cef663ff2" };
 // Montants montrés à l'artisan : budget pub réel ramené au montant payé (÷ 0,70), pour que

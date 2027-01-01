@@ -2,7 +2,7 @@
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
 import { noteContact } from "./_note-contact.js";
 import { suiviAppel, journal } from "./_suivi-appels.js";
-import { mailValide, ipDe, nbEssais, noterEssai, hashCode, hacherCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches, budgetPubJour, budgetEnCredit, OFFRE_DEMARRAGE } from "./_artisan-lib.js";
+import { mailValide, ipDe, nbEssais, noterEssai, hashCode, hacherCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches, budgetPubJour, budgetEnCredit } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
 import crypto from "node:crypto";
 import { majRayon, googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
@@ -1129,12 +1129,8 @@ export default async function handler(req, res) {
     }
 
     if (b.action === "approvisionner") {
-      // 29/12/2026 : offre de démarrage à 75 € HT, réservée au premier paiement
-      const demarrage = Number(b.montant) === OFFRE_DEMARRAGE.ht && !(artisan.vitrine && artisan.vitrine.sans_offre_demarrage);
-      if (demarrage && (await sb(`artisan_mouvements?artisan_id=eq.${id}&type=eq.approvisionnement&select=id&limit=1`) || []).length)
-        return res.status(400).json({ ok: false, erreur: "L'offre de démarrage à 75 € HT est réservée au premier paiement. Le minimum est maintenant de 150 € HT (180 € TTC)." });
-      if (demarrage) await noterEssai("offre_demarrage", id); // sert à rattacher le paiement à cet artisan
-      if (!demarrage && !(Number(b.montant) >= 150)) return res.status(400).json({ ok: false, erreur: "Le minimum est de 150 € HT (180 € TTC)." });
+      // 01/01/2027 : l'offre de démarrage à 75 € est arrêtée, minimum 150 € HT pour tous
+      if (!(Number(b.montant) >= 150)) return res.status(400).json({ ok: false, erreur: "Le minimum est de 150 € HT (180 € TTC)." });
       const premiereDemande = !artisan.premier_appro_demande_le;
       await envoyerMail({
         to: EMAIL_RMS,
@@ -1150,7 +1146,7 @@ export default async function handler(req, res) {
       if (premiereDemande) await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ premier_appro_demande_le: new Date().toISOString() }) });
       // Un lien Qonto par montant (150, 300, 500 € HT…) ; sinon l'ancien lien unique
       const liens = artisan.liens_paiement || {};
-      const lien = demarrage ? OFFRE_DEMARRAGE.lien : Object.keys(liens).length ? liens[String(Number(b.montant))] || null : artisan.lien_paiement || null;
+      const lien = Object.keys(liens).length ? liens[String(Number(b.montant))] || null : artisan.lien_paiement || null;
       return res.json({ ok: true, lien, premiere_demande: premiereDemande });
     }
 
@@ -1178,8 +1174,6 @@ export default async function handler(req, res) {
     infos.vitrine = { textes: (vitrine && vitrine.textes) || null, site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.marches = reglagesMarches(artisan).nom || "votre département";
     infos.budget_en_credit = budgetEnCredit(artisan);
-    // 29/12/2026 : sans_offre_demarrage = artisan qui commence directement à 150 € HT
-    infos.offre_demarrage = (vitrine && vitrine.sans_offre_demarrage) || mouvements.some((m) => m.type === "approvisionnement") ? null : OFFRE_DEMARRAGE.ht;
     infos.reseaux = RESEAUX_ARTISANS.includes(artisan.slug);
     infos.a_un_logo = !!logo;
     infos.logo = logo || null; // affiché en haut à gauche de l'appli
