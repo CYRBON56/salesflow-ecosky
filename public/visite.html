@@ -251,6 +251,11 @@ function videoLancee() {
 // Arrivée depuis le mail : on note la visite
 if (q.get("e")) fetch("/api/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "visite", e: q.get("e") }) }).catch(function () {});
 var accroche = $("accroche");
+// 01/01/2027 : lien ?v=voeux du SMS de bonne année → vidéo de vœux à la place de la vidéo habituelle
+if (q.get("v") === "voeux") {
+  accroche.poster = "https://wklddwumirkdjkbxvzyj.supabase.co/storage/v1/object/public/skyeco-pro-media/voeux-2027/voeux-2027.jpg";
+  accroche.src = "https://wklddwumirkdjkbxvzyj.supabase.co/storage/v1/object/public/skyeco-pro-media/voeux-2027/voeux-2027.mp4";
+}
 function avecSon() { $("son").classList.add("hidden"); accroche.muted = false; accroche.controls = true; accroche.currentTime = 0; $("video").pause(); accroche.play().catch(function () {}); videoLancee(); }
 $("son").onclick = avecSon;
 accroche.onclick = function () { if (accroche.muted && !accroche.controls) avecSon(); };

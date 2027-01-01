@@ -221,7 +221,7 @@ export default async function handler(req, res) {
   if (!essai && /^\d{4}-\d{2}-\d{2}$/.test(ab?.valeur || "") && ab.valeur <= aujourdhui) return res.json(await testAB());
 
   // 1. espaces déjà prêts, pas encore contactés
-  const prets = await sb(`artisans_clients?prospect=eq.true&actif=eq.false&source_siren=not.is.null&sms_invitation_le=is.null&invitation_token=not.is.null&telephone=not.is.null&slug=not.like.*test*&sms_version=is.null&select=id,entreprise,telephone,invitation_token,invitation_video,zone&order=created_at.asc&limit=${quota}`) || [];
+  const prets = await sb(`artisans_clients?prospect=eq.true&actif=eq.false&archive_le=is.null&source_siren=not.is.null&sms_invitation_le=is.null&invitation_token=not.is.null&telephone=not.is.null&slug=not.like.*test*&sms_version=is.null&select=id,entreprise,telephone,invitation_token,invitation_video,zone&order=created_at.asc&limit=${quota}`) || [];
   const aEnvoyer = essai && b.nouveaux ? [] : [...prets];
 
   // 2. compléter avec de nouvelles entreprises
