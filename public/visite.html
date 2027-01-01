@@ -90,7 +90,11 @@ if (/[?&](i|apercu)=/.test(location.search)) { var m = document.createElement("m
   /* 22/12/2026 : vidéo d'accroche verticale en premier, visite de l'appli en dessous */
   .accroche { position:relative; width:min(100%, 40vh, 340px); margin:0 auto; }
   .accroche video { max-width:100%; aspect-ratio:9/16; border-radius:18px; }
-  .accroche .son { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); white-space:nowrap; background:#ffce2e; color:#091931; border:0; border-radius:30px; padding:12px 18px; font-size:16px; font-weight:800; box-shadow:0 4px 14px rgba(0,0,0,.3); cursor:pointer; }
+  .accroche .son { position:absolute; left:50%; top:84%; transform:translate(-50%,-50%); width:82%; max-width:250px; background:#ffce2e; color:#091931; border:0; border-radius:22px; padding:14px 12px; font-size:19px; line-height:1.25; font-weight:800; animation:appel 1.4s ease-in-out infinite; box-shadow:0 4px 14px rgba(0,0,0,.3); cursor:pointer; }
+  /* iPhone : sans « cursor:pointer », un toucher sur du texte ne déclenche pas de click */
+  @media (pointer:coarse) { .page { cursor:pointer; -webkit-tap-highlight-color:transparent; } }
+  @keyframes appel { 50% { transform:translate(-50%,-50%) scale(1.06); } }
+  @media (prefers-reduced-motion: reduce) { .accroche .son { animation:none; } }
   .titreVisite { margin:16px 0 0; font-size:20px; text-align:center; }
   .hidden { display:none !important; }
   .lire button { background:rgba(31,111,67,.92); color:#fff; border:0; border-radius:40px; padding:14px 22px; font-size:17px; font-weight:700; }
@@ -100,7 +104,7 @@ if (/[?&](i|apercu)=/.test(location.search)) { var m = document.createElement("m
 <div class="page">
   <div class="accroche">
     <video id="accroche" playsinline autoplay muted preload="auto" src="/videos/audit-gratuit.mp4?v=2" poster="/videos/audit-gratuit.jpg"></video>
-    <button type="button" class="son" id="son">🔊 Activer le son</button>
+    <button type="button" class="son" id="son">🔊 Touchez pour écouter Cyrille</button>
   </div>
   <section class="audit" id="audit">
     <h1>Audit gratuit : combien de contacts pour 150 € HT ?</h1>
@@ -261,13 +265,19 @@ var accroche = $("accroche");
 if (q.get("v") === "voeux") {
   accroche.poster = "https://wklddwumirkdjkbxvzyj.supabase.co/storage/v1/object/public/skyeco-pro-media/voeux-2027/voeux-2027-v2.jpg";
   accroche.src = "https://wklddwumirkdjkbxvzyj.supabase.co/storage/v1/object/public/skyeco-pro-media/voeux-2027/voeux-2027-v7.mp4";
-  // bouton du son en haut : les sous-titres de cette vidéo sont en bas
-  $("son").style.top = "12%"; $("son").style.bottom = "auto";
+  $("son").style.top = "71%"; // sous le visage, au-dessus des sous-titres
 }
 function avecSon() { $("son").classList.add("hidden"); accroche.muted = false; accroche.controls = true; accroche.currentTime = 0; $("video").pause(); accroche.play().catch(function () {}); videoLancee(); }
 $("son").onclick = avecSon;
 accroche.onclick = function () { if (accroche.muted && !accroche.controls) avecSon(); };
-var essai = accroche.play(); if (essai && essai.catch) essai.catch(function () { $("son").textContent = "▶ Lire la vidéo"; });
+// 01/01/2027 : les téléphones refusent le son sans un toucher. Un toucher n'importe où suffit, tant que la vidéo est à l'écran
+// (un défilement ne déclenche pas de « click » ; les boutons, champs et liens gardent leur rôle).
+document.addEventListener("click", function (e) {
+  if (accroche.controls || !accroche.muted || e.target.closest("a,button,input,select,textarea,label,summary,video,[onclick],[role=button]")) return;
+  var b = accroche.getBoundingClientRect(), h = window.innerHeight;
+  if (b.height && Math.min(b.bottom, h) - Math.max(b.top, 0) > b.height * 0.4) avecSon();
+});
+var essai = accroche.play(); if (essai && essai.catch) essai.catch(function () { $("son").textContent = "▶ Touchez pour lancer la vidéo"; });
 $("video").addEventListener("play", function () {
   $("lire").classList.add("hidden"); $("lire").style.display = "none";
   accroche.pause(); videoLancee();
