@@ -3,6 +3,8 @@
 // l'envoie par mail à RMS et la renvoie automatiquement à l'artisan (mail + SMS).
 import { sb, esc, envoyerMail, telInter, EMAIL_RMS, ipDe, nbEssais, noterEssai } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
+import { smsQualification } from "./_qualification.js";
+import crypto from "node:crypto";
 
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -33,11 +35,12 @@ export default async function handler(req, res) {
     if (nom.length > 120 || telCle.length < 9) return res.status(400).json({ ok: false, erreur: "Coordonnées invalides" });
 
     const rows = await sb(
-      `artisans_clients?slug=eq.${encodeURIComponent(b.artisan || "")}&actif=eq.true&select=id,entreprise,email,telephone,slug`
+      `artisans_clients?slug=eq.${encodeURIComponent(b.artisan || "")}&actif=eq.true&select=id,entreprise,email,telephone,slug,sms_qualif`
     );
     const artisan = rows && rows[0];
 
     const contact = {
+      jeton: crypto.randomBytes(6).toString("base64url"),
       artisan_id: artisan ? artisan.id : null,
       nom, telephone,
       email: b.email || null,
@@ -47,7 +50,11 @@ export default async function handler(req, res) {
       consentement: true,
       source: b.source || "page-pub",
     };
-    await sb("artisan_contacts", { method: "POST", body: JSON.stringify(contact), prefer: "return=minimal" });
+    const cree = await sb("artisan_contacts", { method: "POST", body: JSON.stringify(contact) });
+    // 01/01/2027 : même SMS de qualification que pour Facebook, une seule fois par numéro et par 24 h
+    if (artisan?.sms_qualif && !parTel && cree?.[0]?.id) {
+      await smsQualification(artisan, cree[0].id, contact.jeton, nom, telephone).catch((e) => console.error("sms qualif:", e.message));
+    }
 
     const lignes = [
       ["Nom", nom], ["Téléphone", telephone], ["E-mail", b.email], ["Commune", b.commune],

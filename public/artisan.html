@@ -133,6 +133,7 @@
     <div class="chiffres" style="margin-bottom:12px">
       <div class="chiffre"><b id="kNb">0</b><span>contacts reçus</span></div>
       <div class="chiffre"><b id="kNouveaux">0</b><span>à rappeler</span></div>
+      <div class="chiffre" style="grid-column:1/-1"><b id="kQualif">0</b><span>qualifiés : ils ont confirmé un vrai projet, même pour plus tard</span></div>
     </div>
     <div id="listeContacts"></div>
   </section>
@@ -386,6 +387,8 @@
       <label>SIRET ou SIREN (facultatif, mais il préremplit votre métier, votre adresse et votre TVA)<input id="rSiret" inputmode="numeric" maxlength="14" placeholder="14 chiffres (SIRET), ou 9 (SIREN) si vous ne connaissez que lui"></label>
       <div id="msgSiret" class="detail" style="margin:-6px 0 10px"></div>
       <label>Métiers (séparés par des virgules)<input id="rMetiers"></label>
+      <label>Travaux proposés au client (un par ligne)<textarea id="rChoix" rows="6" aria-describedby="rChoixAide"></textarea></label>
+      <p class="detail" id="rChoixAide" style="margin:-6px 0 12px">Chaque personne qui laisse son numéro reçoit un SMS : elle coche ses travaux dans cette liste et dit si son projet est prévu.</p>
       <label>Ville de base<input id="rZone"></label>
       <label>Rayon (km)<input id="rRayon" type="number" min="5" max="100"></label>
       <label>Crédit maximum par jour (€ HT)<input id="rBudget" type="number" min="3" step="1" aria-describedby="rBudgetAide"></label>
@@ -939,6 +942,7 @@ function afficher() {
   $("btnMarches").classList.toggle("hidden", !a.marches);
   // Contacts
   $("kNb").textContent = d.contacts.length;
+  $("kQualif").textContent = d.contacts.filter(function (c) { return c.qualifie === "oui"; }).length;
   $("kNouveaux").textContent = d.contacts.filter(function (c) { return c.statut === "nouveau" || rappelDu(c); }).length;
   $("listeContacts").innerHTML = d.contacts.length ? aRappelerDabord(d.contacts).map(function (c) {
     var tel = esc(c.telephone || "");
@@ -946,8 +950,7 @@ function afficher() {
     return '<div class="card contact">' +
       '<div class="haut" data-fiche="' + c.id + '"><div><div class="nom">' + esc(c.nom) + ' <span style="color:var(--g);font-size:14px">›</span></div>' +
       '<div class="meta">' + esc(c.travaux || "") + (c.commune ? " · " + esc(c.commune) : "") + distanceTxt(c, a) + '</div>' + noteTxt(c) + dernierAppelTxt(c) +
-      (c.qualif_repondu_at ? '<div class="detail" style="color:var(--ok);font-weight:600">✅ Projet précisé par le client' + (c.qualif_delai ? " · " + esc(c.qualif_delai) : "") + '</div>'
-        : c.qualif_envoye_at ? '<div class="detail">💬 SMS « précisez votre projet » envoyé, en attente de réponse</div>' : "") +
+      qualifTxt(c) +
       '<div class="detail">' + new Date(c.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + '</div></div>' +
       '<span class="badge ' + esc(c.statut) + '">' + esc(c.statut) + '</span></div>' +
       (c.message ? '<div class="msg">' + esc(c.message) + '</div>' : "") +
@@ -975,6 +978,7 @@ function afficher() {
   }).join("") : '<div class="vide">Aucun mouvement pour le moment.</div>';
   // Réglages
   $("rMetiers").value = (a.metiers || []).join(", ");
+  $("rChoix").value = (a.qualif_choix || []).join("\n");
   $("rZone").value = a.zone || ""; $("rRayon").value = a.rayon_km || 30; $("rBudget").value = a.budget_jour || 10; $("rBudgetAide").hidden = !a.budget_en_credit;
   $("rHoraires").value = a.horaires || ""; $("rPlus").value = a.mots_cles_plus || ""; $("rMoins").value = a.mots_cles_moins || "";
   $("rAdresse").value = a.adresse || ""; $("rSiret").value = a.siret || ""; $("rTva").value = a.tva_intra || ""; $("rAssurance").value = a.assurance || "";
@@ -1021,6 +1025,14 @@ function histoire(c, messages, devis) {
 }
 // 22/12/2026 : note chaud / tiède / froid (calculée par l'appli), et nouveaux contacts à rappeler en premier
 var NOTES = { "chaud": "🔥 Chaud", "tiède": "🌤️ Tiède", "froid": "❄️ Froid" };
+// 01/01/2027 : qualifié = le client a confirmé lui-même un vrai projet
+function qualifTxt(c) {
+  var quand = c.qualif_repondu_at && c.qualif_delai ? " · " + esc(c.qualif_delai.replace(/^(Oui|Non), /, "")) : "";
+  if (c.qualifie === "oui") return '<div class="detail" style="color:var(--ok);font-weight:700">✅ Qualifié : projet confirmé par le client' + quand + '</div>';
+  if (c.qualifie === "non") return '<div class="detail">ℹ️ Pas de projet prévu' + quand + '</div>';
+  if (c.qualif_repondu_at) return '<div class="detail">💬 Projet précisé par le client, à confirmer' + quand + '</div>';
+  return c.qualif_envoye_at ? '<div class="detail">💬 SMS envoyé : « est-ce un projet prévu ? », en attente de réponse</div>' : "";
+}
 function noteTxt(c) {
   if (!c.note || !NOTES[c.note.niveau] || ["signé", "perdu"].indexOf(c.statut) >= 0) return "";
   return '<div><span class="note ' + c.note.niveau + '">' + NOTES[c.note.niveau] + '</span></div>' +
@@ -1046,6 +1058,7 @@ function remplirFiche(c, messages, devis) {
     ["", '<button type="button" class="sec" id="fMailBtn" style="padding:8px 12px;font-size:14px">✉️ ' + (c.email ? "Modifier" : "Ajouter") + ' son mail</button><div id="fMailForm" class="hidden"><input id="fMailVal" type="email" inputmode="email" autocapitalize="none" aria-label="Mail du client" placeholder="prenom@exemple.fr" value="' + esc(c.email || "") + '"><button type="button" id="fMailOk" style="padding:8px 12px;font-size:14px;margin-top:6px">Enregistrer</button><div id="fMailErr" class="err" role="alert"></div></div>'],
     ["Adresse", esc(c.adresse || "")],
     ["Commune", esc(c.commune || "")],
+    ["Qualifié", qualifTxt(c)],
     ["Intérêt", noteTxt(c)],
     ["Dernier appel", dernierAppelTxt(c)],
     ["Distance", c.distance_km >= 0 ? c.distance_km + " km de chez vous (à vol d'oiseau)" : ""],
@@ -1411,7 +1424,7 @@ $("btnDemanderRdv").onclick = async function () {
 };
 $("btnReglages").onclick = async function () {
   var j = await api("reglages", { reglages: {
-    metiers: $("rMetiers").value, zone: $("rZone").value, rayon_km: Number($("rRayon").value) || 30,
+    metiers: $("rMetiers").value, qualif_choix: $("rChoix").value, zone: $("rZone").value, rayon_km: Number($("rRayon").value) || 30,
     budget_jour: Number($("rBudget").value) || 10, horaires: $("rHoraires").value,
     mots_cles_plus: $("rPlus").value, mots_cles_moins: $("rMoins").value,
     adresse: $("rAdresse").value, siret: $("rSiret").value, tva_intra: $("rTva").value, assurance: $("rAssurance").value,

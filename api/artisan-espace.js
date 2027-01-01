@@ -1,6 +1,7 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
-import { noteContact } from "./_note-contact.js";
+import { noteContact, qualification } from "./_note-contact.js";
+import { choixDe, choixParDefaut, nettoyerChoix } from "./_qualification.js";
 import { suiviAppel, journal } from "./_suivi-appels.js";
 import { mailValide, ipDe, nbEssais, noterEssai, hashCode, hacherCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches, budgetPubJour, budgetEnCredit } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
@@ -39,7 +40,7 @@ function libelleMetierDepuisApe(code) {
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const STATUTS = ["nouveau", "injoignable", "appelé", "rdv", "devis envoyé", "signé", "perdu"];
 const REGLAGES = ["metiers", "zone", "rayon_km", "budget_jour", "horaires", "mots_cles_plus", "mots_cles_moins",
-  "adresse", "siret", "tva_intra", "assurance", "iban", "bic", "forme_juridique", "rcs", "conditions_paiement"];
+  "adresse", "siret", "tva_intra", "assurance", "iban", "bic", "forme_juridique", "rcs", "conditions_paiement", "qualif_choix"];
 const PRIX_ABONNEMENT_HT = 19.9, DEVIS_PAR_MOIS = 20, JOURS_ESSAI = 30;
 
 // Abonnement devis : 30 jours d'essai puis 19,90 € HT/mois pour 20 devis/mois
@@ -438,7 +439,7 @@ export default async function handler(req, res) {
         appels: t.appels + (s.appels || 0), cout: t.cout + Number(s.cout || 0),
       }), { impressions: 0, clics: 0, appels: 0, cout: 0 });
       try { await distancesContacts(artisan, contacts || []); } catch (e) { console.error("distances:", e.message); }
-      for (const c of contacts || []) c.note = noteContact(c, artisan); // chaud / tiède / froid
+      for (const c of contacts || []) { c.note = noteContact(c, artisan); c.qualifie = qualification(c); } // chaud / tiède / froid
       return { contacts: contacts || [], mouvements: mouvements || [], pub, devis: devis || [] };
     };
 
@@ -587,7 +588,7 @@ export default async function handler(req, res) {
         sb(`artisan_devis?contact_id=eq.${cid}&artisan_id=eq.${id}&order=created_at.desc&select=${DEVIS_CHAMPS}`),
       ]);
       if (!c?.[0]) return res.status(404).json({ ok: false });
-      if (c[0]) c[0].note = noteContact(c[0], artisan);
+      c[0].note = noteContact(c[0], artisan); c[0].qualifie = qualification(c[0]);
       return res.json({ ok: true, contact: c[0], messages: messages || [], devis: devis || [] });
     }
 
@@ -1077,6 +1078,10 @@ export default async function handler(req, res) {
       const maj = {};
       for (const k of REGLAGES) if (k in (b.reglages || {})) maj[k] = b.reglages[k];
       if (maj.metiers && !Array.isArray(maj.metiers)) maj.metiers = String(maj.metiers).split(",").map((s) => s.trim()).filter(Boolean);
+      if ("qualif_choix" in maj) { // liste laissée telle que proposée : rien à garder, elle suivra le métier
+        const l = nettoyerChoix(maj.qualif_choix);
+        maj.qualif_choix = l.length && l.join("|") !== choixParDefaut(artisan).join("|") ? l : null;
+      }
       await sb(`artisans_clients?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(maj), prefer: "return=minimal" });
       // Mots-clés exclus : appliqués tout de suite dans Google Ads si le compte est relié
       let appliques = 0;
@@ -1174,6 +1179,7 @@ export default async function handler(req, res) {
     infos.vitrine = { textes: (vitrine && vitrine.textes) || null, site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.marches = reglagesMarches(artisan).nom || "votre département";
     infos.budget_en_credit = budgetEnCredit(artisan);
+    infos.qualif_choix = choixDe(artisan); // travaux proposés au client dans le SMS de qualification
     infos.reseaux = RESEAUX_ARTISANS.includes(artisan.slug);
     infos.a_un_logo = !!logo;
     infos.logo = logo || null; // affiché en haut à gauche de l'appli

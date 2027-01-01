@@ -1,23 +1,20 @@
 // api/projet-reponse.js (18/12/2026)
 // Page « Précisez votre projet » (public/projet.html, lien court skyeco.fr/p/<jeton>)
-// envoyée par SMS aux prospects Meta d'un artisan (voir smsQualification dans _meta-artisan.js).
+// envoyée par SMS aux prospects d'un artisan, Facebook et Google (voir _qualification.js).
 // GET  ?t=<jeton>  → entreprise, prénom et choix proposés
 // POST {t, choix[], autre, delai, commune} → enregistre sur la fiche du contact et prévient l'artisan.
 import { sb, mailValide, envoyerMail, esc, telInter, EMAIL_RMS } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
-
-const DELAIS = ["Dès que possible", "Dans 1 à 3 mois", "Plus tard / je me renseigne"];
-const CHOIX_DEFAUT = ["Terrassement", "Assainissement individuel", "Tout-à-l'égout", "Drainage"];
+import { DELAIS, choixDe } from "./_qualification.js";
+import { qualification } from "./_note-contact.js";
 
 async function charger(t) {
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(t)) return null;
-  const c = (await sb(`artisan_contacts?jeton=eq.${t}&select=id,artisan_id,nom,email,commune,travaux,message,qualif_repondu_at,qualif_choix,qualif_delai`))?.[0];
+  const c = (await sb(`artisan_contacts?jeton=eq.${t}&select=id,artisan_id,nom,telephone,email,statut,relance_reponse,commune,travaux,message,qualif_repondu_at,qualif_choix,qualif_delai`))?.[0];
   if (!c) return null;
   const a = (await sb(`artisans_clients?id=eq.${c.artisan_id}&select=id,entreprise,telephone,email,slug,qualif_choix,metiers`))?.[0];
   return a ? { c, a } : null;
 }
-
-const choixDe = (a) => (a.qualif_choix && a.qualif_choix.length ? a.qualif_choix : a.metiers && a.metiers.length ? a.metiers : CHOIX_DEFAUT);
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -44,6 +41,7 @@ export default async function handler(req, res) {
     if (!choix.length) return res.status(400).json({ ok: false, erreur: "Cochez au moins un choix." });
     const autre = String(b.autre || "").trim().slice(0, 200);
     const delai = DELAIS.includes(b.delai) ? b.delai : null;
+    if (!delai) return res.status(400).json({ ok: false, erreur: "Dites-nous si ce projet est prévu." });
     const commune = !c.commune ? String(b.commune || "").trim().slice(0, 80) || null : null;
 
     // 29/12/2026 : mail facultatif (les formulaires Facebook ne le demandent pas toujours) ; un mail déjà connu n'est jamais remplacé ici
@@ -65,18 +63,22 @@ export default async function handler(req, res) {
       }),
     });
 
-    // L'artisan n'est prévenu qu'à la première réponse (une correction ne renvoie rien).
-    if (!c.qualif_repondu_at) {
+    // L'artisan est prévenu à la première réponse, puis seulement si un simple renseignement devient un vrai projet.
+    const reel = delai.startsWith("Oui");
+    if (!c.qualif_repondu_at || (reel && qualification(c) !== "oui")) {
       const lieu = commune || c.commune;
-      const sms = `${c.nom} a précisé son projet : ${texte}${delai ? " (" + delai + ")" : ""}${lieu ? ", " + lieu : ""}.${email ? " Mail : " + email : ""}`;
+      const qui = `${c.nom}${c.telephone ? " (" + c.telephone + ")" : ""}`;
+      const sms = reel
+        ? `Contact qualifié : ${qui} confirme un vrai projet, ${delai.replace(/^Oui, /, "")}. ${texte}${lieu ? ", " + lieu : ""}.${email ? " Mail : " + email : ""} Rappelez-le vite !`
+        : `${qui} se renseigne seulement, pas de projet prévu. ${texte}${lieu ? ", " + lieu : ""}.${email ? " Mail : " + email : ""}`;
       if (a.telephone) await sendSms(telInter(a.telephone), sms);
       await envoyerMail({
         to: EMAIL_RMS,
-        subject: `[${a.entreprise}] ${c.nom} a précisé son projet : ${texte}`,
+        subject: `[${a.entreprise}] ${reel ? "✅ Contact qualifié" : "Se renseigne seulement"} : ${c.nom}, ${texte}`,
         html: `<p>${esc(sms)}</p>`,
       });
     }
-    return res.json({ ok: true });
+    return res.json({ ok: true, reel });
   } catch (e) {
     console.error("projet-reponse:", e.message);
     return res.status(500).json({ ok: false, erreur: "Erreur, réessayez dans un instant." });

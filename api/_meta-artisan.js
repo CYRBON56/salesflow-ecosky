@@ -7,6 +7,7 @@
 // Reconnaissance : le nom du formulaire contient le slug de l'artisan (ex. « pouliquen »).
 import { sb, esc, envoyerMail, telInter, EMAIL_RMS } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
+import { smsQualification } from "./_qualification.js";
 import crypto from "node:crypto";
 
 let cache = null;
@@ -108,21 +109,4 @@ export async function traiterProspectArtisan(artisan, form, lead, notifier) {
     );
   }
   return true;
-}
-
-// 18/12/2026 : SMS automatique au prospect, avec un lien vers une page à cases à cocher
-// (public/projet.html, réponses par api/projet-reponse.js) pour préciser ses travaux.
-// Pas d'accent hors alphabet SMS (ê, û…) : le SMS reste en 1-2 parties au lieu de 3-4.
-export async function smsQualification(artisan, contactId, jeton, nom, telephone) {
-  const tel = telInter(telephone);
-  const stop = await sb(`sms_stop?telephone=eq.${encodeURIComponent(tel)}&select=telephone`);
-  if (stop && stop.length) return false;
-  const prenom = /prospect/i.test(nom) ? "" : String(nom).trim().split(/\s+/)[0];
-  const texte = `Bonjour${prenom ? " " + prenom : ""}, ${artisan.entreprise} a bien reçu votre demande via Facebook et va vous rappeler. En attendant, précisez votre projet en 1 clic : https://www.skyeco.fr/p/${jeton}`;
-  const ok = await sendSms(tel, texte);
-  await sb(`artisan_contacts?id=eq.${contactId}`, { method: "PATCH", prefer: "return=minimal",
-    body: JSON.stringify({ qualif_envoye_at: new Date().toISOString() }) });
-  await sb("artisan_messages", { method: "POST", prefer: "return=minimal",
-    body: JSON.stringify({ artisan_id: artisan.id, contact_id: contactId, type: "sms_auto", texte, ok: !!ok }) });
-  return ok;
 }

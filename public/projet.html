@@ -34,7 +34,7 @@
 
   <form class="card" id="form" hidden>
     <h1 id="titre">Votre projet concerne :</h1>
-    <p class="sous">Cochez une ou plusieurs cases, puis appuyez sur Envoyer.</p>
+    <p class="sous">Cochez une ou plusieurs cases.</p>
     <div id="choix"></div>
     <label class="opt"><input type="checkbox" value="Autre" id="cAutre">Autre</label>
     <input type="text" id="autre" maxlength="200" placeholder="Précisez (facultatif)" hidden>
@@ -46,8 +46,9 @@
       <div class="lab"><label for="mail">Votre mail, pour recevoir votre devis (facultatif)</label></div>
       <input type="text" inputmode="email" autocomplete="email" autocapitalize="none" id="mail" maxlength="160" placeholder="Ex. : prenom@exemple.fr">
     </div>
-    <div class="lab">Pour quand ?</div>
-    <select id="delai"></select>
+    <h1 style="margin-top:18px">Ce projet est-il prévu ?</h1>
+    <p class="sous">Même si ce n'est pas pour tout de suite.</p>
+    <div id="delai"></div>
     <button type="submit" id="envoyer">Envoyer</button>
     <div class="err" id="err"></div>
   </form>
@@ -76,25 +77,30 @@ fetch("/api/projet-reponse?t=" + encodeURIComponent(t)).then(function (r) { retu
     return '<label class="opt"><input type="checkbox" class="c" value="' + esc(c) + '"' + (deja.indexOf(c) >= 0 ? " checked" : "") + '>' + esc(c) + '</label>';
   }).join("");
   deja.forEach(function (x) { if (x.indexOf("Autre") === 0) { $("cAutre").checked = true; $("autre").hidden = false; $("autre").value = x.replace(/^Autre : ?/, ""); } });
-  $("delai").innerHTML = d.delais.map(function (x) { return "<option" + (d.reponse && d.reponse.delai === x ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("");
+  $("delai").innerHTML = d.delais.map(function (x) {
+    return '<label class="opt"><input type="radio" name="delai" value="' + esc(x) + '"' + (d.reponse && d.reponse.delai === x ? " checked" : "") + '>' + esc(x) + '</label>';
+  }).join("");
   $("blocCommune").hidden = !!d.commune_connue;
   $("blocMail").hidden = d.email_connu !== false;
   $("form").hidden = false;
 }).catch(function () { $("chargement").textContent = "Connexion impossible, réessayez dans un instant."; });
 
 $("cAutre").addEventListener("change", function () { $("autre").hidden = !this.checked; if (this.checked) $("autre").focus(); $("err").textContent = ""; });
-document.addEventListener("change", function (e) { if (e.target.type === "checkbox") $("err").textContent = ""; });
+document.addEventListener("change", function (e) { if (e.target.type === "checkbox" || e.target.type === "radio") $("err").textContent = ""; });
 
 $("form").addEventListener("submit", function (e) {
   e.preventDefault();
   var choix = Array.prototype.map.call(document.querySelectorAll(".c:checked"), function (x) { return x.value; });
   if ($("cAutre").checked) choix.push("Autre");
-  if (!choix.length) { $("err").textContent = "Cochez au moins une case."; return; }
+  if (!choix.length) { $("err").textContent = "Cochez au moins un type de travaux."; return; }
+  var delai = document.querySelector("input[name=delai]:checked");
+  if (!delai) { $("err").textContent = "Dites-nous si ce projet est prévu."; return; }
   $("envoyer").disabled = true; $("envoyer").textContent = "Envoi…";
   fetch("/api/projet-reponse", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ t: t, choix: choix, autre: $("autre").value, delai: $("delai").value, commune: $("commune").value, email: $("mail").value }) })
+    body: JSON.stringify({ t: t, choix: choix, autre: $("autre").value, delai: delai.value, commune: $("commune").value, email: $("mail").value }) })
     .then(function (r) { return r.json(); }).then(function (j) {
       if (!j.ok) throw new Error(j.erreur || "Erreur");
+      if (!j.reel) $("merciTxt").textContent = "Merci pour votre réponse. Nous restons disponibles le jour où votre projet se précise.";
       $("form").hidden = true; $("merci").hidden = false;
     }).catch(function (err) {
       $("err").textContent = err.message || "Erreur, réessayez."; $("envoyer").disabled = false; $("envoyer").textContent = "Envoyer";
