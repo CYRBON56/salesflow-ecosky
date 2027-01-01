@@ -341,8 +341,6 @@
       <div class="chiffre"><b id="kSolde">0 €</b><span>crédit restant</span></div>
       <div class="chiffre"><b id="kCout">–</b><span>coût moyen par contact</span></div>
     </div>
-    <!-- 01/01/2027 : coût par chantier signé, recherches hors sujet, contacts sans réponse -->
-    <div class="card"><h2>Est-ce que ça marche ?</h2><div id="resultats"></div><div id="msgResultats"></div></div>
     <div class="card">
       <h2>Vos annonces Google et Facebook (30 derniers jours)</h2>
       <div class="chiffres">
@@ -642,7 +640,6 @@
   <div id="smsMsg"></div>
 </dialog>
 
-<script src="/artisan-resultats.js"></script>
 <script>
 var S = { slug: "", code: "", data: null, smsContact: null };
 var $ = function (id) { return document.getElementById(id); };
@@ -661,7 +658,7 @@ async function api(action, extra) {
 }
 
 // 29/12/2026 : accès de Cyrille à tous les espaces depuis cette page
-var ADM = { code: "", liste: [] };
+var ADM = { code: "", liste: [], res: null, ouvert: null, erreur: "" };
 async function connexionAdmin(code) {
   $("errConnexion").textContent = ""; $("btnConnexion").disabled = true;
   try {
@@ -674,7 +671,71 @@ async function connexionAdmin(code) {
 }
 function voirAdmin() {
   deconnexion(); $("vConnexion").classList.add("hidden"); $("btnMesArtisans").classList.add("hidden"); $("vAdmin").classList.remove("hidden");
-  listeAdmin(); window.scrollTo(0, 0);
+  listeAdmin(); window.scrollTo(0, 0); chargerResultats();
+}
+// 01/01/2027 : « Est-ce que ça marche ? » par artisan, ici seulement (l'artisan ne le voit pas dans son espace)
+async function appelAdmin(action, extra) {
+  try {
+    var r = await fetch("/api/artisan-espace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ action: action, code: ADM.code }, extra || {})) });
+    return await r.json();
+  } catch (e) { return { ok: false, erreur: "Pas de réponse. Vérifiez votre connexion." }; }
+}
+async function chargerResultats() {
+  var j = await appelAdmin("admin_resultats");
+  ADM.erreur = j.ok ? "" : "Résultats indisponibles pour le moment.";
+  if (j.ok) ADM.res = j.resultats;
+  listeAdmin();
+}
+function ligneResultat(a) {
+  if (!a.actif) return "";
+  if (!ADM.res) return '<div class="detail">' + (ADM.erreur || "Résultats en cours de chargement…") + '</div>';
+  var r = ADM.res[a.slug];
+  if (!r) return '<div class="detail">Résultats indisponibles</div>';
+  if (r.etat === "vide") return '<div class="detail">Aucun contact reçu' + (r.utilise ? " pour " + euro(r.utilise) + " utilisés" : "") + '</div>';
+  return '<div style="font-size:15px;margin-top:4px">' + r.contacts + " contact" + (r.contacts > 1 ? "s" : "") + " · " + r.signes + " signé" + (r.signes > 1 ? "s" : "") + " · " + euro(r.utilise) + ' utilisés</div>'
+    + '<button type="button" class="sec" style="width:100%;margin-top:8px" data-res-ouvrir="' + esc(a.slug) + '">' + (ADM.ouvert === a.slug ? "Fermer les résultats" : "📊 Est-ce que ça marche ?") + '</button>'
+    + (ADM.ouvert === a.slug ? detailResultat(a, r) : "");
+}
+function detailResultat(a, r) {
+  var jour = function (x) { return new Date(x).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }); };
+  var li = function (t, d, v) { return '<div class="ligne" style="gap:8px"><span>' + t + (d ? '<div class="detail">' + d + '</div>' : "") + '</span><b style="white-space:nowrap">' + v + '</b></div>'; };
+  var h = '<div style="background:#f7f6f2;border-radius:12px;padding:14px;margin-top:8px">';
+  h += r.etat === "signe" ? (r.signes < 3 ? '<p class="detail" style="margin-top:0">Premier repère : le coût par chantier devient fiable à partir de 3 signés.</p>' : "")
+    : r.etat === "tot" ? '<p><b>Trop tôt pour juger.</b> Il faut une dizaine de contacts.</p>'
+    : '<p><b>Aucun chantier noté « signé ».</b> ' + (r.nb_attente ? "Demandez à l'artisan où il en est." : "") + '</p>';
+  if (r.cout_chantier != null) h += li("Coût par chantier signé", "", euro(r.cout_chantier));
+  if (r.montant_signe) h += li("Devis signés", "HT, dans l'appli" + (r.sans_montant ? ". " + r.sans_montant + " chantier" + (r.sans_montant > 1 ? "s" : "") + " sans montant" : ""), euro(r.montant_signe));
+  if (r.cout_contact != null) h += li("Coût par contact", "", euro(r.cout_contact));
+  if (r.perdus) h += li("Contacts perdus", "", r.perdus);
+  if (r.froids) h += li("Contacts froids", "Trop loin, pas propriétaire ou sans suite", r.froids);
+  if (r.inutile) h += li("Recherches Google hors sujet", r.inutile.clics + " clic" + (r.inutile.clics > 1 ? "s" : "") + " sur " + r.inutile.total + ", 30 jours au " + jour(r.inutile.maj) + ". Bloquées : " + r.inutile.exclues, euro(r.inutile.cout));
+  if (r.nb_attente) {
+    h += '<p style="margin-top:14px;font-weight:700">Sans résultat depuis plus de 2 semaines : ' + r.nb_attente + '</p><p class="detail">À noter quand l\'artisan vous a répondu. Il verra le changement dans sa liste de contacts.</p>';
+    r.attente.forEach(function (c) {
+      h += '<div class="ligne" style="align-items:center;gap:8px"><span style="min-width:0">' + esc(c.nom || "Sans nom") + '<div class="detail">' + esc(c.travaux || c.commune || "") + " · " + jour(c.created_at) + '</div></span><span style="display:flex;gap:6px;flex:none">'
+        + ["signé", "perdu"].map(function (s) { return '<button type="button"' + (s === "perdu" ? ' class="sec"' : "") + ' style="padding:10px 12px;font-size:14px" data-res-statut="' + s + '" data-slug="' + esc(a.slug) + '" data-contact="' + esc(c.id) + '">' + (s === "signé" ? "Signé" : "Perdu") + '</button>'; }).join("") + '</span></div>';
+    });
+  }
+  h += '<p style="margin-top:14px;font-weight:700">Lui envoyer ses statistiques</p>';
+  h += r.email ? '<textarea id="resTexte" aria-label="Message à l\'artisan" style="min-height:300px;margin-top:6px;font-size:16px">' + esc(r.message) + '</textarea><button type="button" style="width:100%;margin-top:8px;overflow-wrap:anywhere" data-res-envoyer="' + esc(a.slug) + '">Envoyer à ' + esc(r.email) + '</button>'
+    : '<p class="detail">Pas d\'adresse mail dans sa fiche.</p>';
+  return h + '<div id="resMsg" role="status"></div></div>';
+}
+async function clicResultat(e) {
+  var b = e.target.closest("[data-res-ouvrir],[data-res-statut],[data-res-envoyer]");
+  if (!b) return;
+  if (b.dataset.resOuvrir) { ADM.ouvert = ADM.ouvert === b.dataset.resOuvrir ? null : b.dataset.resOuvrir; return listeAdmin(); }
+  var dire = function (ok, t) { var m = $("resMsg"); if (m) { m.className = ok ? "ok" : "err"; m.textContent = t; } };
+  b.disabled = true;
+  if (b.dataset.resStatut) {
+    var s = await appelAdmin("statut", { slug: b.dataset.slug, contact_id: b.dataset.contact, statut: b.dataset.resStatut });
+    if (!s.ok) { b.disabled = false; return dire(false, s.erreur || "Pas enregistré. Réessayez."); }
+    await chargerResultats();
+    return dire(true, "Noté « " + b.dataset.resStatut + " ».");
+  }
+  var slug = b.dataset.resEnvoyer, j = await appelAdmin("admin_resultats_envoyer", { slug: slug, email: ADM.res[slug].email, texte: $("resTexte").value });
+  if (j.ok) b.textContent = "Envoyé"; else b.disabled = false;
+  dire(j.ok, j.ok ? "Mail envoyé. Une copie arrive dans votre boîte infos@." : j.erreur || "Le mail n'est pas parti. Réessayez.");
 }
 function listeAdmin() {
   var q = $("admCherche").value.trim().toLowerCase();
@@ -684,7 +745,7 @@ function listeAdmin() {
   $("admCompte").textContent = l.length + " artisan" + (l.length > 1 ? "s" : "") + (l.length > 40 ? " (les 40 premiers sont affichés, cherchez par nom pour les autres)" : "");
   $("admListe").innerHTML = l.slice(0, 40).map(function (a) {
     var site = "https://skyeco.fr/vitrine.html?s=" + encodeURIComponent(a.slug) + (!a.actif && a.invitation_token ? "&t=" + encodeURIComponent(a.invitation_token) : "");
-    return '<div style="border-top:1px solid #e5e2da;padding:12px 0"><b>' + esc(a.entreprise) + '</b><div class="detail">' + esc(a.zone || "") + " · " + (a.actif ? "✅ activé" : "pas encore activé") + '</div>'
+    return '<div style="border-top:1px solid #e5e2da;padding:12px 0"><b>' + esc(a.entreprise) + '</b><div class="detail">' + esc(a.zone || "") + " · " + (a.actif ? "✅ activé" : "pas encore activé") + '</div>' + ligneResultat(a)
       + '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" style="flex:1" data-adm="' + esc(a.slug) + '">📱 Son appli</button><a target="_blank" rel="noopener" href="' + esc(site) + '" style="flex:1;display:flex;align-items:center;justify-content:center;border:1px solid #ccc;border-radius:10px;text-decoration:none;color:inherit;font-weight:600">🌐 Son site</a></div></div>';
   }).join("");
 }
@@ -977,7 +1038,6 @@ function afficher() {
   $("kAppels").textContent = (p.appels || 0).toLocaleString("fr-FR");
   $("kDep").textContent = euro(p.cout);
   $("kCout").textContent = d.contacts.length && s.depense ? euro(s.depense / d.contacts.length) : "–";
-  $("resultats").innerHTML = htmlResultats(bilanResultats(d), euro, esc);
   $("historique").innerHTML = d.mouvements.length ? d.mouvements.map(function (m) {
     var lib = m.type === "approvisionnement" ? "Crédit ajouté"
       : m.type === "depense_pub" ? "Crédit utilisé" + (m.libelle ? " – " + esc(m.libelle) : "") : "Ajustement" + (m.libelle ? " – " + esc(m.libelle) : "");
@@ -1348,20 +1408,6 @@ $("devisRetour").onclick = function () { ouvrirFiche(S.ficheId); };
 $("fSms").onclick = function () { ouvrirSms(S.fiche, false); };
 $("fRdv").onclick = function () { ouvrirSms(S.fiche, true); };
 $("fDevis").onclick = function () { ouvrirDevis(S.fiche.id); };
-// 01/01/2027 : « Signé » / « Perdu » en un geste depuis le bloc « Est-ce que ça marche ? »
-$("resultats").onclick = async function (e) {
-  var b = e.target.closest("[data-resultat]");
-  if (!b) return;
-  var m = $("msgResultats"), statut = b.dataset.resultat, c = S.data.contacts.find(function (x) { return String(x.id) === b.dataset.contact; });
-  if (!c) return;
-  this.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
-  var j = {};
-  try { j = await api("statut", { contact_id: c.id, statut: statut }); } catch (err) {}
-  if (j && j.ok) { c.statut = statut; c.rappel_prevu_le = null; c.note = null; }
-  afficher();
-  m.className = j && j.ok ? "ok" : "err";
-  m.textContent = j && j.ok ? (c.nom || "Contact") + " : noté « " + statut + " ». Modifiable dans sa fiche." : "Pas enregistré. Vérifiez votre connexion et réessayez.";
-};
 $("fStatut").onchange = async function () {
   await api("statut", { contact_id: S.fiche.id, statut: this.value });
   var c = S.data.contacts.find(function (x) { return x.id === S.fiche.id; }); if (c) c.statut = this.value;
@@ -2084,7 +2130,7 @@ document.querySelectorAll('input[type="password"]').forEach(function (inp) {
   $("slug").value = p.get("a") || memo("artisan_slug") || "";
   if ($("slug").value) { $("manifest").href = "/api/artisan-manifest?a=" + encodeURIComponent($("slug").value); appliquerFond($("slug").value, "1"); }
   $("admCherche").oninput = listeAdmin;
-  $("admListe").onclick = function (e) { var s = e.target.getAttribute("data-adm"); if (!s) return; $("slug").value = s; $("code").value = ADM.code; connexion(); };
+  $("admListe").onclick = function (e) { clicResultat(e); var s = e.target.getAttribute("data-adm"); if (!s) return; $("slug").value = s; $("code").value = ADM.code; connexion(); };
   $("btnMesArtisans").onclick = function () { $("slug").value = "admin"; $("code").value = memo("artisan_admin") || ""; connexion(); };
   var code = memo("artisan_code");
   if (!code && memo("artisan_admin") && !p.get("invitation") && !p.get("a")) { $("slug").value = "admin"; $("code").value = memo("artisan_admin"); connexion(); return; }

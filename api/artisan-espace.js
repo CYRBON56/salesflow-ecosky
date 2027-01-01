@@ -1,6 +1,7 @@
 // api/artisan-espace.js
 // Espace artisan : connexion par code, contacts, solde, réglages, SMS, compte rendu IA.
 import { noteContact } from "./_note-contact.js";
+import { resultatsArtisan } from "./_resultats.js";
 import { suiviAppel, journal } from "./_suivi-appels.js";
 import { mailValide, ipDe, nbEssais, noterEssai, hashCode, hacherCode, hashMaitre, estCodeMaitre, slugDepuisIdentifiant, sb, artisanParIdentifiants, soldeDepuis, telInter, envoyerMail, esc, EMAIL_RMS, affiche, soldeAffiche, mouvementsAffiches, budgetPubJour, budgetEnCredit, OFFRE_DEMARRAGE } from "./_artisan-lib.js";
 import { sendSms } from "./_sms.js";
@@ -379,6 +380,38 @@ async function adminListe(req, res, b) {
   return res.json({ ok: true, artisans: rows || [] });
 }
 
+// 01/01/2027 : résultats de chaque artisan (coût par chantier signé…), visibles par Cyrille seulement (code maître)
+async function adminResultats(req, res, b) {
+  const ip = ipDe(req);
+  if ((await nbEssais("admin_ip", ip, 15)) >= 5) return res.status(429).json({ ok: false, erreur: "Trop d'essais. Réessayez dans 15 minutes." });
+  const code = String(b.code || "");
+  if (code.trim().length < 12 || !(await estCodeMaitre(code))) {
+    await noterEssai("admin_ip", ip);
+    return res.status(401).json({ ok: false, erreur: "Code maître incorrect." });
+  }
+  const champs = "select=id,slug,entreprise,email,rayon_km,intentions";
+  if (b.action === "admin_resultats") {
+    const rows = await sb(`artisans_clients?actif=eq.true&archive_le=is.null&${champs}&order=created_at.desc&limit=100`) || [];
+    const resultats = {};
+    for (let i = 0; i < rows.length; i += 10) await Promise.all(rows.slice(i, i + 10).map(async (a) => {
+      try { resultats[a.slug] = await resultatsArtisan(a); } catch (e) { console.error("résultats", a.slug, e.message); }
+    }));
+    return res.json({ ok: true, resultats });
+  }
+  // admin_resultats_envoyer : le texte relu par Cyrille part à l'adresse enregistrée de l'artisan, copie à RMS
+  const slug = String(b.slug || "").trim().toLowerCase(), texte = String(b.texte || "").trim().slice(0, 4000);
+  if (!/^[a-z0-9-]{2,60}$/.test(slug) || !texte) return res.status(400).json({ ok: false, erreur: "Message vide." });
+  const a = (await sb(`artisans_clients?slug=eq.${encodeURIComponent(slug)}&actif=eq.true&${champs}`))?.[0];
+  if (!a || !mailValide(a.email)) return res.status(400).json({ ok: false, erreur: "Pas d'adresse mail valide pour cet artisan." });
+  // L'adresse affichée à Cyrille doit être celle qui reçoit
+  if (b.email !== a.email) return res.status(409).json({ ok: false, erreur: "L'adresse de l'artisan a changé. Rechargez la page." });
+  const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5">${esc(texte).replace(/\n/g, "<br>")}</div>`;
+  const ok = await envoyerMail({ to: a.email, subject: "Le point sur vos annonces", html, replyTo: EMAIL_RMS, nomExpediteur: "Skyeco" });
+  if (!ok) return res.status(502).json({ ok: false, erreur: "Le mail n'est pas parti. Réessayez." });
+  await envoyerMail({ to: EMAIL_RMS, subject: `Copie : le point envoyé à ${a.entreprise}`, html: `<p>Envoyé à ${esc(a.email)} :</p>${html}` }).catch((e) => console.error("copie résultats:", e.message));
+  return res.json({ ok: true });
+}
+
 // 19/12/2026 : archiver/désarchiver un espace (le masquer de la vue par défaut sans le supprimer)
 async function adminArchiver(req, res, b) {
   const ip = ipDe(req);
@@ -405,6 +438,7 @@ export default async function handler(req, res) {
     if (b.action === "vitrine_info") return await vitrineInfo(req, res, b);
     if (b.action === "vitrine_evt") return await vitrineEvt(req, res, b);
     if (b.action === "admin_liste") return await adminListe(req, res, b);
+    if (b.action === "admin_resultats" || b.action === "admin_resultats_envoyer") return await adminResultats(req, res, b);
     if (b.action === "admin_archiver" || b.action === "admin_desarchiver") return await adminArchiver(req, res, b);
 
     // 17/12/2026 : anti force brute — 5 échecs par identifiant / 20 par adresse IP sur 15 minutes
@@ -1178,8 +1212,6 @@ export default async function handler(req, res) {
     infos.vitrine = { textes: (vitrine && vitrine.textes) || null, site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.marches = reglagesMarches(artisan).nom || "votre département";
     infos.budget_en_credit = budgetEnCredit(artisan);
-    // 01/01/2027 : coût des recherches hors sujet montré en crédit, jamais le montant brut Google
-    infos.intentions = artisan.intentions ? { ...artisan.intentions, cout_mauvaise: affiche(artisan.intentions.cout_mauvaise) } : null;
     // 29/12/2026 : sans_offre_demarrage = artisan qui commence directement à 150 € HT
     infos.offre_demarrage = (vitrine && vitrine.sans_offre_demarrage) || mouvements.some((m) => m.type === "approvisionnement") ? null : OFFRE_DEMARRAGE.ht;
     infos.reseaux = RESEAUX_ARTISANS.includes(artisan.slug);
