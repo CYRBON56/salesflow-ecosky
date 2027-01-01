@@ -360,6 +360,14 @@
       <button class="big" id="btnAppro" style="margin-top:12px">Approvisionner</button>
       <div id="msgAppro"></div>
     </div>
+    <!-- 01/01/2027 : bouton stop -->
+    <div class="card hidden" id="carteStop">
+      <h2 id="stopTitre">Arrêter mes publicités</h2>
+      <p class="detail" id="stopTexte" style="margin-bottom:12px"></p>
+      <button class="big" id="btnStop" style="background:#b3261e;color:#fff">🛑 Stop, j'arrête mes publicités</button>
+      <button class="big hidden" id="btnRelance">▶️ Relancer mes publicités</button>
+      <div id="msgStop" role="status"></div>
+    </div>
     <div class="card"><h2>Historique</h2><div id="historique"></div></div>
   </section>
 
@@ -976,6 +984,7 @@ function afficher() {
     var val = m.type === "depense_pub" ? "−" + euro(m.montant) : "+" + euro(m.type === "approvisionnement" ? m.part_pub : m.montant);
     return '<div class="ligne"><span>' + lib + '<div class="detail">' + new Date(m.created_at).toLocaleDateString("fr-FR") + '</div></span><b>' + val + '</b></div>';
   }).join("") : '<div class="vide">Aucun mouvement pour le moment.</div>';
+  majStop(a.arret);
   // Réglages
   $("rMetiers").value = (a.metiers || []).join(", ");
   $("rChoix").value = (a.qualif_choix || []).join("\n");
@@ -1166,7 +1175,7 @@ async function chargerPub() {
     S.pubCharge = true;
     $("annonces").innerHTML = (j.erreur ? '<p class="err">' + esc(j.erreur) + '</p>' : "") + (j.annonces.length ? j.annonces.map(function (a) {
       var titres = (a.titres || []).slice(0, 3).join(" | "), desc = (a.descriptions || []).slice(0, 2).join(" ");
-      var etat = a.statut === "ENABLED" ? "🟢 en ligne" : a.statut === "PAUSED" ? "⏸️ en pause" : a.statut === "BROUILLON" ? "📝 prête, pas encore en ligne" : "";
+      var etat = a.statut !== "BROUILLON" && S.data.artisan.arret_demande_le ? "⏸️ arrêtée par vous" : a.statut === "ENABLED" ? "🟢 en ligne" : a.statut === "PAUSED" ? "⏸️ en pause" : a.statut === "BROUILLON" ? "📝 prête, pas encore en ligne" : "";
       if (a.validation === "DISAPPROVED") etat += " · ❌ refusée par Google";
       return '<div style="border:1px solid #e3e1db;border-radius:10px;padding:12px;margin-bottom:10px">' +
         (a.groupe ? '<div style="font-weight:700;margin-bottom:4px">' + esc(a.groupe) + '</div>' : "") +
@@ -1206,7 +1215,7 @@ async function chargerMeta() {
     $("metaAnnonces").innerHTML = (j.erreur ? '<p class="err">' + esc(j.erreur) + '</p>' : "") + j.annonces.map(function (a) {
       var actif = a.statut === "ACTIVE";
       var brouillon = a.statut === "BROUILLON";
-      var etat = brouillon ? "📝 prête, pas encore en ligne" : !actif ? "⏸️ en pause" : a.diffusion === "DISAPPROVED" ? "❌ refusée par Facebook" : a.debut && new Date(a.debut) > new Date() ? "🗓️ programmée, démarre le " + new Date(a.debut).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : a.fin && new Date(a.fin) < new Date() ? "🏁 terminée" : a.diffusion === "ACTIVE" ? "🟢 en ligne" : /REVIEW|PENDING/.test(a.diffusion) ? "🕒 en vérification par Facebook" : a.diffusion === "DISAPPROVED" ? "❌ refusée par Facebook" : "🟢 en ligne";
+      var etat = brouillon ? "📝 prête, pas encore en ligne" : S.data.artisan.arret_demande_le ? "⏸️ arrêtée par vous" : !actif ? "⏸️ en pause" : a.diffusion === "DISAPPROVED" ? "❌ refusée par Facebook" : a.debut && new Date(a.debut) > new Date() ? "🗓️ programmée, démarre le " + new Date(a.debut).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : a.fin && new Date(a.fin) < new Date() ? "🏁 terminée" : a.diffusion === "ACTIVE" ? "🟢 en ligne" : /REVIEW|PENDING/.test(a.diffusion) ? "🕒 en vérification par Facebook" : a.diffusion === "DISAPPROVED" ? "❌ refusée par Facebook" : "🟢 en ligne";
       return '<div style="border:1px solid #e3e1db;border-radius:10px;overflow:hidden;margin-bottom:12px;background:#fff">' +
         '<div style="padding:10px 12px 6px"><div class="detail" style="margin:0">Sponsorisé · ' + etat + '</div></div>' +
         '<div style="padding:0 12px 10px;font-size:14px;white-space:pre-line">' + esc(a.texte) + '</div>' +
@@ -1395,6 +1404,39 @@ document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-montant]");
   if (b) { $("montant").value = b.dataset.montant; majTtc(); marquerChoix(); }
 });
+// 01/01/2027 : bouton stop — coupe Google et Facebook, le crédit reste sur le compte
+function majStop(s) {
+  $("carteStop").classList.toggle("hidden", !s);
+  if (!s) return;
+  var arrete = !!s.le;
+  $("stopTitre").textContent = arrete ? "⏸️ Vos publicités sont arrêtées" : "Arrêter mes publicités";
+  $("stopTexte").textContent = arrete
+    ? "Arrêtées par vous le " + new Date(s.le).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + ". Votre crédit de " + euro(s.reste) + " reste sur votre compte. Rien ne redémarre sans vous."
+    : s.possible ? "Sans engagement : vous arrêtez quand vous voulez. Google et Facebook sont coupés ensemble. Votre crédit restant est gardé sur votre compte et vous relancez quand vous voulez."
+    : "Sans engagement : dès que vos publicités seront lancées, un bouton stop s'affichera ici pour tout arrêter quand vous voulez.";
+  $("btnStop").classList.toggle("hidden", arrete || !s.possible);
+  $("btnRelance").classList.toggle("hidden", !arrete);
+}
+async function actionStop(action, bouton, attente) {
+  var texte = bouton.textContent, m = $("msgStop");
+  bouton.disabled = true; bouton.textContent = attente; m.className = ""; m.textContent = "";
+  var j; try { j = await api(action); } catch (e) { j = { ok: false }; }
+  bouton.disabled = false; bouton.textContent = texte;
+  if (!j.ok) { m.className = "err"; m.textContent = j.erreur || "Ça n'a pas marché. Réessayez, ou appelez-nous."; return; }
+  var s = S.data.artisan.arret; s.le = action === "pubs_arreter" ? j.arret_demande_le : null;
+  S.data.artisan.arret_demande_le = s.le; majStop(s); S.pubCharge = false;
+  var r = (j.incomplet || []).join(" et ");
+  m.className = r ? "err" : "ok";
+  m.textContent = action === "pubs_arreter"
+    ? (r ? "Votre demande est enregistrée. " + r + " ne répond pas : l'appli réessaie toutes les heures et Skyeco est prévenu." : "C'est fait, vos publicités sont arrêtées. Les dernières dépenses de la journée peuvent encore s'afficher demain.")
+    : (r ? "Relancé en partie : " + r + " ne répond pas, Skyeco est prévenu." : "C'est reparti, vos publicités sont relancées.");
+}
+$("btnStop").onclick = function () {
+  if (confirm("Arrêter toutes vos publicités Google et Facebook ?\n\nVotre crédit restant est gardé sur votre compte.")) actionStop("pubs_arreter", this, "Arrêt en cours…");
+};
+$("btnRelance").onclick = function () {
+  if (confirm("Relancer vos publicités ? Votre crédit recommencera à être utilisé.")) actionStop("pubs_relancer", this, "Relance en cours…");
+};
 $("btnAppro").onclick = async function () {
   if (!(Number($("montant").value) >= 150)) { $("msgAppro").className = "err"; $("msgAppro").textContent = "Le minimum est de 150 € HT (180 € TTC)."; return; }
   var j = await api("approvisionner", { montant: $("montant").value });

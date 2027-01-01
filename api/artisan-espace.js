@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import { majRayon, googleAdsConfigure, ajouterNegatifs, annoncesActives, motsClesPerf, compteAds, verifierTextesAnnonce, modifierAnnonce } from "./_google-ads.js";
 import { annoncesMeta, annonceDeLaCampagne, statutAnnonceMeta, modifierAnnonceMeta, majRayonMeta } from "./_meta-ads.js";
 import { nettoyerLignes, totaux } from "./_devis-artisan.js";
+import { arreterPubs, relancerPubs, etatArret } from "./_arret-pubs.js";
 import { analyseCoach } from "./_coach.js";
 import { auditPub } from "./_coach-pub.js";
 import { lancerAtelier, OUTILS, MAX_PAR_JOUR } from "./_atelier.js";
@@ -657,6 +658,13 @@ export default async function handler(req, res) {
       } catch (e) { console.error(b.action, e.message); return res.status(502).json({ ok: false, erreur: "Facebook a refusé la modification : " + e.message.replace(/^Meta : /, "").slice(0, 200) }); }
     }
 
+    // 01/01/2027 : bouton stop (onglet Solde) : coupe Google et Facebook, garde le crédit restant
+    if (b.action === "pubs_arreter" || b.action === "pubs_relancer") {
+      if (artisan.offert) return res.status(403).json({ ok: false, erreur: "Non disponible pour cet espace." });
+      const mvts = await sb(`artisan_mouvements?artisan_id=eq.${id}&select=*`) || [];
+      return res.json(await (b.action === "pubs_arreter" ? arreterPubs : relancerPubs)(artisan, mvts));
+    }
+
     if (b.action === "coach") {
       // 17/12/2026 : pas d'analyse des concurrents tant que la publicité n'est pas lancée (aucun approvisionnement, aucune campagne)
       if (!artisan.google_campaign && !artisan.meta_campaign_id) {
@@ -1173,7 +1181,7 @@ export default async function handler(req, res) {
       return res.json({ ok: true, texte: texte || compteRenduSimple(contacts, donnees, lanceLe) });
     }
 
-    const { code_acces, fond, coach, coach_pub, logo, vitrine, kbis_path, ...infos } = artisan;
+    const { code_acces, arret_campagnes, fond, coach, coach_pub, logo, vitrine, kbis_path, ...infos } = artisan;
     infos.kbis_recu = !!kbis_path; // 19/12/2026 : Kbis demandé à l'activation de l'assistant
     infos.avis = artisan.avis_google && artisan.avis_google.trouve && artisan.avis_google.nb > 0 ? { note: artisan.avis_google.note, nb: artisan.avis_google.nb, url: artisan.avis_google.url } : null;
     infos.vitrine = { textes: (vitrine && vitrine.textes) || null, site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
@@ -1182,6 +1190,7 @@ export default async function handler(req, res) {
     infos.qualif_choix = choixDe(artisan); // travaux proposés au client dans le SMS de qualification
     infos.reseaux = RESEAUX_ARTISANS.includes(artisan.slug);
     infos.a_un_logo = !!logo;
+    infos.arret = etatArret(artisan, mouvements);
     infos.logo = logo || null; // affiché en haut à gauche de l'appli
     infos.abonnement = await etatAbonnement(artisan);
     infos.a_un_fond = !!fond;

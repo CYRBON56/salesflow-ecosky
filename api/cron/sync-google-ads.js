@@ -7,6 +7,7 @@ import { sb, soldeDepuis, envoyerMail, esc, EMAIL_RMS, telInter, affiche, budget
 import { googleAdsConfigure, statsParJour, statutCampagnes, compteAds, budgetJourCampagne, gaql } from "../_google-ads.js";
 import { statutCampagneMeta, campagneMetaActive } from "../_meta-ads.js";
 import { sendSms } from "../_sms.js";
+import { seuilArret, couperPubs } from "../_arret-pubs.js";
 
 // 23/12/2026 : mail en clair, une seule alerte par jour pour une même panne (mémoire : app_secrets.alerte_synchro_pubs)
 export function erreurEnClair(e) {
@@ -87,12 +88,7 @@ async function enregistrerMeta(a, du, au) {
 
 // 21/12/2026 : arrêt anticipé. Les dépenses (surtout Meta) remontent parfois avec un jour de retard :
 // on coupe dès qu'il reste 10 % du dernier approvisionnement (budget pub), sans attendre zéro.
-const SEUIL_ARRET = 0.10;
-function seuilArret(mouvements) {
-  const appro = (mouvements || []).filter((m) => m.type === "approvisionnement")
-    .sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))[0];
-  return Math.max(0.5, +((Number(appro?.part_pub) || 0) * SEUIL_ARRET).toFixed(2));
-}
+// (calcul dans _arret-pubs.js : seuilArret)
 
 // 26/12/2026 : essais Google plafonnés. La campagne est coupée dès que sa dépense depuis « depuis » atteint « coupe »
 // (un peu sous le maximum accordé, car Google affiche les dépenses avec du retard). Retirer la ligne pour lever le plafond.
@@ -185,6 +181,14 @@ export default async function handler(req, res) {
       if (a.offert) {
         ligne.solde = null;
         ligne.action = "espace offert : pas de crédit, pas d'arrêt automatique par l'appli";
+      } else if (a.arret_demande_le) {
+        // 01/01/2027 : l'artisan a appuyé sur le bouton stop : on recoupe ce qui tournerait encore, on ne relance jamais
+        const r = await couperPubs(a);
+        ligne.action = r.coupe.length ? `${r.coupe.join(" + ")} en pause (bouton stop de l'artisan)` : "arrêté par l'artisan (bouton stop)";
+        for (const e of r.erreurs) {
+          if (e.reseau === "Google") { ligne.google_non_coupe = true; ligne.erreur_google ||= e.detail; }
+          else ligne.erreur_meta = `PAUSE META IMPOSSIBLE, à faire à la main (campagne ${a.meta_campaign_id}) : ${e.detail}`;
+        }
       } else if (a.arret_auto_suspendu && solde.solde <= seuil) {
         ligne.action = `⚠️ solde ${solde.solde} € sous le seuil (${seuil} €) mais arrêt automatique SUSPENDU : pubs non coupées`;
       } else if (solde.solde <= seuil) {

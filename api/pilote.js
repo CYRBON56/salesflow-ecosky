@@ -9,7 +9,7 @@ const PAR_PAGE = 50;
 const nettoyer = (s) => String(s || "").replace(/[^\p{L}\p{N}@. _-]/gu, "").trim().slice(0, 60);
 
 async function clients() {
-  const l = await sb("artisans_clients?actif=eq.true&archive_le=is.null&select=id,slug,entreprise,zone,telephone,derniere_connexion_le,invitation_activee_le,pause_budget,pause_budget_meta,arret_auto_suspendu&order=created_at.asc") || [];
+  const l = await sb("artisans_clients?actif=eq.true&archive_le=is.null&select=id,slug,entreprise,zone,telephone,derniere_connexion_le,invitation_activee_le,pause_budget,pause_budget_meta,arret_auto_suspendu,arret_demande_le&order=created_at.asc") || [];
   if (!l.length) return [];
   const ids = l.map((a) => a.id).join(",");
   const [mv, ct] = await Promise.all([

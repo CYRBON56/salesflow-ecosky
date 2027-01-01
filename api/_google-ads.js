@@ -220,6 +220,19 @@ export async function statutCampagnes(customerId, statut /* 'PAUSED' | 'ENABLED'
   return rows.length;
 }
 
+// 01/01/2027 : bouton stop. Campagnes actives de l'artisan, puis pause / relance d'une liste précise
+export async function campagnesActives(compte) {
+  const rows = await gaql(compte, `SELECT campaign.resource_name FROM campaign WHERE campaign.status = 'ENABLED'${filtre(compte)}`);
+  return rows.map((r) => r.campaign.resourceName);
+}
+export async function statutCampagnesListe(compte, noms, statut) {
+  if (!noms.length) return 0;
+  await appel(compte, "campaigns:mutate", {
+    operations: noms.map((resourceName) => ({ update: { resourceName, status: statut }, updateMask: "status" })),
+  });
+  return noms.length;
+}
+
 // Ajoute des mots-clés négatifs au niveau des campagnes actives
 export async function ajouterNegatifs(customerId, mots) {
   const liste = mots.map((m) => m.trim()).filter(Boolean);
