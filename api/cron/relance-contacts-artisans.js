@@ -1,6 +1,6 @@
 // api/cron/relance-contacts-artisans.js (21/12/2026) — chaque jour (lundi-samedi, 10 h 41 UTC)
 // Relance par SMS les prospects des artisans clients restés « nouveau » ou « injoignable »
-// 3 jours après leur demande (voir _relance-artisan.js). Fenêtre 3 à 7 jours : un contact
+// 2 jours après leur demande (voir _relance-artisan.js). Fenêtre 2 à 7 jours : un contact
 // plus ancien n'est jamais relancé (pas de rattrapage massif de vieux contacts).
 // Comptes de démo / test exclus. Récapitulatif unique par mail à RMS.
 import { sb, envoyerMail, esc, EMAIL_RMS } from "../_artisan-lib.js";
@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     return res.status(401).json({ ok: false });
   }
   const essai = req.query.essai === "1"; // ?essai=1 : liste sans rien envoyer
-  const avant = new Date(Date.now() - 3 * JOUR).toISOString();
+  const avant = new Date(Date.now() - 2 * JOUR).toISOString();
   const apres = new Date(Date.now() - 7 * JOUR).toISOString();
 
   const artisans = ((await sb("artisans_clients?actif=eq.true&select=id,slug,entreprise,telephone,email")) || [])
@@ -34,7 +34,7 @@ export default async function handler(req, res) {
   if (faits.length && !essai) {
     await envoyerMail({
       to: EMAIL_RMS,
-      subject: `Relances 3 jours prospects artisans : ${faits.length}`,
+      subject: `Relances 2 jours prospects artisans : ${faits.length}`,
       html: `<p>SMS « projet toujours d'actualité ? » envoyés :</p><p>${faits
         .map((f) => `${esc(f.artisan)} → ${esc(f.contact)}${f.ok ? "" : " (non envoyé)"}`).join("<br>")}</p>`,
     }).catch(() => null);

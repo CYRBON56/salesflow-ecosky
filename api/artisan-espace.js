@@ -501,7 +501,7 @@ export default async function handler(req, res) {
       const minuit = new Date(); minuit.setHours(0, 0, 0, 0);
       const envoyes = await sb(`artisan_messages?artisan_id=eq.${id}&type=eq.sms&created_at=gte.${minuit.toISOString()}&select=id`);
       if ((envoyes?.length || 0) >= 30) return res.status(429).json({ ok: false, erreur: "Limite de 30 SMS par jour atteinte. Réessayez demain ou appelez le client." });
-      const ok = await sendSms(telInter(rows[0].telephone), `${texte}\n— ${artisan.entreprise}`);
+      const ok = await sendSms(telInter(rows[0].telephone), `${texte}\n- ${artisan.entreprise}`);
       await sb("artisan_messages", { method: "POST", prefer: "return=minimal",
         body: JSON.stringify({ artisan_id: id, contact_id: b.contact_id, type: "sms", texte, ok: !!ok }) });
       return res.json({ ok });

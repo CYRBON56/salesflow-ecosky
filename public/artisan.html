@@ -529,7 +529,7 @@
     <p><b>1. Votre site vitrine</b><br>Nous créons votre site avec votre nom, votre métier et votre ville. Les clients y trouvent vos prestations et vous demandent un devis. <a href="#" id="lienVitrine" target="_blank" rel="noopener">Voir mon site</a></p>
     <p><b>2. On vous amène des clients</b><br>Vos annonces Google, Facebook et Instagram sont déjà écrites dans l'appli (onglet Annonce) : relisez-les et modifiez tout ce que vous voulez. Rien n'est publié tant que vous ne lancez pas votre publicité. Zone de départ : 30 km autour de chez vous, que vous pouvez passer à 50, 60, 70 km ou plus dans Réglages. Les personnes intéressées arrivent sur votre site et remplissent la demande de devis.</p>
     <p><b>3. Vous recevez chaque contact</b><br>Par SMS et ici, dans l'onglet Contacts : nom, téléphone, commune, projet. Vous rappelez, vous faites votre devis.</p>
-    <p><b>On assure le suivi avec vous (compris)</b><br>Chaque contact est noté chaud, tiède ou froid : vous savez qui appeler en premier. Touchez « Appeler » dans l'appli : après l'appel, elle vous demande le résultat, avec une petite note et une date de rappel si besoin. Tout est gardé dans la fiche du client. Resté sans réponse au bout de 3 jours ? L'appli lui demande par SMS si son projet est toujours d'actualité. S'il dit oui, il choisit quand être rappelé et vous êtes prévenu. S'il dit non, il reçoit votre carte de visite. Et si vous oubliez un contact, l'appli vous le rappelle.</p>
+    <p><b>On assure le suivi avec vous (compris)</b><br>Chaque contact est noté chaud, tiède ou froid : vous savez qui appeler en premier. Touchez « Appeler » dans l'appli : après l'appel, elle vous demande le résultat, avec une petite note et une date de rappel si besoin. Le client n'a pas décroché ? Un SMS est prêt : vous le relisez et vous l'envoyez. Rappelez au moins 3 fois, à 3 moments différents, même un samedi. Tout est gardé dans la fiche du client. Resté sans réponse au bout de 2 jours ? L'appli lui demande par SMS si son projet est toujours d'actualité. S'il dit oui, il choisit quand être rappelé et vous êtes prévenu. S'il dit non, il reçoit votre carte de visite. Et si vous oubliez un contact, l'appli vous le rappelle.</p>
     <p><b>4. Vous gardez la main</b><br>Vous choisissez votre budget, vous modifiez vos annonces, vous mettez en pause ou arrêtez quand vous voulez. Vous voyez vos concurrents et un compte rendu régulier.</p>
     <p><b>5. Combien de contacts ?</b><br>150 € HT pour 5 contacts, selon votre zone : dans une petite zone, il peut y en avoir moins. En plus, chaque personne reçoit un SMS qui lui demande quels travaux elle veut et si son projet est prévu : vous voyez tout de suite qui a un vrai projet. L'application garde chaque contact, vous dit qui rappeler en premier, le relance par SMS s'il ne répond pas et vous rappelle les oublis, pour vous aider à en faire un client. C'est une estimation, pas une garantie : ça dépend de votre métier, de votre secteur et de la saison.</p>
     <p><b>6. Vos devis</b><br>Devis avec votre logo, envoyés par SMS et mail, signés au doigt par le client. Offerts pendant 30 jours, puis 19,90 € HT par mois.</p>
@@ -1064,8 +1064,8 @@ function remplirFiche(c, messages, devis) {
     ["Distance", c.distance_km >= 0 ? c.distance_km + " km de chez vous (à vol d'oiseau)" : ""],
     ["Travaux", esc(c.travaux || "")],
     ["Délai", esc(c.qualif_delai || "")],
-    // 21/12/2026 : relance automatique à 3 jours (« projet toujours d'actualité ? »)
-    ["Relance 3 jours", c.relance_reponse === "oui" ? "✅ projet toujours d'actualité (répondu le " + DATE(c.relance_repondu_at) + ")" + (c.relance_creneau ? ", à rappeler " + ({ matin: "le matin (8h-12h)", midi: "le midi (12h-14h)", soir: "en fin de journée (17h-19h)", tous: "n'importe quand" }[c.relance_creneau] || "") : "") : c.relance_reponse === "non" ? "❌ préfère en rester là (répondu le " + DATE(c.relance_repondu_at) + "), carte de visite envoyée" : c.relance_envoyee_at ? "SMS envoyé le " + DATE(c.relance_envoyee_at) + ", pas encore de réponse" : ""],
+    // 21/12/2026 : relance automatique, à 2 jours depuis le 01/01/2027 (« projet toujours d'actualité ? »)
+    ["Relance 2 jours", c.relance_reponse === "oui" ? "✅ projet toujours d'actualité (répondu le " + DATE(c.relance_repondu_at) + ")" + (c.relance_creneau ? ", à rappeler " + ({ matin: "le matin (8h-12h)", midi: "le midi (12h-14h)", soir: "en fin de journée (17h-19h)", tous: "n'importe quand" }[c.relance_creneau] || "") : "") : c.relance_reponse === "non" ? "❌ préfère en rester là (répondu le " + DATE(c.relance_repondu_at) + "), carte de visite envoyée" : c.relance_envoyee_at ? "SMS envoyé le " + DATE(c.relance_envoyee_at) + ", pas encore de réponse" : ""],
     ["Réponse SMS", c.qualif_repondu_at ? "✅ précisé le " + DATE(c.qualif_repondu_at) : c.qualif_envoye_at ? "envoyé le " + DATE(c.qualif_envoye_at) + ", pas encore de réponse" : ""],
     ["Reçu le", DATE(c.created_at)],
     ["Provenance", esc(c.source || "annonce Google")],
@@ -1083,9 +1083,15 @@ function remplirFiche(c, messages, devis) {
   }).join("") : '<div class="detail">Aucun devis pour ce client.</div>';
   $("fMessages").innerHTML = histoire(c, messages, devis);
 }
+// 01/01/2027 : le client n'a pas décroché → SMS tout prêt, modifiable avant l'envoi.
+// Le numéro de l'artisan est écrit dans le message : le SMS part du numéro de Skyeco, pas du sien.
+function texteAbsent(c) {
+  var d = String((S.data.artisan || {}).telephone || "").replace(/\D/g, "").replace(/^33(?=\d{9}$)/, "0"), tel = d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : "";
+  return "Bonjour " + (c.nom || "") + ", j'ai essayé de vous joindre au sujet de votre projet. N'hésitez pas à me rappeler" + (tel ? " au " + tel : "") + ", je suis disponible à partir de 18h. Sinon, je vous rappellerai.";
+}
 function ouvrirSms(c, rdv) {
   S.smsContact = c; $("smsNom").textContent = c.nom;
-  $("smsTexte").value = rdv
+  $("smsTexte").value = rdv === "absent" ? texteAbsent(c) : rdv
     ? "Bonjour " + (c.nom || "") + ", je peux passer voir votre projet le ___ à ___h. Cela vous convient-il ?"
     : "Bonjour " + (c.nom || "") + ", suite à votre demande, je vous propose de passer voir votre projet. Quand êtes-vous disponible ?";
   $("smsMsg").textContent = ""; $("dlgSms").showModal();
@@ -1345,6 +1351,7 @@ $("apEnregistrer").onclick = async function () {
   if (AP.res) memoAppel(null);
   Object.assign(AP.c, j.maj || {}); var c = S.data.contacts.find(function (x) { return x.id === AP.c.id; }); if (c) Object.assign(c, j.maj || {});
   $("dlgAppel").close(); afficher(); if (!$("vFiche").classList.contains("hidden")) ouvrirFiche(S.ficheId);
+  if (AP.res === "absent") ouvrirSms(AP.c, "absent");
 };
 $("devisRetour").onclick = function () { ouvrirFiche(S.ficheId); };
 $("fSms").onclick = function () { ouvrirSms(S.fiche, false); };

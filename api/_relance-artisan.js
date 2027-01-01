@@ -1,6 +1,6 @@
 // api/_relance-artisan.js (21/12/2026)
 // Relance automatique des prospects d'un artisan client de l'espace artisan (tous les artisans).
-//  1. Au bout de 3 jours, si le contact est toujours « nouveau » ou « injoignable » :
+//  1. Au bout de 2 jours (3 avant le 01/01/2027), si le contact est toujours « nouveau » ou « injoignable » :
 //     SMS « nous n'avons pas réussi à vous joindre, votre projet est-il toujours d'actualité ? »
 //     avec un lien vers public/relance.html (skyeco.fr/r/<jeton>) : boutons Oui / Non.
 //  2. Réponse « oui » : l'artisan est prévenu (SMS) pour rappeler.
@@ -39,7 +39,7 @@ async function journal(artisanId, contactId, texte, ok) {
     body: JSON.stringify({ artisan_id: artisanId, contact_id: contactId, type: "sms_auto", texte, ok: !!ok }) }).catch(() => {});
 }
 
-// SMS de relance à 3 jours. Retourne true si envoyé.
+// SMS de relance à 2 jours. Retourne true si envoyé.
 export async function smsRelance(artisan, contact) {
   const tel = telInter(contact.telephone);
   if (!tel) return false;
