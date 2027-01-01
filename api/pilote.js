@@ -44,13 +44,13 @@ export default async function handler(req, res) {
     const page = Math.max(0, parseInt(b.page, 10) || 0), q = nettoyer(b.q), suite = `&limit=${PAR_PAGE + 1}&offset=${page * PAR_PAGE}`;
     const rendre = (l) => res.json({ ok: true, lignes: (l || []).slice(0, PAR_PAGE), suite: (l || []).length > PAR_PAGE });
     if (b.action === "marketing") { // mails et SMS réunis, un artisan = une ligne, du plus chaud au plus froid
-      const filtre = ["rappeler", "chaud", "tiede", "froid", "faits", "tous"].includes(b.filtre) ? b.filtre : "rappeler";
+      const filtre = ["rappeler", "chaud", "tiede", "froid", "faits", "archives", "tous"].includes(b.filtre) ? b.filtre : "rappeler";
       const r = await sb("rpc/marketing_contacts", { method: "POST", body: JSON.stringify({ p_filtre: filtre, p_q: q.replace(/[%_]/g, ""), p_limite: PAR_PAGE + 1, p_decalage: page * PAR_PAGE }) });
       return res.json({ ok: true, compte: r.compte, lignes: r.lignes.slice(0, PAR_PAGE), suite: r.lignes.length > PAR_PAGE });
     }
     if (b.action === "marketing_etat") { // ce que Cyrille note après l'appel ; vide = remis dans la liste
       const cle = String(b.cle || "").trim().slice(0, 120);
-      if (!cle || !["rappele", "interesse", "pas_interesse", ""].includes(b.etat)) return res.status(400).json({ ok: false });
+      if (!cle || !["rappele", "interesse", "pas_interesse", "archive", ""].includes(b.etat)) return res.status(400).json({ ok: false });
       if (!b.etat) await sb(`marketing_suivi?cle=eq.${encodeURIComponent(cle)}`, { method: "DELETE", prefer: "return=minimal" });
       else await sb("marketing_suivi?on_conflict=cle", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: JSON.stringify({ cle, etat: b.etat, note: String(b.note || "").trim().slice(0, 500) || null, maj: new Date().toISOString() }) });
       return res.json({ ok: true });

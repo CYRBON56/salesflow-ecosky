@@ -77,7 +77,7 @@
   <div id="vMkt" class="vue hidden">
     <div class="funnel" id="cMkt"></div>
     <div class="petit">🔥 Chaud : a lancé la vidéo avec le son, fait son audit, répondu ou demandé un appel. 🟠 Tiède : a ouvert la page. ❄️ Froid : n'a pas ouvert la page.</div>
-    <div class="filtres"><select id="fMkt" aria-label="Filtrer"><option value="rappeler">À rappeler</option><option value="chaud">🔥 Chauds</option><option value="tiede">🟠 Tièdes</option><option value="froid">❄️ Froids</option><option value="faits">Déjà rappelés</option><option value="tous">Tous</option></select><input id="qMkt" placeholder="Nom, ville, téléphone"></div>
+    <div class="filtres"><select id="fMkt" aria-label="Filtrer"><option value="rappeler">À rappeler</option><option value="chaud">🔥 Chauds</option><option value="tiede">🟠 Tièdes</option><option value="froid">❄️ Froids</option><option value="faits">Déjà rappelés</option><option value="archives">🗄️ Archivés</option><option value="tous">Tous</option></select><input id="qMkt" placeholder="Nom, ville, téléphone"></div>
     <div id="lMkt"></div><button class="plus hidden" id="plusMkt">Voir la suite</button>
   </div>
   <div id="vMails" class="vue hidden">
@@ -318,14 +318,17 @@ function ficheMkt(c) {
   return '<div class="carte" data-cle="' + esc(c.cle) + '"><div class="ligne"><div class="nom">' + esc(c.nom) + '</div><span class="badge ' + k[0] + '" style="margin:0;white-space:nowrap">' + k[1] + '</span></div><div class="petit">' + esc([c.ville, /^\d{4}[A-Z]$/.test(c.metier || "") ? "" : c.metier, t].filter(Boolean).join(" · ")) + '</div><div class="petit">' + S.join("<br>") + "</div>"
     + (c.note ? '<div class="texte">📝 ' + esc(c.note) + "</div>" : "")
     + (c.chaleur === "stop" ? "" : '<div class="liens">' + (t ? '<a class="appel" href="tel:' + brut + '">📞 Appeler</a>' + (/^0[67]/.test(brut) ? '<a href="sms:' + brut + '">💬 SMS</a>' : "") : "")
-    + ETATS.map(function (e) { return '<button class="choix' + (c.etat === e[0] ? " on" : "") + '" data-etat="' + e[0] + '" aria-pressed="' + (c.etat === e[0]) + '">' + e[1] + "</button>"; }).join("") + '<button class="choix" data-note="1">📝 Note</button></div>') + "</div>";
+    + ETATS.map(function (e) { return '<button class="choix' + (c.etat === e[0] ? " on" : "") + '" data-etat="' + e[0] + '" aria-pressed="' + (c.etat === e[0]) + '">' + e[1] + "</button>"; }).join("") + '<button class="choix" data-note="1">📝 Note</button><button class="choix" data-etat="archive">' + (c.etat === "archive" ? "↩️ Remettre dans la liste" : "🗄️ Archiver") + "</button></div>") + "</div>";
+}
+function comptesMkt(c) {
+  $("cMkt").innerHTML = [["À rappeler", c.rappeler], ["🔥 Chauds", c.chaud], ["🟠 Tièdes", c.tiede], ["Déjà rappelés", c.faits]].map(function (x) { return "<div><b>" + n(x[1]) + "</b><small>" + x[0] + "</small></div>"; }).join("");
 }
 async function listeMkt(suite) {
   var no = ++demandeMkt; if (!suite) { PAGES.mkt = 0; if (!$("lMkt").innerHTML) $("lMkt").innerHTML = '<p class="compte">Chargement…</p>'; }
   var j = await api({ action: "marketing", page: PAGES.mkt, filtre: $("fMkt").value, q: $("qMkt").value });
   if (no !== demandeMkt) return;
   if (!j.ok) { $("lMkt").innerHTML = '<p class="err">' + esc(j.erreur || "Chargement impossible.") + "</p>"; return; }
-  $("cMkt").innerHTML = [["À rappeler", j.compte.rappeler], ["🔥 Chauds", j.compte.chaud], ["🟠 Tièdes", j.compte.tiede], ["Déjà rappelés", j.compte.faits]].map(function (x) { return "<div><b>" + n(x[1]) + "</b><small>" + x[0] + "</small></div>"; }).join("");
+  comptesMkt(j.compte);
   if (!suite) FICHES = {}; j.lignes.forEach(function (c) { FICHES[c.cle] = c; });
   var h = j.lignes.map(ficheMkt).join("");
   if (suite) $("lMkt").insertAdjacentHTML("beforeend", h); else $("lMkt").innerHTML = h || '<p class="compte">Personne dans cette liste pour le moment.</p>';
@@ -388,11 +391,14 @@ $("lMkt").onclick = async function (e) {
   var carte = b.closest("[data-cle]"), c = FICHES[carte.getAttribute("data-cle")], etat = c.etat || "", note = c.note || "";
   if (b.getAttribute("data-note")) { var t = prompt("Votre note sur " + c.nom, note); if (t === null) return; note = t; etat = etat || "rappele"; }
   else etat = b.getAttribute("data-etat") === c.etat ? "" : b.getAttribute("data-etat");
+  var avant = c.etat;
+  if (etat === "archive" && avant !== "archive" && !confirm("Archiver " + c.nom + " ? Il quitte la liste et ne recevra plus d'envoi automatique. Vous pourrez le retrouver dans « Archivés ».")) return;
   if (!etat && note && !confirm("Remettre " + c.nom + " dans la liste à rappeler ? Votre note sera effacée.")) return;
   carte.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
   var j = await api({ action: "marketing_etat", cle: c.cle, etat: etat, note: note });
   if (!j.ok) alert(j.erreur || "Action impossible, réessayez."); else { c.etat = etat || null; c.note = etat ? note : null; }
-  carte.outerHTML = ficheMkt(c);
+  if (j.ok && (etat === "archive") !== (avant === "archive")) carte.remove(); else carte.outerHTML = ficheMkt(c);
+  if (j.ok) api({ action: "marketing", filtre: "archives", q: "" }).then(function (r) { if (r.ok) comptesMkt(r.compte); });
 };
 $("fMkt").onchange = function () { listeMkt(); }; $("plusMkt").onclick = function () { PAGES.mkt++; listeMkt(true); };
 var attenteMkt; $("qMkt").oninput = function () { clearTimeout(attenteMkt); attenteMkt = setTimeout(function () { listeMkt(); }, 400); };

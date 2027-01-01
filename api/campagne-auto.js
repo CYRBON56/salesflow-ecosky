@@ -145,6 +145,9 @@ async function envoyer(a) {
   const tel = telInter(a.telephone), fin = tel.replace(/\D/g, "").slice(-9);
   const stop = await sb(`sms_stop?telephone=eq.${encodeURIComponent("+33" + fin)}&select=telephone`) || [];
   if (stop.length) return "stop";
+  // Archivé ou « pas intéressé » dans l'onglet Marketing : plus d'envoi automatique
+  const ecarte = await sb(`marketing_suivi?cle=eq.${fin}&etat=in.(archive,pas_interesse)&select=cle`) || [];
+  if (ecarte.length) return "stop";
   // On réserve la ligne avant d'envoyer, pour ne jamais envoyer deux fois
   const pris = await sb(`artisans_clients?id=eq.${a.id}&sms_invitation_le=is.null`, { method: "PATCH", prefer: "return=representation", body: JSON.stringify({ sms_invitation_le: new Date().toISOString() }) });
   if (!pris?.length) return "deja";

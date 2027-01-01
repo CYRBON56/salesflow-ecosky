@@ -53,9 +53,15 @@ export default async function handler(req, res) {
     const { data: stops } = await supabase.from('prospection_stop').select('email');
     const emailsStop = new Set((stops || []).map((s) => (s.email || '').toLowerCase()));
 
+    // Archivés ou « pas intéressé » dans l'onglet Marketing (clé = 9 derniers chiffres du téléphone, sinon le mail)
+    const { data: ecartes, error: errEcartes } = await supabase.from('marketing_suivi').select('cle').in('etat', ['archive', 'pas_interesse']);
+    if (errEcartes) throw errEcartes;
+    const clesEcartees = new Set((ecartes || []).map((s) => s.cle));
+    const ecarte = (c) => clesEcartees.has(String(c.telephone || '').replace(/\D/g, '').slice(-9)) || clesEcartees.has((c.email || '').toLowerCase());
+
     const { data: candidats, error } = await supabase
       .from('prospects_paysagiste')
-      .select('id, nom_entreprise, ville, email')
+      .select('id, nom_entreprise, ville, email, telephone')
       .not('email', 'is', null)
       .neq('email', '')
       .or('email_envoye.is.null,email_envoye.eq.false')
@@ -65,7 +71,7 @@ export default async function handler(req, res) {
 
     if (error) throw error;
 
-    const aEnvoyer = (candidats || []).filter((c) => !emailsStop.has((c.email || '').toLowerCase()));
+    const aEnvoyer = (candidats || []).filter((c) => !emailsStop.has((c.email || '').toLowerCase()) && !ecarte(c));
     resultats.eligibles = aEnvoyer.length;
 
     for (let i = 0; i < aEnvoyer.length; i += TAILLE_LOT) {
