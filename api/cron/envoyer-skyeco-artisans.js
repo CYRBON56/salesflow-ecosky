@@ -123,18 +123,21 @@ export default async function handler(req, res) {
 export function construireEmail(c) {
   // Numéro du prospect dans le lien : la page signale la visite (api/audit.js, action « visite »)
   const lien = `${LIEN_INSCRIPTION}&e=${encodeURIComponent(c.id)}`;
-  // 22/12/2026 (soir) : l'audit gratuit et la nouvelle vidéo en accroche, à la demande de Cyrille. Estimation, jamais de promesse.
-  const sujet = 'Comment trouver des chantiers en 2027 ?';
+  // 01/01/2027 : vœux, « on vous trouve des clients », satisfait ou arrêté, à la demande de Cyrille. Jamais de nombre de clients garanti.
+  const sujet = 'Bonne année 2027 ! Besoin de clients ? Ce mail est fait pour vous';
 
-  const texte = `Bonjour,
+  const texte = `Bonne année 2027 !
 
-Une semaine sans chantier, c'est le camion, le local, l'assurance et les salaires à payer quand même. Souvent plus de 1 000 €.
+Vous avez besoin de clients ? Ce mail est fait pour vous. On vous trouve des clients.
 
-Moi, c'est Cyrille. Je suis artisan depuis 20 ans et j'ai créé Skyeco pour aider les artisans à trouver des clients près de chez eux.
+Moi, c'est Cyrille. Je suis artisan depuis 20 ans et j'ai créé Skyeco pour ça : on fait votre publicité près de chez vous, et les personnes qui ont un projet arrivent directement sur votre téléphone.
 
-Je vous offre un audit gratuit : combien de contacts pouvez-vous espérer pour 150 € HT ?
+SATISFAIT OU ARRÊTÉ
+- Pas de forfait
+- Pas d'engagement
+- Vous arrêtez quand vous voulez
 
-Vous donnez votre SIRET, votre ville et votre zone. On regarde combien de personnes cherchent votre métier autour de chez vous, et vous avez votre estimation tout de suite, sans engagement.
+Commencez par l'audit gratuit : votre SIRET, votre ville, votre zone, et vous voyez tout de suite combien de contacts vous pouvez espérer pour 150 € HT.
 
 Faire mon audit gratuit : ${lien}
 
@@ -146,14 +149,19 @@ Vous ne voulez plus de mail de ma part ? Répondez STOP.`;
 
   const html = `
     <div style="font-family:Arial,sans-serif;font-size:15px;color:#222;line-height:1.55;max-width:560px">
-      <p>Bonjour,</p>
-      <p>Une semaine sans chantier, c'est le camion, le local, l'assurance et les salaires à payer quand même. Souvent plus de 1 000 €.</p>
-      <p>Moi, c'est Cyrille. Je suis artisan depuis 20 ans et j'ai créé <strong>Skyeco</strong> pour aider les artisans à trouver des clients près de chez eux.</p>
-      <p>Je vous offre un <strong>audit gratuit</strong> : combien de contacts pouvez-vous espérer pour 150 € HT ?</p>
+      <p style="font-size:24px;line-height:1.25;font-weight:bold;color:#1a7a4c;margin:0 0 14px">Bonne année 2027 !</p>
+      <p style="font-size:19px;line-height:1.35;margin:0 0 16px"><strong>Vous avez besoin de clients ? Ce mail est fait pour vous. On vous trouve des clients.</strong></p>
+      <p>Moi, c'est Cyrille. Je suis artisan depuis 20 ans et j'ai créé <strong>Skyeco</strong> pour ça : on fait votre publicité près de chez vous, et les personnes qui ont un projet arrivent directement sur votre téléphone.</p>
+      <div style="background:#eef7f1;border-left:5px solid #1a7a4c;padding:14px 18px;margin:18px 0">
+        <strong style="font-size:19px;color:#1a7a4c">Satisfait ou arrêté</strong><br>
+        ✅ Pas de forfait<br>
+        ✅ Pas d'engagement<br>
+        ✅ Vous arrêtez quand vous voulez
+      </div>
       <p style="text-align:center;margin:20px 0">
         <a href="${lien}"><img src="${IMAGE_VIDEO}" alt="Voir la vidéo de Cyrille" width="280" height="311" style="display:inline-block;border:0;border-radius:12px"></a>
       </p>
-      <p>Vous donnez votre SIRET, votre ville et votre zone. On regarde combien de personnes cherchent votre métier autour de chez vous, et vous avez votre estimation tout de suite, sans engagement.</p>
+      <p>Commencez par l'<strong>audit gratuit</strong> : votre SIRET, votre ville, votre zone, et vous voyez tout de suite combien de contacts vous pouvez espérer pour 150 € HT.</p>
       <p style="text-align:center;margin:24px 0">
         <a href="${lien}" style="background:#1a7a4c;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold">Faire mon audit gratuit</a>
       </p>
