@@ -8,7 +8,7 @@ import { PART_RMS } from "./_artisan-lib.js";
 
 export const HYPOTHESES = {
   prixHT: 150,
-  objectif: 5,             // l'offre : 150 € HT pour 5 contacts qualifiés, jamais plus annoncé
+  objectif: 5,             // l'offre : 150 € HT pour 5 contacts, jamais plus annoncé
   partVisible: 0.6,        // part des recherches où l'annonce peut s'afficher
   tauxClic: 0.10,          // clics / affichages sur des recherches « devis, artisan »
   partGoogleMax: 0.4,      // jamais plus de 40 % du budget sur Google au départ
