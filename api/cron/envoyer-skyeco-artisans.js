@@ -25,7 +25,7 @@ const PAR_JOUR = Number(process.env.ENVOI_PAR_JOUR || 1000);
 const TAILLE_LOT = 100; // max accepté par l'API batch de Resend
 const EXPEDITEUR = process.env.RESEND_FROM_EMAIL;
 const EMAIL_RMS = process.env.EMAIL_RMS || process.env.OWNER_EMAIL || 'infos@ecosky.fr';
-const LIEN_INSCRIPTION = 'https://www.skyeco.fr/inscription?utm_source=mail';
+const LIEN_INSCRIPTION = 'https://www.skyeco.fr/inscription?utm_source=mail&v=voeux';
 const IMAGE_VIDEO = 'https://www.skyeco.fr/signature/video-audit.jpg';
 const PHOTO_CYRILLE = 'https://skyeco.fr/signature/cyrille-bon.jpg';
 
@@ -137,7 +137,9 @@ SATISFAIT OU ARRÊTÉ
 - Pas d'engagement
 - Vous arrêtez quand vous voulez
 
-Commencez par l'audit gratuit : votre SIRET, votre ville, votre zone, et vous voyez tout de suite combien de contacts vous pouvez espérer pour 150 € HT.
+Cliquez ici, vous ne serez pas déçu : ${lien}
+
+Commencez par l'audit gratuit : votre métier, votre ville, et vous voyez tout de suite combien de contacts vous pouvez espérer pour 150 € HT.
 
 Faire mon audit gratuit : ${lien}
 
@@ -158,10 +160,13 @@ Vous ne voulez plus de mail de ma part ? Répondez STOP.`;
         ✅ Pas d'engagement<br>
         ✅ Vous arrêtez quand vous voulez
       </div>
-      <p style="text-align:center;margin:20px 0">
+      <p style="text-align:center;margin:20px 0 8px">
+        <a href="${lien}" style="color:#1a7a4c;font-size:18px;font-weight:bold">👇 Cliquez ici, vous ne serez pas déçu</a>
+      </p>
+      <p style="text-align:center;margin:0 0 20px">
         <a href="${lien}"><img src="${IMAGE_VIDEO}" alt="Voir la vidéo de Cyrille" width="280" height="311" style="display:inline-block;border:0;border-radius:12px"></a>
       </p>
-      <p>Commencez par l'<strong>audit gratuit</strong> : votre SIRET, votre ville, votre zone, et vous voyez tout de suite combien de contacts vous pouvez espérer pour 150 € HT.</p>
+      <p>Commencez par l'<strong>audit gratuit</strong> : votre métier, votre ville, et vous voyez tout de suite combien de contacts vous pouvez espérer pour 150 € HT.</p>
       <p style="text-align:center;margin:24px 0">
         <a href="${lien}" style="background:#1a7a4c;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold">Faire mon audit gratuit</a>
       </p>
