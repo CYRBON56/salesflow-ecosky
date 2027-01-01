@@ -341,6 +341,8 @@
       <div class="chiffre"><b id="kSolde">0 €</b><span>crédit restant</span></div>
       <div class="chiffre"><b id="kCout">–</b><span>coût moyen par contact</span></div>
     </div>
+    <!-- 01/01/2027 : coût par chantier signé, recherches hors sujet, contacts sans réponse -->
+    <div class="card"><h2>Est-ce que ça marche ?</h2><div id="resultats"></div><div id="msgResultats"></div></div>
     <div class="card">
       <h2>Vos annonces Google et Facebook (30 derniers jours)</h2>
       <div class="chiffres">
@@ -640,6 +642,7 @@
   <div id="smsMsg"></div>
 </dialog>
 
+<script src="/artisan-resultats.js"></script>
 <script>
 var S = { slug: "", code: "", data: null, smsContact: null };
 var $ = function (id) { return document.getElementById(id); };
@@ -974,6 +977,7 @@ function afficher() {
   $("kAppels").textContent = (p.appels || 0).toLocaleString("fr-FR");
   $("kDep").textContent = euro(p.cout);
   $("kCout").textContent = d.contacts.length && s.depense ? euro(s.depense / d.contacts.length) : "–";
+  $("resultats").innerHTML = htmlResultats(bilanResultats(d), euro, esc);
   $("historique").innerHTML = d.mouvements.length ? d.mouvements.map(function (m) {
     var lib = m.type === "approvisionnement" ? "Crédit ajouté"
       : m.type === "depense_pub" ? "Crédit utilisé" + (m.libelle ? " – " + esc(m.libelle) : "") : "Ajustement" + (m.libelle ? " – " + esc(m.libelle) : "");
@@ -1344,6 +1348,20 @@ $("devisRetour").onclick = function () { ouvrirFiche(S.ficheId); };
 $("fSms").onclick = function () { ouvrirSms(S.fiche, false); };
 $("fRdv").onclick = function () { ouvrirSms(S.fiche, true); };
 $("fDevis").onclick = function () { ouvrirDevis(S.fiche.id); };
+// 01/01/2027 : « Signé » / « Perdu » en un geste depuis le bloc « Est-ce que ça marche ? »
+$("resultats").onclick = async function (e) {
+  var b = e.target.closest("[data-resultat]");
+  if (!b) return;
+  var m = $("msgResultats"), statut = b.dataset.resultat, c = S.data.contacts.find(function (x) { return String(x.id) === b.dataset.contact; });
+  if (!c) return;
+  this.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+  var j = {};
+  try { j = await api("statut", { contact_id: c.id, statut: statut }); } catch (err) {}
+  if (j && j.ok) { c.statut = statut; c.rappel_prevu_le = null; c.note = null; }
+  afficher();
+  m.className = j && j.ok ? "ok" : "err";
+  m.textContent = j && j.ok ? (c.nom || "Contact") + " : noté « " + statut + " ». Modifiable dans sa fiche." : "Pas enregistré. Vérifiez votre connexion et réessayez.";
+};
 $("fStatut").onchange = async function () {
   await api("statut", { contact_id: S.fiche.id, statut: this.value });
   var c = S.data.contacts.find(function (x) { return x.id === S.fiche.id; }); if (c) c.statut = this.value;

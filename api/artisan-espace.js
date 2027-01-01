@@ -1178,6 +1178,8 @@ export default async function handler(req, res) {
     infos.vitrine = { textes: (vitrine && vitrine.textes) || null, site: (vitrine && vitrine.site) || "", a_fond: !!(vitrine && vitrine.fond), nb_photos: ((vitrine && vitrine.photos) || []).length };
     infos.marches = reglagesMarches(artisan).nom || "votre département";
     infos.budget_en_credit = budgetEnCredit(artisan);
+    // 01/01/2027 : coût des recherches hors sujet montré en crédit, jamais le montant brut Google
+    infos.intentions = artisan.intentions ? { ...artisan.intentions, cout_mauvaise: affiche(artisan.intentions.cout_mauvaise) } : null;
     // 29/12/2026 : sans_offre_demarrage = artisan qui commence directement à 150 € HT
     infos.offre_demarrage = (vitrine && vitrine.sans_offre_demarrage) || mouvements.some((m) => m.type === "approvisionnement") ? null : OFFRE_DEMARRAGE.ht;
     infos.reseaux = RESEAUX_ARTISANS.includes(artisan.slug);
