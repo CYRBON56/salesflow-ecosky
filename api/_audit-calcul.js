@@ -8,6 +8,7 @@ import { PART_RMS } from "./_artisan-lib.js";
 
 export const HYPOTHESES = {
   prixHT: 150,
+  objectif: 5,             // l'offre : 150 € HT pour 5 contacts qualifiés, jamais plus annoncé
   partVisible: 0.6,        // part des recherches où l'annonce peut s'afficher
   tauxClic: 0.10,          // clics / affichages sur des recherches « devis, artisan »
   partGoogleMax: 0.4,      // jamais plus de 40 % du budget sur Google au départ
@@ -16,7 +17,16 @@ export const HYPOTHESES = {
   cpcDefaut: 2.5,          // € par clic, si Google ne donne pas de prix (constaté : 2,37 €)
 };
 // Petite zone = moins de monde à toucher sur Facebook
-const facteurPopulation = (p) => (p == null ? 1 : p < 15000 ? 0.5 : p < 40000 ? 0.75 : 1);
+// (01/01/2027 : progressif et non plus par paliers, pour comparer 10, 20, 30 km…)
+const PALIERS = [[0, 0], [15000, 0.5], [40000, 0.75], [100000, 1]];
+function facteurPopulation(p) {
+  if (p == null) return 1;
+  for (let i = 1; i < PALIERS.length; i++) {
+    const [x0, y0] = PALIERS[i - 1], [x1, y1] = PALIERS[i];
+    if (p < x1) return y0 + ((p - x0) / (x1 - x0)) * (y1 - y0);
+  }
+  return 1;
+}
 const borne = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // indice = recherches par habitant dans le département / moyenne nationale du même métier (1 = moyenne)
@@ -30,8 +40,18 @@ export function estimer({ recherches = null, cpc = null, population = null, indi
   const clics = budgetGoogle / prixClic, reste = pub - budgetGoogle, f = facteurPopulation(population) * d;
   const g = H.contactGoogle.map((x) => clics * x), m = H.coutFacebook.map((x) => (reste / x) * f);
   const mini = Math.max(1, Math.round(g[0] + m[0])), maxi = Math.max(mini + 1, Math.round(g[1] + m[1]));
-  return { mini, maxi, partGoogle: Math.round((budgetGoogle / pub) * 20) * 5, clicsGoogle: Math.round(clics) };
+  const contacts = Math.min(H.objectif, Math.round((g[0] + m[0] + g[1] + m[1]) / 2)); // milieu de la fourchette, plafonné à l'offre
+  return { mini, maxi, contacts, partGoogle: Math.round((budgetGoogle / pub) * 20) * 5, clicsGoogle: Math.round(clics) };
 }
+
+// 01/01/2027 : contacts possibles pour 150 € à chaque distance. Aller plus loin ne fait jamais baisser le nombre.
+// zones : [{ rayon, population, recherches }], de la plus petite à la plus grande
+export function parDistance(zones, { cpc = null, indice = null } = {}) {
+  let max = 0;
+  return zones.map((z) => { const e = estimer({ ...z, cpc, indice }); max = Math.max(max, e.contacts); return { ...z, ...e, contacts: max }; });
+}
+// Distance conseillée : la plus courte qui donne le plus de contacts
+export const distanceConseillee = (zones) => { const m = Math.max(...zones.map((z) => z.contacts)); return zones.find((z) => z.contacts === m)?.rayon ?? null; };
 
 // Prix du clic moyen, pondéré par le nombre de recherches
 export function cpcMoyen(idees) {

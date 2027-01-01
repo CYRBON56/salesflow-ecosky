@@ -73,6 +73,7 @@ if (/[?&](i|apercu)=/.test(location.search)) { var m = document.createElement("m
   .audit .deux { display:grid; grid-template-columns:1fr 110px; gap:8px; }
   .rayons { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
   .rayons button { padding:12px 2px; border:1px solid #cdd5d0; background:#fff; color:var(--encre); border-radius:10px; font-size:15px; font-weight:700; }
+  .rayons button b { display:block; font-size:24px; line-height:1.15; } .rayons button small { display:block; font-size:11px; font-weight:600; }
   .rayons button.on { background:var(--vert); color:#fff; border-color:var(--vert); }
   .jauge { height:10px; background:#e6ece8; border-radius:5px; overflow:hidden; } .jauge i { display:block; height:100%; width:5%; background:var(--vert); border-radius:5px; transition:width 1.2s; }
   .grand { text-align:center; background:#091931; color:#fff; border-radius:16px; padding:18px 12px; }
@@ -103,30 +104,29 @@ if (/[?&](i|apercu)=/.test(location.search)) { var m = document.createElement("m
   </div>
   <section class="audit" id="audit">
     <h1>Audit gratuit : combien de contacts pour 150 € HT ?</h1>
-    <!-- 31/12/2026 : audit sans SIRET ni nom d'entreprise (demande de Cyrille) : métier, ville et distance suffisent -->
+    <!-- 31/12/2026 : audit sans SIRET ni nom d'entreprise (demande de Cyrille) : métier et ville suffisent ; 01/01/2027 : l'audit compare lui-même les distances -->
     <form id="a2" class="audit" style="border:0;padding:0">
-      <span class="detailI">On compte les recherches de votre métier autour de chez vous. Résultat en moins d'une minute, sans engagement et sans SIRET.</span>
+      <span class="detailI">On calcule combien de contacts vous pouvez espérer à 10, 20, 30, 50 et 70 km de chez vous. Résultat en moins d'une minute, sans engagement et sans SIRET.</span>
       <span id="aEnt" class="ok hidden"></span>
       <label>Votre métier<select id="aMetier" required><option value="">Choisissez votre métier…</option></select></label>
       <label>Quels travaux voulez-vous développer ?<select id="aSpec" required></select></label>
       <span class="detailI">Vous savez sûrement faire plusieurs choses. Choisissez celle où vous aimeriez recevoir le plus de demandes : l'audit et l'annonce porteront uniquement sur elle.</span>
       <div class="deux"><label>Votre ville<input id="aVille" autocomplete="address-level2" required></label><label>Code postal<input id="aCp" inputmode="numeric" maxlength="5" autocomplete="postal-code"></label></div>
-      <label for="aRayons">Jusqu'où travaillez-vous ?</label>
-      <div class="rayons" id="aRayons"></div>
       <button class="btn principal" type="submit" id="a2Go">Calculer mon potentiel</button>
       <!-- 01/01/2027 : l'offre d'essai à 75 € est arrêtée, on démarre à 150 € HT -->
-      <div class="avis offreEssai"><b>150 € HT : objectif 5 contacts qualifiés</b>Qualifié, cela veut dire un vrai projet : une personne qui veut faire des travaux et que vous pouvez rappeler. L'application garde chaque contact, vous dit qui rappeler en premier, le relance par SMS s'il ne répond pas et vous rappelle les oublis, pour vous aider à en faire un client. Vous choisissez le moment de vous lancer.<small style="display:block;margin-top:7px;color:var(--gris)">Soit 180 € TTC, publicité et gestion comprises. 5 contacts est un objectif, pas une garantie. Le paiement se fait dans votre application, onglet Solde.</small></div>
+      <div class="avis offreEssai"><b>150 € HT pour 5 contacts qualifiés, selon votre zone</b>L'audit vous dit combien vous pouvez en espérer, et jusqu'où aller. Qualifié, cela veut dire un vrai projet : une personne qui veut faire des travaux et que vous pouvez rappeler. L'application garde chaque contact, vous dit qui rappeler en premier, le relance par SMS s'il ne répond pas et vous rappelle les oublis, pour vous aider à en faire un client. Vous choisissez le moment de vous lancer.<small style="display:block;margin-top:7px;color:var(--gris)">Soit 180 € TTC, publicité et gestion comprises. Le nombre de contacts est une estimation selon votre zone, pas une garantie. Le paiement se fait dans votre application, onglet Solde.</small></div>
     </form>
     <div id="a3" class="hidden" role="status"><b id="aEtape">Nous cherchons votre zone…</b><div class="jauge" style="margin-top:10px"><i id="aBarre"></i></div></div>
     <div id="a4" class="audit hidden" style="border:0;padding:0" tabindex="-1">
-      <div class="grand" id="rGrand"><span>Votre potentiel</span><b id="rNb"></b><span>contacts pour 150 € HT</span><small id="rNote"></small></div>
+      <div class="grand" id="rGrand"><span>Votre potentiel</span><b id="rNb"></b><span id="rNbT">contacts pour 150 € HT</span><small id="rNote"></small></div>
+      <div id="rDist"><b style="font-size:17px">Combien de contacts selon la distance ?</b><span class="detailI" style="display:block;margin:4px 0 9px">Pour 150 € HT. Touchez une distance pour voir le détail.</span><div class="rayons" id="aRayons"></div></div>
       <div class="avis" id="rAvis"><b id="rAvisT"></b><span id="rAvisX"></span><p id="rElargir"></p><button type="button" class="btn second" id="rElargirGo"></button></div>
       <div class="franc hidden" id="rPlus"><b id="rPlusT"></b><div class="mots" id="rPlusL" style="margin-top:9px"></div></div>
       <div class="chiffres" id="rChiffres"></div>
       <div id="rMotsBloc"><b style="font-size:15px">Ce que les gens tapent près de chez vous</b><div class="mots" id="rMots" style="margin-top:7px"></div></div>
       <b style="font-size:17px">Ce que nous mettons en place pour vous</b><ol id="rPlan"></ol>
       <div class="franc"><b>Ce que nous pouvons vous dire</b>En ciblant bien vos clients, nous pensons pouvoir vous apporter des contacts de qualité. Nous ne garantissons ni un nombre de contacts, ni des chantiers signés : cela dépend aussi de vos prix, de la saison et de votre rapidité à rappeler.</div>
-      <div class="avis offreEssai"><b>150 € HT : objectif 5 contacts qualifiés</b>Qualifié, cela veut dire un vrai projet : une personne qui veut faire des travaux et que vous pouvez rappeler. L'application garde chaque contact, vous dit qui rappeler en premier, le relance par SMS s'il ne répond pas et vous rappelle les oublis, pour vous aider à en faire un client. Vous choisissez le moment de vous lancer.<small style="display:block;margin-top:7px;color:var(--gris)">Soit 180 € TTC, publicité et gestion comprises. 5 contacts est un objectif, pas une garantie. Le paiement se fait dans votre application, onglet Solde.</small></div>
+      <div class="avis offreEssai"><b id="rOffre">150 € HT pour 5 contacts qualifiés</b>Qualifié, cela veut dire un vrai projet : une personne qui veut faire des travaux et que vous pouvez rappeler. L'application garde chaque contact, vous dit qui rappeler en premier, le relance par SMS s'il ne répond pas et vous rappelle les oublis, pour vous aider à en faire un client. Vous choisissez le moment de vous lancer.<small style="display:block;margin-top:7px;color:var(--gris)">Soit 180 € TTC, publicité et gestion comprises. Le nombre de contacts est une estimation selon votre zone, pas une garantie. Le paiement se fait dans votre application, onglet Solde.</small></div>
       <!-- 31/12/2026 : rappel facultatif (l'audit ne demande plus qui est l'artisan) -->
       <div class="franc" id="rRappel"><b>Voulez-vous que Cyrille vous rappelle ?</b>C'est facultatif. Il regarde votre audit avec vous et répond à vos questions.
         <label style="margin-top:10px">Votre prénom ou votre entreprise<input id="rapNom" autocomplete="name" maxlength="80"></label>
@@ -266,7 +266,7 @@ $("video").addEventListener("play", function () {
 });
 $("lire").onclick = function () { $("video").play(); };
 // ---------- Audit gratuit ----------
-var auditFait = null, aRayon = 30;
+var auditFait = null;
 function voir(n) { ["a2", "a3", "a4"].forEach(function (i) { $(i).classList.toggle("hidden", i !== n); }); $("aErr").classList.add("hidden"); }
 function auditErreur(m) { $("aErr").textContent = m; $("aErr").classList.remove("hidden"); }
 function montrerInscription() { $("inscr").style.display = "flex"; $("sansAudit").classList.add("hidden"); }
@@ -276,11 +276,17 @@ async function appelAudit(d) {
   try { var r = await fetch("/api/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }); return await r.json(); }
   catch (e) { return { ok: false, erreur: "Connexion impossible, réessayez." }; }
 }
-[10, 20, 30, 50, 70].forEach(function (k) {
-  var b = document.createElement("button"); b.type = "button"; b.textContent = k + " km"; b.dataset.k = k;
-  b.onclick = function () { choisirRayon(k); }; $("aRayons").appendChild(b);
-});
-function choisirRayon(k) { aRayon = Number(k); document.querySelectorAll("#aRayons button").forEach(function (b) { var o = Number(b.dataset.k) === aRayon; b.classList.toggle("on", o); b.setAttribute("aria-pressed", o); }); }
+// 01/01/2027 : toutes les distances arrivent avec le résultat, en choisir une ne relance pas le calcul
+function nbContacts(n) { return n ? String(n) : "0 à 1"; }
+function afficherDistances(j) {
+  $("aRayons").innerHTML = ""; $("rDist").classList.toggle("hidden", !(j.zones || []).length);
+  (j.zones || []).forEach(function (z) {
+    var b = document.createElement("button"), o = z.rayon === j.rayon; b.type = "button"; b.classList.toggle("on", o); b.setAttribute("aria-pressed", o);
+    b.appendChild(document.createTextNode(z.rayon + " km")); var n = document.createElement("b"), s = document.createElement("small"); n.textContent = nbContacts(z.contacts); s.textContent = z.contacts > 1 ? "contacts" : "contact"; b.appendChild(n); b.appendChild(s);
+    b.onclick = function () { choisirRayon(j, z.rayon); }; $("aRayons").appendChild(b);
+  });
+}
+function choisirRayon(j, k) { var z = (j.zones || []).find(function (x) { return x.rayon === k; }); if (z) afficherAudit(Object.assign({}, j, z), true); }
 var aSpecs = {};
 function remplirSpec(choix) {
   var s = $("aSpec"), L = [["", "Choisissez…"]].concat(aSpecs[$("aMetier").value] || [], [["tout", "Je ne sais pas encore"]]); s.innerHTML = "";
@@ -296,7 +302,7 @@ function remplirAudit(j) {
   Object.keys(j.metiers).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = j.metiers[k].charAt(0).toUpperCase() + j.metiers[k].slice(1); o.selected = k === j.metier; $("aMetier").appendChild(o); });
   if (dejaChoisi) $("aMetier").value = dejaChoisi;
   remplirSpec();
-  if (j.ville || !dejaVille) { $("aVille").value = j.ville || ""; $("aCp").value = j.cp || ""; } choisirRayon([10, 20, 30, 50, 70].indexOf(Number(j.rayon)) >= 0 ? j.rayon : 30); voir("a2");
+  if (j.ville || !dejaVille) { $("aVille").value = j.ville || ""; $("aCp").value = j.cp || ""; } voir("a2");
 }
 $("aVille").oninput = function () { $("aCp").value = ""; };
 $("a2").onsubmit = async function (e) {
@@ -304,21 +310,23 @@ $("a2").onsubmit = async function (e) {
   var E = ["Nous cherchons votre zone…", "Nous comptons les recherches Google…", "Nous comparons avec la moyenne nationale…", "Nous calculons votre potentiel…"], n = 0;
   $("aEtape").textContent = E[0]; $("aBarre").style.width = "15%";
   var h = setInterval(function () { n = Math.min(n + 1, E.length - 1); $("aEtape").textContent = E[n]; $("aBarre").style.width = 15 + n * 25 + "%"; }, 1800);
-  var j = await appelAudit({ action: "calcul", metier: $("aMetier").value, specialite: $("aSpec").value, ville: $("aVille").value, cp: $("aCp").value, rayon: aRayon });
+  var j = await appelAudit({ action: "calcul", metier: $("aMetier").value, specialite: $("aSpec").value, ville: $("aVille").value, cp: $("aCp").value });
   clearInterval(h);
   if (!j.ok) { voir("a2"); return auditErreur(j.erreur || "Impossible pour le moment, réessayez."); }
   afficherAudit(j);
 };
-function afficherAudit(j) {
+function afficherAudit(j, surPlace) {
   var f = function (x) { return Number(x).toLocaleString("fr-FR"); }, arrondi = function (x) { return x >= 1000 ? Math.round(x / 100) * 100 : x >= 100 ? Math.round(x / 10) * 10 : x; };
-  $("rNb").textContent = j.mini + " à " + j.maxi;
+  afficherDistances(j);
+  $("rNb").textContent = nbContacts(j.contacts); $("rNbT").textContent = (j.contacts > 1 ? "contacts" : "contact") + " pour 150 € HT, jusqu'à " + j.rayon + " km";
+  $("rOffre").textContent = !(j.potentiel || {}).niveau ? "150 € HT pour 5 contacts qualifiés, selon votre zone" : j.contacts ? "150 € HT pour " + j.contacts + (j.contacts > 1 ? " contacts qualifiés" : " contact qualifié") + ", jusqu'à " + j.rayon + " km" : "Zone trop petite pour démarrer : appelez Cyrille";
   $("rNote").textContent = "Publicité et gestion comprises. C'est une estimation pour " + (j.specialiteNom ? "« " + j.specialiteNom + " »" : j.metierNom) + " dans un rayon de " + j.rayon + " km autour de " + j.ville + ", pas une garantie : le résultat dépend de la saison, de votre annonce et de la concurrence.";
   var v = j.potentiel || {}, el = v.elargir;
   $("rGrand").classList.toggle("hidden", !!v.titre && !v.niveau); // zone non mesurée : pas de chiffre
   $("rAvis").className = "avis " + (v.niveau || ""); $("rAvis").classList.toggle("hidden", !v.titre);
   $("rAvisT").textContent = v.titre || ""; $("rAvisX").textContent = v.texte || "";
   $("rElargir").textContent = el ? el.texte : ""; $("rElargir").classList.toggle("hidden", !el); $("rElargirGo").classList.toggle("hidden", !el);
-  if (el) { $("rElargirGo").textContent = "Refaire le calcul avec " + el.rayon + " km"; $("rElargirGo").onclick = function () { choisirRayon(el.rayon); relancerAudit(); }; }
+  if (el) { $("rElargirGo").textContent = "Voir le résultat à " + el.rayon + " km"; $("rElargirGo").onclick = function () { choisirRayon(j, el.rayon); }; }
   $("rPlan").innerHTML = ""; (j.plan || []).forEach(function (m) { var l = document.createElement("li"), b = document.createElement("b"); b.textContent = m[0]; l.appendChild(b); l.appendChild(document.createElement("br")); l.appendChild(document.createTextNode(m[1])); $("rPlan").appendChild(l); });
   var pd = j.plusDemandes || [];
   $("rPlus").classList.toggle("hidden", pd.length < 2); $("rPlusT").textContent = "Les plus recherchés sur Google" + (j.departementNom ? " (" + j.departementNom + ")" : "") + ". Touchez celui que vous voulez développer :"; $("rPlusL").innerHTML = "";
@@ -334,7 +342,8 @@ function afficherAudit(j) {
   $("rMots").innerHTML = ""; (j.mots || []).forEach(function (m) { var s = document.createElement("span"); s.textContent = m; $("rMots").appendChild(s); });
   $("rMotsBloc").classList.toggle("hidden", !(j.mots || []).length);
   $("rConseils").innerHTML = ""; (j.conseils || []).forEach(function (m) { var l = document.createElement("li"); l.textContent = m; $("rConseils").appendChild(l); });
-  auditFait = { mini: j.mini, maxi: j.maxi, specialite: j.specialite || "", metier: j.metier, ville: j.ville, rayon: j.rayon };
+  auditFait = { contacts: j.contacts, specialite: j.specialite || "", metier: j.metier, ville: j.ville, rayon: j.rayon };
+  if (surPlace) return;
   voir("a4"); accroche.pause();
   if (!token) { $("titreInscr").textContent = "Étape suivante : votre application"; $("texteInscr").textContent = "Votre application est préparée avec cet audit : annonces, site et zone. Pour la créer, il nous faut votre SIRET et votre portable : nous vous envoyons le lien par SMS."; montrerInscription(); }
   else $("btnAppli").textContent = "Ouvrir mon application, déjà prête";
@@ -353,7 +362,6 @@ $("rapGo").onclick = async function () {
   if (!$("tel").value) $("tel").value = $("rapTel").value;
 };
 $("aRefaire").onclick = function () { voir("a2"); };
-choisirRayon(30);
 appelAudit({ action: token ? "infos" : "listes" }).then(function (j) { if (j.ok) remplirAudit(j); else auditErreur("La liste des métiers ne s'est pas chargée. Rechargez la page."); });
 var INSCRIPTION = !token && (location.pathname === "/" || /inscription/.test(location.pathname) || q.get("mode") === "inscription");
 if (INSCRIPTION) {
