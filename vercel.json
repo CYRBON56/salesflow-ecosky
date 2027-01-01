@@ -73,10 +73,6 @@
       "schedule": "15 7 * * 1-6"
     },
     {
-      "path": "/api/cron/voeux-2027",
-      "schedule": "30 9 2 1 *"
-    },
-    {
       "path": "/api/cron/suivi-sms",
       "schedule": "*/15 * * * *"
     }

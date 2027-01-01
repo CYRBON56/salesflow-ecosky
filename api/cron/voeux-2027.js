@@ -5,11 +5,14 @@ import { sb, telInter, envoyerMail, esc, EMAIL_RMS } from "../_artisan-lib.js";
 import { sendSms } from "../_sms.js";
 import { logSms } from "../_sms-log.js";
 
+// 01/01/2027 : SUSPENDU à la demande de Cyrille, en attendant la nouvelle vidéo (retiré aussi de vercel.json).
+const SUSPENDU = true;
 const MAX = 23;
 export const texteVoeux = (jeton) => `Bonjour, c'est Cyrille de Skyeco. Bonne année 2027 ! Je vous souhaite un maximum de chantiers. Ma dernière vidéo et votre audit gratuit : https://www.skyeco.fr/inscription?v=voeux&i=${jeton} STOP pour ne plus recevoir de SMS.`;
 
 export default async function handler(req, res) {
   if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ ok: false });
+  if (SUSPENDU) return res.json({ ok: true, rien: "envoi suspendu" });
   const jour = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
   if (jour !== "2027-01-02") return res.json({ ok: true, rien: "pas le bon jour" });
   const cibles = await sb(`artisans_clients?sms_version=eq.voeux2027&prospect=eq.true&actif=eq.false&archive_le=is.null&sms_invitation_le=is.null&select=id,entreprise,telephone,invitation_token&order=entreprise.asc&limit=${MAX}`) || [];

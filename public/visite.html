@@ -140,6 +140,11 @@ if (/[?&](i|apercu)=/.test(location.search)) { var m = document.createElement("m
     </div>
     <div id="aErr" class="err hidden" role="alert"></div>
   </section>
+  <!-- 01/01/2027 : arrivée par le lien personnel, numéro déjà connu -->
+  <div class="franc hidden" id="rLien"><b>Voulez-vous que Cyrille vous appelle en janvier ?</b>Il vous explique comment ça fonctionne. C'est facultatif.
+    <button type="button" class="btn second" id="rLienGo" style="margin-top:10px">Oui, appelez-moi en janvier</button>
+    <div id="rLienRetour" role="status" style="margin-top:7px"></div>
+  </div>
   <a class="btn principal" id="btnAppli" href="/artisan.html">Ouvrir mon application</a>
   <form id="inscr" class="inscr" style="display:none">
     <b style="font-size:19px" id="titreInscr">Créer mon application</b>
@@ -349,7 +354,17 @@ function afficherAudit(j, surPlace) {
   else $("btnAppli").textContent = "Ouvrir mon application, déjà prête";
   $("audit").scrollIntoView({ behavior: "smooth", block: "start" });
 }
-if (token) $("rRappel").classList.add("hidden"); // déjà connu
+if (token) { // déjà connu : un seul geste suffit (en janvier 2027 seulement)
+  $("rRappel").classList.add("hidden");
+  $("rLien").classList.toggle("hidden", Date.now() >= new Date("2027-02-01T00:00:00+01:00").getTime());
+  $("rLienGo").onclick = async function () {
+    var m = $("rLienRetour"); if (q.get("apercu") === "1") { m.textContent = "Aperçu : rien n'est envoyé."; return; }
+    this.disabled = true; this.textContent = "Envoi…";
+    var j = await appelAudit({ action: "rappel" });
+    if (j.ok) { m.className = "ok"; m.textContent = "✅ C'est noté. Cyrille vous appelle en janvier."; this.classList.add("hidden"); return; }
+    m.className = "err"; m.textContent = j.erreur || "Impossible pour le moment, réessayez."; this.disabled = false; this.textContent = "Oui, appelez-moi en janvier";
+  };
+}
 $("rapGo").onclick = async function () {
   var m = $("rapRetour"); m.className = "err";
   if (!$("rapNom").value.trim()) { m.textContent = "Indiquez votre prénom ou votre entreprise."; return $("rapNom").focus(); }

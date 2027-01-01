@@ -103,6 +103,21 @@ async function demanderRappel(p, ip, ua) {
   return "";
 }
 
+// 01/01/2027 : « Oui, appelez-moi en janvier » pour un artisan arrivé par son lien personnel (numéro déjà connu, un seul geste)
+const TEXTE_RAPPEL_LIEN = "Voulez-vous que Cyrille vous appelle en janvier ? Oui, appelez-moi en janvier.";
+async function demanderRappelLien(token, ip, ua) {
+  const [a] = await sb(`artisans_clients?invitation_token=eq.${encodeURIComponent(String(token).slice(0, 80))}&select=id,entreprise,telephone,metiers,zone`) || [];
+  const tel = telInter(a?.telephone);
+  if (!a || !/^\+33[1-9]\d{8}$/.test(tel)) return "Lien non reconnu. Appelez Cyrille au 06 45 68 83 94.";
+  if (await nbEssais("rappel_lien", a.id, 43200)) return ""; // déjà demandé dans les 30 jours : une seule alerte
+  const details = [NOMS[cleIntention((a.metiers || [])[0])], a.zone].filter(Boolean).join(" · ");
+  await sb("rappel_consentements", { method: "POST", prefer: "return=minimal", body: JSON.stringify({ nom: a.entreprise, metier: details || null, telephone: tel, consentement: true, texte_accepte: TEXTE_RAPPEL_LIEN, version_texte: "lien-2027-01-01", page_url: "https://www.skyeco.fr/inscription", ip: String(ip || "").slice(0, 60), user_agent: String(ua || "").slice(0, 250) }) });
+  await noterEssai("rappel_lien", a.id);
+  await envoyerMail({ to: EMAIL_RMS, subject: `📞 À appeler en janvier : ${a.entreprise}`,
+    html: `<p><b>${esc(a.entreprise)}</b> veut bien que vous l'appeliez en janvier.</p><p>Téléphone : <a href="tel:${esc(tel)}"><b>${esc(tel.replace("+33", "0"))}</b></a><br>${esc(details)}</p>` }).catch((x) => console.error("audit rappel lien mail:", x.message));
+  return "";
+}
+
 async function noterVisiteMail(id) {
   const [pr] = await sb(`prospects_paysagiste?id=eq.${encodeURIComponent(id)}&select=email`) || [];
   if (!pr?.email) return;
@@ -123,7 +138,7 @@ export default async function handler(req, res) {
     if ((await nbEssais("audit", ip, 60)) >= 25) return res.status(429).json({ ok: false, erreur: "Trop d'essais, réessayez dans une heure." });
     await noterEssai("audit", ip);
     if (p.action === "rappel") {
-      const err = await demanderRappel(p, ip, req.headers?.["user-agent"]);
+      const err = p.token ? await demanderRappelLien(p.token, ip, req.headers?.["user-agent"]) : await demanderRappel(p, ip, req.headers?.["user-agent"]);
       return err ? res.status(400).json({ ok: false, erreur: err }) : res.json({ ok: true });
     }
     const e = await entrepriseDe(p);
