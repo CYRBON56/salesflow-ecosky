@@ -321,7 +321,7 @@ function ficheMkt(c) {
     + ETATS.map(function (e) { return '<button class="choix' + (c.etat === e[0] ? " on" : "") + '" data-etat="' + e[0] + '" aria-pressed="' + (c.etat === e[0]) + '">' + e[1] + "</button>"; }).join("") + '<button class="choix" data-note="1">📝 Note</button><button class="choix" data-etat="archive">' + (c.etat === "archive" ? "↩️ Remettre dans la liste" : "🗄️ Archiver") + "</button></div>") + "</div>";
 }
 function comptesMkt(c) {
-  $("cMkt").innerHTML = [["À rappeler", c.rappeler], ["🔥 Chauds", c.chaud], ["🟠 Tièdes", c.tiede], ["Déjà rappelés", c.faits]].map(function (x) { return "<div><b>" + n(x[1]) + "</b><small>" + x[0] + "</small></div>"; }).join("");
+  $("cMkt").innerHTML = [["À rappeler", c.rappeler, "rappeler"], ["🔥 Chauds", c.chaud, "chaud"], ["🟠 Tièdes", c.tiede, "tiede"], ["Déjà rappelés", c.faits, "faits"]].map(function (x) { var on = $("fMkt").value === x[2]; return '<div role="button" tabindex="0" data-filtre="' + x[2] + '" aria-pressed="' + on + '" style="cursor:pointer' + (on ? ";outline:2px solid #f5b700" : "") + '"><b>' + n(x[1]) + "</b><small>" + x[0] + "</small></div>"; }).join("");
 }
 async function listeMkt(suite) {
   var no = ++demandeMkt; if (!suite) { PAGES.mkt = 0; if (!$("lMkt").innerHTML) $("lMkt").innerHTML = '<p class="compte">Chargement…</p>'; }
@@ -386,6 +386,9 @@ function aller(v) {
   if (CHARGE[v]) return; CHARGE[v] = 1;
   if (v === "vMkt") listeMkt(); if (v === "vMails") listeMails(); if (v === "vSms") autresSms(); if (v === "vAudits") listeAudits();
 }
+// 02/01/2027 : toucher un compteur affiche la liste correspondante
+$("cMkt").onclick = function (e) { var b = e.target.closest("[data-filtre]"); if (!b) return; $("fMkt").value = b.getAttribute("data-filtre"); $("qMkt").value = ""; listeMkt(); };
+$("cMkt").onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.target.click(); } };
 $("lMkt").onclick = async function (e) {
   var b = e.target.closest("button"); if (!b) return;
   var carte = b.closest("[data-cle]"), c = FICHES[carte.getAttribute("data-cle")], etat = c.etat || "", note = c.note || "";
