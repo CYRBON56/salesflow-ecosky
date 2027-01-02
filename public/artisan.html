@@ -790,7 +790,7 @@ function mkFiche(c) {
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">' + MK_ETATS.map(function (e) { var on = c.etat === e[0]; return '<button type="button" class="sec" style="font-size:14px;padding:10px 4px' + (on ? ";background:#c9efd5" : "") + '" aria-pressed="' + on + '" data-mk-etat="' + e[0] + '">' + e[1] + "</button>"; }).join("") + '<button type="button" class="sec" style="font-size:14px;padding:10px 4px" data-mk-note="1">📝 Note</button><button type="button" class="sec" style="font-size:14px;padding:10px 4px;grid-column:1/-1" data-mk-etat="archive">' + (c.etat === "archive" ? "↩️ Remettre dans la liste" : "🗄️ Archiver") + "</button></div>") + "</div>";
 }
 function mkComptes(c) {
-  $("mkComptes").innerHTML = [["📞 à rappeler", c.rappeler], ["🔥 chauds", c.chaud], ["🟠 tièdes", c.tiede], ["✅ déjà rappelés", c.faits]].map(function (x) { return '<div class="chiffre" style="padding:10px 4px"><b>' + Number(x[1]).toLocaleString("fr-FR") + "</b><span>" + x[0] + "</span></div>"; }).join("");
+  $("mkComptes").innerHTML = [["📞 à rappeler", c.rappeler, "rappeler"], ["🔥 chauds", c.chaud, "chaud"], ["🟠 tièdes", c.tiede, "tiede"], ["✅ déjà rappelés", c.faits, "faits"]].map(function (x) { var on = $("mkFiltre").value === x[2]; return '<button type="button" class="chiffre" data-mk-filtre="' + x[2] + '" aria-pressed="' + on + '" style="padding:10px 4px;font:inherit;color:inherit;text-align:center;cursor:pointer;border:2px solid ' + (on ? "#f5b700" : "transparent") + '"><b>' + Number(x[1]).toLocaleString("fr-FR") + "</b><span>" + x[0] + "</span></button>"; }).join("");
 }
 async function mkCharger(suite) {
   var no = ++MK.demande; if (!suite) { MK.page = 0; if (!$("mkListe").innerHTML) $("mkListe").innerHTML = '<p class="vide">Chargement…</p>'; }
@@ -822,6 +822,8 @@ $("mkListe").onclick = async function (e) {
   if (j.ok) mkApi({ action: "marketing", filtre: "archives", q: "" }).then(function (r) { if (r.ok) mkComptes(r.compte); });
 };
 $("mkFiltre").onchange = function () { mkCharger(); };
+// 02/01/2027 : toucher un compteur affiche la liste correspondante (ex. qui a déjà été rappelé)
+$("mkComptes").onclick = function (e) { var b = e.target.closest("[data-mk-filtre]"); if (!b) return; $("mkFiltre").value = b.getAttribute("data-mk-filtre"); $("mkCherche").value = ""; mkCharger(); };
 $("mkSuite").onclick = function () { MK.page++; mkCharger(true); };
 $("mkCherche").oninput = function () { clearTimeout(MK.attente); MK.attente = setTimeout(function () { mkCharger(); }, 400); };
 $("btnAdmMarketing").onclick = function () { $("vAdmin").classList.add("hidden"); $("btnMesArtisans").classList.remove("hidden"); voir("vMarketing"); };
